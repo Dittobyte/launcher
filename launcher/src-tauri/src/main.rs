@@ -64,6 +64,7 @@ mod nup;
 mod nx;
 mod online;
 mod pad;
+mod page_fresh;
 mod open;
 mod paths;
 mod pictures;
@@ -107,6 +108,7 @@ mod setup_run;
 mod setuplog;
 mod shader_archive;
 mod shaders;
+mod single_instance;
 mod steam;
 mod steam_account;
 mod steam_cmds;
@@ -124,6 +126,8 @@ mod themes_cmds;
 mod unpack;
 mod update;
 mod update_apply;
+mod update_check;
+mod update_schedule;
 mod update_game;
 mod update_cmds;
 mod window;
@@ -139,7 +143,6 @@ mod zonith;
 mod zonith_cmds;
 
 use std::sync::atomic::Ordering;
-use tauri::Manager;
 
 use config::{load_config, game_dir};
 use paths::{exe_dir, launcher_path};
@@ -150,7 +153,11 @@ fn main() {
     if let Some(code) = cli::dispatch(&args) {
         std::process::exit(code);
     }
-    readiness::UPDATED.store(args.iter().any(|a| a == "--updated"), Ordering::SeqCst);
+    let updated_flag = args.iter().any(|a| a == "--updated");
+    readiness::UPDATED.store(updated_flag, Ordering::SeqCst);
+    // Single GUI instance (CLI modes like --play, --set-up and --host were dispatched above and run freely beside an open window).
+    let primary_guard = single_instance::acquire(env!("CARGO_PKG_VERSION"), updated_flag);
+    single_instance::record_startup_binary(env!("CARGO_PKG_VERSION"));
     // --profile (Steam's per-profile shortcuts) is selected before the page loads; a refusal is shown on the page
     if let Err(why) = cli::select_window_profile(&args) {
         eprintln!("--profile: {why}");
@@ -170,12 +177,14 @@ fn main() {
         .register_uri_scheme_protocol(themes::PROTOCOL, |_, request| themes::respond(&request))
         .register_uri_scheme_protocol(griddb::PROTOCOL, |_, request| griddb::respond(&request))
         .register_uri_scheme_protocol(pictures::PROTOCOL, |_, request| pictures::respond(&request))
-        .setup(|app| {
+        .setup(move |app| {
             themes::init_default();
+            let window = page_fresh::create_main_window(app)?;
             window::init(app.handle());
-            if let Some(window) = app.get_webview_window("main") {
-                // a failed screen query only means the window keeps its default size: it must never stop the launcher from starting
-                let _ = window::fit_window(&window, load_config(app.handle()).window);
+            // a failed screen query only means the window keeps its default size: it must never stop the launcher from starting
+            let _ = window::fit_window(&window, load_config(app.handle()).window);
+            if let Some(guard) = primary_guard {
+                single_instance::attach_app(app.handle().clone(), guard);
             }
             branding::apply_window(app.handle(), &branding::Branding::of(&load_config(app.handle())));
             // Link Play starts from its defaults on every launcher start: nothing left from an earlier session decides the next one (#239)
@@ -202,6 +211,8 @@ fn main() {
             let initial_game = game_dir(app.handle());
             components::init_all(&initial_game);
             components::update_all_async(app.package_info().version.to_string(), initial_game);
+            // Background update scheduler (cheap SHA256SUMS.txt check + periodic / focus / wake / game-exit triggers).
+            update_schedule::start(app.handle().clone());
             #[cfg(debug_assertions)]
             testhook::drive_page(app);
             Ok(())
@@ -216,6 +227,11 @@ fn main() {
             update_cmds::list_builds,
             update_cmds::install_version,
             update_cmds::cancel_update,
+            update_schedule::update_check_status,
+            update_schedule::check_updates,
+            page_fresh::reload_fresh_page,
+            page_fresh::take_preserved_storage,
+            single_instance::restart_launcher,
             open::open_link,
             cloud_signin::cloud_signin_state,
             cloud_signin::cloud_signin_begin,

@@ -86,6 +86,11 @@ pub fn releases_for(app: &AppHandle, refresh: bool, channel: Channel) -> Vec<rel
     releases::load_releases(&app.releases(), &cache, &app.package_info().version.to_string(), refresh, channel)
 }
 
+fn all_releases_for(app: &AppHandle, refresh: bool, channel: Channel) -> Vec<releases::GhRelease> {
+    let cache = config_path(app).map(|p| p.with_file_name("releases.json")).unwrap_or_default();
+    releases::load_all_releases(&app.releases(), &cache, &app.package_info().version.to_string(), refresh, channel)
+}
+
 /// An update, with its phases and its error in setup.log: otherwise the error lives only in the dialog, and a player's report of it
 /// comes with a setup.log that ends at the last update that worked.
 pub fn run_update(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>) -> Result<(), String> {
@@ -99,32 +104,40 @@ pub fn run_update(app: &AppHandle, st: &update::UpdateState, wanted: Option<Want
 
 fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>, log: &setuplog::SetupLog) -> Result<(), String> {
     let _claim = st.claim().ok_or("An update is already running.")?;
-    // the launcher restarts to finish its update: Zonith's download or game would be cut off or lost track of
+    // the launcher restarts to finish its update: Zonith's, Crest's or a hosted world's work would be cut off or lost track of
     if let Some(why) = crate::zonith_cmds::busy_reason() {
         return Err(why.into());
     }
-    if crate::crest_cmds::job_running() {
-        return Err("Crest is downloading or setting up. Let it finish or cancel it first.".into());
+    if let Some(why) = crate::crest_cmds::busy_reason() {
+        return Err(why.into());
+    }
+    if crate::world_server::is_running(app.world_server().inner()) {
+        return Err("A co-op world server is running. Stop it first, then update.".into());
     }
     // Set up builds in the game folder the update prepares in. The game may run: the update downloads and prepares meanwhile, and
     // waits for it to close before files move (`busy`, asked until then)
     const SETUP_RUNS: &str = "Setup is running. Pause it first, then update.";
     ensure_idle(app, &[Need::Setup(SETUP_RUNS)])?;
-    // asked until the files move: Zonith's game may be started (or Recompia's) while the update downloads
+    // asked until the files move: a game or world server may be started while the update downloads
     let busy = || {
         ensure_idle(app, &[Need::Setup(SETUP_RUNS), Need::Game("The game is running. Close it first, then update.")])
             .err()
             .or_else(|| crate::zonith_cmds::busy_reason().map(String::from))
+            .or_else(|| crate::crest_cmds::busy_reason().map(String::from))
+            .or_else(|| crate::world_server::is_running(app.world_server().inner()).then(|| "A co-op world server is running.".into()))
     };
     let version = update_version(app).ok_or("This build does not update itself.")?;
     // the newest newer build, or the one the player picked
     let (target, older) = match &wanted {
         None => {
             update_current(app).ok_or("Updates only come on Stable with Latest picked. To move to another version, pick it next to Play.")?;
-            (releases::target_here(&releases_of(app, false), &version).ok_or("No update is available right now.")?, false)
+            let t = crate::update_schedule::latest_target(&version)
+                .or_else(|| releases::target_here(&releases_of(app, false), &version))
+                .ok_or("No update is available right now.")?;
+            (t, false)
         }
         Some(w) => {
-            let t = releases::target_for_tag_here(&releases_for(app, false, w.channel), &w.tag).ok_or("That build cannot be installed on this system.")?;
+            let t = releases::target_for_tag_here(&all_releases_for(app, false, w.channel), &w.tag).ok_or("That build cannot be installed on this system.")?;
             (t, releases::check_pick(&version, &w.tag, w.accepted)?)
         }
     };
@@ -156,6 +169,7 @@ fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted
     let session = update::install(&target, &paths, st, &mut report, &update::Steps { busy: &busy, ready: &ready, code: &code })?;
     report(update::Progress::of("restart", "", 0, 1));
     stop_relay(app);
+    crate::single_instance::release();
     // the new launcher: where the running one was, or its own name beside it after an update across the release rename
     if let Err(e) = update::relaunch(session.launcher(), &paths.install) {
         return Err(match session.rollback(&code) {
@@ -167,6 +181,7 @@ fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted
         let _ = w.hide();
     }
     session.finish(&code);
+    crate::single_instance::spawn_exit_watchdog();
     app.exit(0);
     Ok(())
 }
@@ -194,7 +209,7 @@ pub async fn list_builds(app: AppHandle, channel: String, refresh: Option<bool>)
     let Some(version) = update_version(&app) else { return Vec::new() };
     tauri::async_runtime::spawn_blocking(move || {
         let channel = Channel::parse(&channel);
-        releases::builds_here(&releases::pickable(releases_for(&app, refresh.unwrap_or(false), channel), channel), &version)
+        releases::builds_here(&releases::pickable(all_releases_for(&app, refresh.unwrap_or(false), channel), channel), &version)
     }).await.unwrap_or_default()
 }
 

@@ -229,6 +229,13 @@ export function createRouter() {
       runGuarded(() => {
         modes.set(gameId, modeId);
         if (persist) writeSavedMode(gameId, modeId);
+        if (route.view === 'game' && route.gameId === gameId && route.subpage) {
+          const entry = g.pages?.[route.subpage.id];
+          if (entry?.mode && entry.mode !== modeId) {
+            history.length = 0;
+            route = { ...route, tab: 'overview', params: {}, subpage: null };
+          }
+        }
         notify({ modeChanged: true });
       });
     },

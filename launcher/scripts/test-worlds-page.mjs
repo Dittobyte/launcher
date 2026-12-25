@@ -648,5 +648,130 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   store.patch({ setup: prevSetup, coop: { ...store.state.coop, setup: prevCoopSetup } }, 'setup');
 }
 
+// 9. U4/X5: Failed Start server / Join persists in problem block on Overview & world pages until dismissed or retried
+{
+  const origStart = api.worldServerStart;
+  const origJoin = api.worldServerJoin;
+  api.worldServerStart = async () => { throw 'Port 47620 is already in use.'; };
+  api.worldServerJoin = async () => { throw 'Could not start game client: missing exe'; };
+  try {
+    const ovHost = fakeDocument.createElement('div');
+    bodyEl.appendChild(ovHost);
+    const ov = makeCtx();
+    const disposeOv = overviewMod.render(ovHost, ov.ctx);
+    await tick();
+
+    // Failed Start server persists in Overview problem block
+    const okStart = await coopStore.startServer({ worldDir: 'D:/WorldServers/Demo World', andJoin: false });
+    await tick();
+    check(okStart === false && store.state.coop.actionError?.message === 'Port 47620 is already in use.', 'U4/X5: startServer records actionError on failure');
+    check(ovHost.textContent.includes('Could not start the world server') && ovHost.textContent.includes('Port 47620 is already in use.'), 'U4/X5: Co-op Overview displays startServer error in problem block');
+
+    // Dismiss clears the problem block
+    ovHost.querySelector('[data-world-common="dismiss-error"]')?.click();
+    await tick();
+    check(!store.state.coop.actionError && !ovHost.textContent.includes('Port 47620 is already in use.'), 'U4/X5: Dismiss clears Co-op actionError');
+
+    // Failed Join persists in problem block and retry clears/succeeds
+    const entry = store.state.coop.servers[0];
+    const okJoin = await coopStore.joinFriend(entry);
+    await tick();
+    check(okJoin === false && ovHost.textContent.includes('Could not join the world') && ovHost.textContent.includes('missing exe'), 'U4/X5: joinFriend failure persists on Overview');
+
+    api.worldServerJoin = origJoin;
+    ovHost.querySelector('[data-world-common="retry-error"]')?.click();
+    await tick(40);
+    check(!store.state.coop.actionError, 'U4/X5: Try again clears error on successful retry');
+
+    disposeOv?.();
+    ov.cleanup();
+    ovHost.remove();
+  } finally {
+    api.worldServerStart = origStart;
+    api.worldServerJoin = origJoin;
+  }
+}
+
+// 10. U5: Failed Join retries reuse same entry even when ID/address changes; existing world is never duplicated
+{
+  const { resolveJoinEntryTarget, sameServerTarget } = await import('../src/world-server-model.js');
+  check(sameServerTarget({ server_id: 'ABC', relay: '' }, { server_id: 'abc', relay: '' }), 'U5 model: same relay server_id matches case-insensitively');
+  check(sameServerTarget({ mode: 'direct', address: '1.2.3.4', port: 47620 }, { mode: 'direct', address: '1.2.3.4', port: '47620' }), 'U5 model: same direct address+port matches');
+  check(!sameServerTarget({ mode: 'direct', address: '1.2.3.4', port: 47620 }, { mode: 'direct', address: '1.2.3.4', port: 47621 }), 'U5 model: different port does not match');
+  const existing = [{ id: 'srv-1', name: 'Old', server_id: 'oak-bay', relay: '' }];
+  check(resolveJoinEntryTarget(existing, { server_id: 'oak-bay', relay: '' }, null).id === 'srv-1', 'U5 model: reuses existing server id');
+
+  const origJoin = api.worldServerJoin;
+  let shouldFailJoin = true;
+  api.worldServerJoin = async () => { if (shouldFailJoin) throw 'Connection refused'; return null; };
+  try {
+    const startCount = store.state.coop.servers.length;
+    const host = fakeDocument.createElement('div');
+    bodyEl.appendChild(host);
+    const { ctx, cleanup } = makeCtx({ subpage: 'world-join' });
+    const dispose = joinMod.render(host, ctx);
+    await tick();
+
+    // First failed Join creates 1 entry
+    host.querySelector('#wj-sid').value = 'typo-island';
+    host.querySelector('#wj-name').value = 'Typo Island';
+    host.querySelector('[data-wj-act="join"]')?.click();
+    await tick(60);
+    check(store.state.coop.servers.length === startCount + 1, 'U5: first failed Join saves 1 entry');
+    const firstId = store.state.coop.servers.at(-1)?.id;
+
+    // Retry with changed Server ID updates the SAME entry (no duplicate!)
+    host.querySelector('#wj-sid').value = 'fixed-island';
+    host.querySelector('#wj-name').value = 'Fixed Island';
+    host.querySelector('[data-wj-act="join"]')?.click();
+    await tick(60);
+    check(store.state.coop.servers.length === startCount + 1, 'U5: retry with changed Server ID keeps same count (no duplicate)');
+    const updated = store.state.coop.servers.find((s) => s.id === firstId);
+    check(updated?.server_id === 'fixed-island' && updated?.name === 'Fixed Island', 'U5: retry updated original entry in place');
+
+    // Retry changing to an ALREADY-existing world removes the temp failed entry and updates existing without duplicating
+    shouldFailJoin = false;
+    host.querySelector('#wj-sid').value = 'old-harbor-22';
+    host.querySelector('#wj-name').value = 'Old Harbor Updated';
+    host.querySelector('[data-wj-act="join"]')?.click();
+    await tick(60);
+    check(store.state.coop.servers.length === startCount, 'U5: matching an existing world does not duplicate and drops orphaned retry entry');
+    check(store.state.coop.servers.find((s) => s.id === 'srv-harbor')?.name === 'Old Harbor Updated', 'U5: existing world entry updated in place');
+
+    dispose?.();
+    cleanup();
+    host.remove();
+  } finally {
+    api.worldServerJoin = origJoin;
+    coopStore.dismissError();
+  }
+}
+
+// 11. X13: New world asks before leaving ONLY when something was typed
+{
+  const host = fakeDocument.createElement('div');
+  bodyEl.appendChild(host);
+  const helper = makeCtx({ subpage: 'world-new' });
+  const dispose = newMod.render(host, helper.ctx);
+  await tick();
+
+  // Nothing typed -> leaves immediately without dialog
+  check(Boolean(helper.leaveGuard) && (await helper.leaveGuard()) === true, 'X13: New world leaves without asking when nothing was typed');
+  check(!bodyEl.querySelector('dialog[open]'), 'X13: no dialog opened for blank New world');
+
+  // Something typed -> asks before leaving
+  host.querySelector('#wn-name').value = 'Sunlit Cove';
+  const p = helper.leaveGuard();
+  await tick(15);
+  const dlg = bodyEl.querySelector('dialog[open]');
+  check(Boolean(dlg) && dlg.textContent.includes('Leave without creating this world?'), 'X13: New world asks before leaving when name was typed');
+  dlg?.querySelector('[data-answer=""]')?.click();
+  check((await p) === false, 'X13: choosing Stay keeps user on New world');
+
+  dispose?.();
+  helper.cleanup();
+  host.remove();
+}
+
 console.log(bad ? `WORLDS PAGE TESTS FAILED (${bad})` : 'worlds page tests passed');
 process.exit(bad ? 1 : 0);

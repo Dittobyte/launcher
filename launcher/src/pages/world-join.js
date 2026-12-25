@@ -4,10 +4,10 @@ import '../style/worlds.css';
 import { t } from '../i18n.js';
 import { button, errText, esc, icon, segmented, select, textField, toast } from '../ui/index.js';
 import {
-  DEFAULT_PORT, PUBLIC_WORLD_RELAY, parsePort, parseShareText, validateServerEntry,
+  DEFAULT_PORT, PUBLIC_WORLD_RELAY, parsePort, parseShareText, resolveJoinEntryTarget, validateServerEntry,
 } from '../world-server-model.js';
 import {
-  clientExitBannersHtml, coopSetupBannerHtml, entryErrorText, handleCommonWorldClick, patchHtml, saveFailsBannerHtml,
+  actionErrorBannerHtml, clientExitBannersHtml, coopSetupBannerHtml, entryErrorText, handleCommonWorldClick, patchHtml, saveFailsBannerHtml,
 } from './world-shared.js';
 import { coopStore } from './world-state.js';
 
@@ -19,6 +19,7 @@ const emptyDraft = () => ({
   password: '',
   relay: '',
   server_id: '',
+  savedId: null,
 });
 
 let joinDraft = emptyDraft();
@@ -162,6 +163,7 @@ export function render(host, ctx) {
     renderModeFields();
 
     const banners = [
+      actionErrorBannerHtml(coop),
       saveFailsBannerHtml(coop.status, coop.stopPending),
       coopSetupBannerHtml(coop, appState),
       clientExitBannersHtml(coop.status, coop.profiles),
@@ -233,10 +235,12 @@ export function render(host, ctx) {
 
     if (actBtn.dataset.wjAct === 'save') {
       try {
-        await coopStore.saveFriend(entry);
+        const target = resolveJoinEntryTarget(coopStore.state.servers, entry, form.savedId);
+        if (target.id) entry.id = target.id;
+        await coopStore.saveFriend(entry, target.replaceId, { dropId: target.dropId });
         added = true;
         resetJoinDraft();
-        toast(t('World added'), 'ok');
+        toast(target.replaceId ? t('World updated') : t('World added'), 'ok');
         ctx?.back?.();
       } catch (err) {
         toast(errText(err), 'error');
@@ -246,11 +250,17 @@ export function render(host, ctx) {
 
     if (actBtn.dataset.wjAct === 'join') {
       try {
-        await coopStore.saveFriend(entry);
-        added = true;
-        resetJoinDraft();
+        const target = resolveJoinEntryTarget(coopStore.state.servers, entry, form.savedId);
+        if (target.id) entry.id = target.id;
+        await coopStore.saveFriend(entry, target.replaceId, { dropId: target.dropId });
+        form.savedId = entry.id;
+        joinDraft = { ...form };
         const ok = await coopStore.joinFriend(entry);
-        if (ok && alive) ctx?.openSubpage?.('world-friend', { id: entry.id, name: entry.name });
+        if (ok) {
+          added = true;
+          resetJoinDraft();
+          if (alive) ctx?.openSubpage?.('world-friend', { id: entry.id, name: entry.name });
+        }
       } catch (err) {
         toast(errText(err), 'error');
       }

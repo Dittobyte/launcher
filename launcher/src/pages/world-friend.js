@@ -8,7 +8,7 @@ import {
   validateServerEntry,
 } from '../world-server-model.js';
 import {
-  clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, entryErrorText, handleCommonWorldClick, patchHtml,
+  actionErrorBannerHtml, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, entryErrorText, handleCommonWorldClick, patchHtml,
   saveFailsBannerHtml,
 } from './world-shared.js';
 import { coopStore, lastPlayTarget } from './world-state.js';
@@ -225,6 +225,7 @@ export function render(host, ctx) {
     }
 
     const banners = [
+      actionErrorBannerHtml(coop),
       saveFailsBannerHtml(coop.status, coop.stopPending),
       coopSetupBannerHtml(coop, appState),
       clientExitBannersHtml(coop.status, coop.profiles, { retryAct: 'join' }),

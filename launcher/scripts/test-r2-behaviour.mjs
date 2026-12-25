@@ -121,6 +121,15 @@ class FakeNode {
     return c;
   }
   remove() { this.parentNode?.removeChild(this); }
+  replaceWith(node) {
+    if (!this.parentNode) return;
+    const i = this.parentNode.childNodes.indexOf(this);
+    if (i < 0) return;
+    if (node.parentNode) node.parentNode.removeChild(node);
+    node.parentNode = this.parentNode;
+    this.parentNode.childNodes.splice(i, 1, node);
+    this.parentNode = null;
+  }
   replaceChildren(...ns) { for (const c of [...this.childNodes]) this.removeChild(c); for (const n of ns) this.appendChild(n); }
   contains(o) { let n = o; while (n) { if (n === this) return true; n = n.parentNode; } return false; }
   addEventListener(t, fn) { if (!fn) return; if (!this._listeners.has(t)) this._listeners.set(t, new Set()); this._listeners.get(t).add(fn); }
@@ -509,6 +518,51 @@ await crestStore.start();
   check(router.lastGameId === 'zonith' && savedConfigs.some((c) => c.game === 'zonith'), 'X9: installing Zonith remembers it as lastGameId');
 
   lib.dispose();
+}
+
+// ---- 6. X13: Switching Solo/Co-op from New world leaves co-op subpage for Overview (asking only when typed) ----
+{
+  const router = createRouter();
+  router.setMode('recompia', 'coop', { persist: false });
+  const gvHost = fakeDocument.createElement('div');
+  bodyEl.replaceChildren(gvHost);
+  const gv = mountGameView(gvHost, router);
+  router.subscribe((route, meta) => gv.update(store.state, route, meta));
+
+  router.openGame('recompia', { tab: 'overview' });
+  await tick();
+  router.openSubpage('world-new');
+  await tick();
+  check(router.route.subpage?.id === 'world-new', 'X13 setup: on world-new in coop');
+
+  // With typed name, switching to Solo asks; Stay keeps world-new & coop
+  const nameInp = gvHost.querySelector('#wn-name');
+  nameInp.value = 'Draft Island';
+  router.setMode('recompia', 'solo', { persist: false });
+  await tick();
+  const dlg1 = bodyEl.querySelector('dialog[open]');
+  check(!!dlg1, 'X13: switching Solo/Co-op asks when New world has typed text');
+  dlg1?.querySelector('[data-answer=""]')?.click();
+  await tick();
+  check(router.modeOf('recompia') === 'coop' && router.route.subpage?.id === 'world-new', 'X13: Stay keeps Co-op and New world form');
+
+  // Confirming Leave switches to Solo and goes to Overview (not keeping world-new)
+  router.setMode('recompia', 'solo', { persist: false });
+  await tick();
+  bodyEl.querySelector('dialog[open] [data-answer="ok"]')?.click();
+  await tick();
+  check(router.modeOf('recompia') === 'solo' && router.route.tab === 'overview' && !router.route.subpage, 'X13: switching to Solo goes to Solo Overview instead of keeping co-op subpage');
+
+  // Blank New world switches to Solo Overview without asking
+  router.setMode('recompia', 'coop', { persist: false });
+  await tick();
+  router.openSubpage('world-new');
+  await tick();
+  router.setMode('recompia', 'solo', { persist: false });
+  await tick();
+  check(!bodyEl.querySelector('dialog[open]') && router.modeOf('recompia') === 'solo' && !router.route.subpage, 'X13: blank New world switches to Solo Overview without prompting');
+
+  gv.dispose();
 }
 
 console.log(bad ? `R2 BEHAVIOUR TESTS FAILED (${bad})` : 'r2 behaviour tests passed');

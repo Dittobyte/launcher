@@ -90,6 +90,7 @@ function current() {
       joiningId: null,
       joiningWhenReady: false,
       stopPending: false,
+      actionError: null,
       lastPlayed: readLastWorld(),
     };
   }
@@ -311,10 +312,35 @@ export const coopStore = {
     patch({ config, host: safeHost, servers });
   },
 
+  dismissError() {
+    if (current().actionError) patch({ actionError: null });
+  },
+
+  async retryError() {
+    const err = current().actionError;
+    if (!err?.retryKind) return false;
+    switch (err.retryKind) {
+      case 'start':
+        return coopStore.startServer({ worldDir: err.worldDir, andJoin: Boolean(err.andJoin) });
+      case 'join-local':
+        return coopStore.joinLocal();
+      case 'join-friend': {
+        const entry = current().servers.find((s) => s.id === err.serverId);
+        return entry ? coopStore.joinFriend(entry) : false;
+      }
+      case 'init':
+        return coopStore.initWorld(err.worldDir);
+      default:
+        return false;
+    }
+  },
+
   coopBlocked() {
     const cs = current().setup;
     if (!cs || cs.state === 'ready') return false;
-    toast(coopSetupText(cs)[0], 'error');
+    const msg = coopSetupText(cs)[0];
+    patch({ actionError: { title: t('Could not start the world server'), message: msg, retryKind: '' } });
+    toast(msg, 'error');
     return true;
   },
 
@@ -331,22 +357,31 @@ export const coopStore = {
   },
 
   async startServer({ worldDir, andJoin = false, hostOverrides = null } = {}) {
+    patch({ actionError: null });
     if (coopStore.coopBlocked()) return false;
     const c = current();
     const targetDir = worldDir || c.host.world_dir;
     const host = { ...c.host, ...(hostOverrides || {}), world_dir: targetDir };
+    const failStart = (message, retryable = true) => {
+      patch({
+        actionError: {
+          title: t('Could not start the world server'),
+          message,
+          retryKind: retryable ? 'start' : '',
+          worldDir: targetDir,
+          andJoin,
+        },
+      });
+      toast(message, 'error');
+      return false;
+    };
     const err = validateHostSettings(host);
-    if (err) {
-      toast(hostErrorText(err), 'error');
-      return false;
-    }
+    if (err) return failStart(hostErrorText(err), false);
     if (worldNeedsInit(targetDir, c)) {
-      toast(t('This fresh world needs one-time setup first. Press Set up fresh world to begin.'), 'error');
-      return false;
+      return failStart(t('This fresh world needs one-time setup first. Press Set up fresh world to begin.'), false);
     }
     if (worldFitFor(targetDir, c) === 'newer') {
-      toast(t('This world belongs to a newer game version. Your co-op programs cannot open it.'), 'error');
-      return false;
+      return failStart(t('This world belongs to a newer game version. Your co-op programs cannot open it.'), false);
     }
     stopRequested = false;
     patch({ busy: true, host });
@@ -382,8 +417,7 @@ export const coopStore = {
             const msg = st?.exitCode && st.exitCode !== 0
               ? t('World server stopped before becoming ready (code {code})', { code: st.exitCode })
               : t('World server stopped before becoming ready');
-            toast(msg, 'error');
-            return false;
+            return failStart(msg);
           }
           const merged = { ...EMPTY_STATUS(), ...st };
           patch({ status: merged });
@@ -408,14 +442,13 @@ export const coopStore = {
           await new Promise((r) => setTimeout(r, POLL_MS));
         }
         patch({ joiningWhenReady: false });
-        if (!stopRequested) toast(t('Timed out waiting for the world server to become ready'), 'error');
+        if (!stopRequested) return failStart(t('Timed out waiting for the world server to become ready'));
         return false;
       }
       return true;
     } catch (e) {
       patch({ joiningWhenReady: false });
-      toast(errText(e), 'error');
-      return false;
+      return failStart(errText(e));
     } finally {
       patch({ joiningWhenReady: false, busy: false });
     }
@@ -432,7 +465,7 @@ export const coopStore = {
     });
     if (!yes) return false;
     stopRequested = true;
-    patch({ stopPending: true, joiningWhenReady: false, busy: true });
+    patch({ stopPending: true, joiningWhenReady: false, busy: true, actionError: null });
     try {
       const status = { ...EMPTY_STATUS(), ...(await api.worldServerStop()) };
       patch({ status });
@@ -441,7 +474,9 @@ export const coopStore = {
       toast(t('World server stopped'), 'ok');
       return true;
     } catch (e) {
-      toast(errText(e), 'error');
+      const msg = errText(e);
+      patch({ actionError: { title: t('Could not stop the world server'), message: msg, retryKind: '' } });
+      toast(msg, 'error');
       return false;
     } finally {
       patch({ stopPending: false, busy: false });
@@ -453,6 +488,7 @@ export const coopStore = {
   },
 
   async joinLocal() {
+    patch({ actionError: null });
     if (coopStore.coopBlocked()) return false;
     const c = current();
     patch({ busy: true });
@@ -469,7 +505,9 @@ export const coopStore = {
       toast(t('Joining local world server'), 'ok');
       return true;
     } catch (e) {
-      toast(errText(e), 'error');
+      const msg = errText(e);
+      patch({ actionError: { title: t('Could not join the world'), message: msg, retryKind: 'join-local' } });
+      toast(msg, 'error');
       return false;
     } finally {
       patch({ busy: false });
@@ -477,6 +515,7 @@ export const coopStore = {
   },
 
   async joinFriend(entry) {
+    patch({ actionError: null });
     if (!entry || coopStore.coopBlocked()) return false;
     const c = current();
     patch({ joiningId: entry.id });
@@ -494,7 +533,9 @@ export const coopStore = {
       toast(t('Joining {name}', { name: entry.name }), 'ok');
       return true;
     } catch (e) {
-      toast(errText(e), 'error');
+      const msg = errText(e);
+      patch({ actionError: { title: t('Could not join the world'), message: msg, retryKind: 'join-friend', serverId: entry.id } });
+      toast(msg, 'error');
       return false;
     } finally {
       patch({ joiningId: null });
@@ -502,6 +543,7 @@ export const coopStore = {
   },
 
   async initWorld(worldDir) {
+    patch({ actionError: null });
     if (!worldDir || coopStore.coopBlocked()) return false;
     const c = current();
     patch({ busy: true });
@@ -510,7 +552,9 @@ export const coopStore = {
       toast(t('Game launched to initialize fresh world. Close the game once you reach the island, then start the server.'), 'ok');
       return true;
     } catch (e) {
-      toast(errText(e), 'error');
+      const msg = errText(e);
+      patch({ actionError: { title: t('Could not start the game'), message: msg, retryKind: 'init', worldDir } });
+      toast(msg, 'error');
       return false;
     } finally {
       patch({ busy: false });
@@ -663,11 +707,12 @@ export const coopStore = {
     }
   },
 
-  async saveFriend(entry, editingId = null) {
+  async saveFriend(entry, editingId = null, { dropId = null } = {}) {
     const c = current();
-    const servers = editingId
-      ? c.servers.map((s) => (s.id === editingId ? entry : s))
-      : [...c.servers, entry];
+    const base = dropId ? c.servers.filter((s) => s.id !== dropId) : c.servers;
+    const servers = editingId && base.some((s) => s.id === editingId)
+      ? base.map((s) => (s.id === editingId ? entry : s))
+      : [...base, entry];
     await coopStore.persistConfig({ servers });
     return entry;
   },

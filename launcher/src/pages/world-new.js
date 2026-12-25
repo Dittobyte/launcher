@@ -3,7 +3,7 @@
 import '../style/worlds.css';
 import { api } from '../api.js';
 import { date, t } from '../i18n.js';
-import { button, esc, icon, select, textField, toast } from '../ui/index.js';
+import { button, confirm, esc, icon, select, textField, toast } from '../ui/index.js';
 import { normalizeWorldName } from '../world-server-model.js';
 import { handleCommonWorldClick, patchHtml, saveFailsBannerHtml } from './world-shared.js';
 import { coopStore } from './world-state.js';
@@ -11,6 +11,7 @@ import { coopStore } from './world-state.js';
 export function render(host, ctx) {
   const stopPoll = coopStore.acquirePoll();
   let alive = true;
+  let createdWorld = false;
   let createMode = 'fresh';   // 'fresh' | 'solo' | 'pick' | 'v2'
   let createSource = '';
   let extraV2 = [];
@@ -161,12 +162,18 @@ export function render(host, ctx) {
     const name = normalizeWorldName(nameInputEl.value);
     if (createMode === 'fresh') {
       const created = await coopStore.createNewWorld(name);
-      if (created && alive) ctx?.openSubpage?.('world', { path: created.path, name: created.name });
+      if (created && alive) {
+        createdWorld = true;
+        ctx?.openSubpage?.('world', { path: created.path, name: created.name });
+      }
       return;
     }
     if (createMode === 'solo') {
       const created = await coopStore.createWorldFromSave({ name, sourceDir: null });
-      if (created && alive) ctx?.openSubpage?.('world', { path: created.path, name: created.name });
+      if (created && alive) {
+        createdWorld = true;
+        ctx?.openSubpage?.('world', { path: created.path, name: created.name });
+      }
       return;
     }
     if (createMode === 'pick') {
@@ -176,7 +183,10 @@ export function render(host, ctx) {
       const found = await api.worldServerV2Saves({ dir: picked }).catch(() => []);
       if (found.length === 1 && found[0].path === picked) {
         const created = await coopStore.createFromV2Save(found[0], name);
-        if (created && alive) ctx?.openSubpage?.('world', { path: created.path, name: created.name });
+        if (created && alive) {
+          createdWorld = true;
+          ctx?.openSubpage?.('world', { path: created.path, name: created.name });
+        }
         return;
       }
       if (found.length) {
@@ -187,7 +197,10 @@ export function render(host, ctx) {
         return;
       }
       const created = await coopStore.createWorldFromSave({ name, sourceDir: picked });
-      if (created && alive) ctx?.openSubpage?.('world', { path: created.path, name: created.name });
+      if (created && alive) {
+        createdWorld = true;
+        ctx?.openSubpage?.('world', { path: created.path, name: created.name });
+      }
     }
   }
 
@@ -208,7 +221,10 @@ export function render(host, ctx) {
       if (!save) return;
       const name = normalizeWorldName(nameInputEl.value) || normalizeWorldName(save.name);
       const created = await coopStore.createFromV2Save(save, name);
-      if (created && alive) ctx?.openSubpage?.('world', { path: created.path, name: created.name });
+      if (created && alive) {
+        createdWorld = true;
+        ctx?.openSubpage?.('world', { path: created.path, name: created.name });
+      }
       return;
     }
 
@@ -220,7 +236,10 @@ export function render(host, ctx) {
         return;
       case 'pick-existing': {
         const picked = await coopStore.pickWorldFolder();
-        if (picked && alive) ctx?.openSubpage?.('world', { path: picked });
+        if (picked && alive) {
+          createdWorld = true;
+          ctx?.openSubpage?.('world', { path: picked });
+        }
         return;
       }
       case 'open-join':
@@ -235,6 +254,17 @@ export function render(host, ctx) {
 
   host.addEventListener('click', onClick);
   host.addEventListener('change', onChange);
+  ctx?.beforeLeave?.(async () => {
+    if (createdWorld || !nameInputEl.value.trim()) return true;
+    return confirm({
+      title: t('Unsaved changes'),
+      body: t('Leave without creating this world?'),
+      ok: t('Leave'),
+      cancel: t('Stay'),
+      danger: true,
+      focusCancel: true,
+    });
+  });
 
   const offStore = ctx?.on?.(() => draw());
   coopStore.ensureLoaded().then(() => { if (alive) draw(); });

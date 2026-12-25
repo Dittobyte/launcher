@@ -11,7 +11,7 @@ import {
   worldFit,
 } from '../world-server-model.js';
 import {
-  allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, folderName, formatBackupStamp,
+  actionErrorBannerHtml, allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, folderName, formatBackupStamp,
   formatBytes, handleCommonWorldClick, patchHtml, relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
 } from './world-shared.js';
 import { coopStore, isStopping, lastPlayTarget } from './world-state.js';
@@ -240,6 +240,7 @@ export function render(host, ctx) {
 
     // Banners (impossible-to-miss warnings first)
     const banners = [
+      actionErrorBannerHtml(coop),
       saveFailsBannerHtml(st, coop.stopPending),
       stoppedItselfBannerHtml(st),
       isLive ? relayFaultBannerHtml(st) : '',

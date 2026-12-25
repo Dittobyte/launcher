@@ -7,7 +7,7 @@ import { saveLogs } from '../log-bundle.js';
 import { REPORT_URL } from '../settings-schema.js';
 import { formatWhen } from '../saves-model.js';
 import { store } from '../store.js';
-import { button, confirm, errText, esc, icon, progress, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, problem, progress, toast } from '../ui/index.js';
 import { EXIT_STUCK, MAX_PLAYERS, isDisplayFailure } from '../world-server-model.js';
 
 export function formatBytes(b) {
@@ -143,6 +143,29 @@ export async function copyWithFeedback(btn, text, okMsg) {
   } catch {
     toast(t('Could not copy to clipboard'), 'error');
   }
+}
+
+/** Persistent problem block for failed Start server / Join / Init / Stop actions (kept until dismissed or retried). */
+export function actionErrorBannerHtml(coop) {
+  const err = coop?.actionError;
+  if (!err?.message) return '';
+  const busy = Boolean(coop?.busy || coop?.joiningId || coop?.joiningWhenReady);
+  const actions = err.retryKind
+    ? button(t('Try again'), {
+        variant: 'sm',
+        icon: 'refresh-cw',
+        disabled: busy,
+        reason: busy ? t('One moment') : '',
+        attrs: { 'data-world-common': 'retry-error' },
+      })
+    : '';
+  return problem({
+    tone: 'danger',
+    title: err.title || t('Could not start the game'),
+    body: err.message,
+    dismiss: { label: t('Dismiss'), attrs: { 'data-world-common': 'dismiss-error' } },
+    actions,
+  });
 }
 
 /** Impossible-to-miss warning whenever the running server cannot save its world. */
@@ -327,6 +350,12 @@ export function handleCommonWorldClick(target, ctx, coopStore) {
       return true;
     case 'open-language':
       ctx?.openTab?.('settings', { row: 'game_language' });
+      return true;
+    case 'dismiss-error':
+      coopStore.dismissError();
+      return true;
+    case 'retry-error':
+      coopStore.retryError();
       return true;
     default:
       return false;

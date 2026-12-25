@@ -19,6 +19,19 @@
   padding: 10px 0;
 }
 
+.saves-profiles-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.saves-profiles-foot .saves-note {
+  margin: 0;
+  flex: 1 1 320px;
+}
+
 /* Section header with optional status indicator */
 .saves-sec-head {
   display: flex;

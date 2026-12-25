@@ -27,7 +27,7 @@ export function renderProfilesHtml(st) {
         if (on) {
           actions.push(button(t('Save Editor'), {
             variant: 'sm',
-            icon: 'pencil',
+            icon: 'sliders-horizontal',
             attrs: { 'data-subpage': 'save-editor', 'data-focus-key': 'saves-open-editor' },
           }));
         } else {
@@ -74,8 +74,10 @@ export function renderProfilesHtml(st) {
   });
 
   return `${errorHtml(st.profileError)}${rowsHtml}
-    <div class="acts">${addBtn}</div>
-    <p class="saves-note">${esc(t('Each profile has its own save, so two people can share one install. They share the game files and the shaders. Switch profiles with the game closed.'))}</p>`;
+    <div class="saves-profiles-foot">
+      ${addBtn}
+      <p class="saves-note">${esc(t('Each profile has its own save, so two people can share one install. They share the game files and the shaders. Switch profiles with the game closed.'))}</p>
+    </div>`;
 }
 
 /** Creates click action handlers for profile management, keeping Rust command order intact. */

@@ -1,7 +1,14 @@
-// Recompia detailed file-choosing and setup steps sub-page (to be filled by the next agent).
-import { t } from '../i18n.js';
-import { mountStub } from './_stub.js';
+// Recompia setup sub-page: choose/change game files, add DLC, build options, preflight checks, Set up again, co-op setup.
+import '../style/setup.css';
+import { mountSetupView } from './setup-view.js';
 
 export function render(host, ctx) {
-  return mountStub(host, ctx, { title: t('Choose your game files') });
+  host.innerHTML = '<div class="one" id="recompia-setup-host"></div>';
+  const slot = host.querySelector('#recompia-setup-host');
+  return mountSetupView(slot, ctx, {
+    mode: 'subpage',
+    change: !!(ctx?.params?.change || ctx?.change),
+    again: !!(ctx?.params?.again || ctx?.again),
+    coop: !!(ctx?.params?.coop || ctx?.coop),
+  });
 }

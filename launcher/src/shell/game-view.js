@@ -107,7 +107,7 @@ export function mountGameView(host, router) {
 
   function patchGameBar(game, state, route) {
     const mode = router.modeOf(game.id);
-    const slim = route.tab !== 'overview' || !!route.subpage;
+    const slim = route.tab !== 'overview' || !!route.subpage || !!game.slimHeader?.(state, mode);
     const stage = host.querySelector('#stage');
     if (stage) stage.classList.toggle('slim', slim);
 
@@ -174,7 +174,9 @@ export function mountGameView(host, router) {
     // Primary button
     const pri = game.primary(state, mode);
     const priEl = host.querySelector('#ctl-primary');
-    const hidePrimary = !!pri.hideOnOverview && route.tab === 'overview' && !route.subpage;
+    const hidePrimary = !!pri.hideOnOverview
+      && route.tab === 'overview'
+      && (!route.subpage || route.subpage.id === pri.hideOnSubpage);
     if (hidePrimary) {
       patchHtml(priEl, '');
     } else {

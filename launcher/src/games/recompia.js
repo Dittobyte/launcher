@@ -12,6 +12,7 @@ import { rememberSkip } from '../cloud-signin.js';
 import { playTimeText } from '../play-time-model.js';
 import * as overview from '../pages/recompia-overview.js';
 import * as setup from '../pages/recompia-setup.js';
+import { isSetupFlowSlim } from '../pages/setup-flow.js';
 import * as mods from '../pages/recompia-mods.js';
 import * as modsBrowse from '../pages/mods-browse.js';
 import * as saves from '../pages/recompia-saves.js';
@@ -78,6 +79,10 @@ export const recompia = {
 
   running(s) {
     return ['starting', 'running', 'finishing'].includes(gamePhase(s.game));
+  },
+
+  slimHeader(s) {
+    return isSetupFlowSlim(s);
   },
 
   task(s) {
@@ -158,17 +163,22 @@ export const recompia = {
         icon: 'pause',
         disabled: false,
         busy: false,
+        hideOnOverview: true,
+        hideOnSubpage: 'setup',
         play: false,
         action: () => store.pauseSetup(),
       };
     }
     const a = primaryAction(s);
+    const notReady = a.run !== 'play' && s.app?.readiness?.kind !== 'ready';
     if (a.disabled) {
       return {
         label: a.label,
         icon: a.icon,
         disabled: true,
         busy: a.busy,
+        hideOnOverview: notReady || !!s.unpack,
+        hideOnSubpage: notReady || !!s.unpack ? 'setup' : '',
         reason: disabledReason(s, a),
         play: false,
         action: () => {},
@@ -295,8 +305,9 @@ export const recompia = {
           disabled: false,
           busy: false,
           hideOnOverview: true,
+          hideOnSubpage: 'setup',
           play: false,
-          action: (ctx) => ctx.openGame('recompia', { tab: 'overview', subpage: 'setup' }),
+          action: (ctx) => ctx.openGame('recompia', { tab: 'overview' }),
         };
       case 'game-folder':
         return {
@@ -304,6 +315,8 @@ export const recompia = {
           icon: 'folder-open',
           disabled: false,
           busy: false,
+          hideOnOverview: true,
+          hideOnSubpage: 'setup',
           play: false,
           action: (ctx) => ctx.openGame('recompia', { tab: 'settings' }),
         };
@@ -313,8 +326,10 @@ export const recompia = {
           icon: a.icon,
           disabled: false,
           busy: false,
+          hideOnOverview: true,
+          hideOnSubpage: 'setup',
           play: false,
-          action: () => store.startSetup(),
+          action: (ctx) => (ctx?.openGame ? ctx.openGame('recompia', { tab: 'overview' }) : store.startSetup()),
         };
       case 'refresh':
         return {
@@ -322,6 +337,8 @@ export const recompia = {
           icon: a.icon,
           disabled: false,
           busy: false,
+          hideOnOverview: true,
+          hideOnSubpage: 'setup',
           play: false,
           action: () => store.refresh(),
         };
@@ -331,6 +348,8 @@ export const recompia = {
           icon: a.icon,
           disabled: true,
           busy: a.busy,
+          hideOnOverview: notReady,
+          hideOnSubpage: notReady ? 'setup' : '',
           reason: disabledReason(s, a),
           play: false,
           action: () => {},

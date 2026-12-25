@@ -339,7 +339,7 @@ export function launcherSettingsEntries(actions = {}) {
     item('language', secGen, '#launcher-language', t('Language'), 'Language', 'locale translation deutsch japanese english'),
     item('minimize', secGen, '#launcher-minimize', t('Minimise while playing'), 'Minimise while playing', 'minimize hide window'),
     item('discord', secGen, '#launcher-discord', t('Show on Discord while playing'), 'Show on Discord while playing', 'rich presence status'),
-    item('mods-auto', secGen, '#launcher-mods-auto', t('Update mods by themselves'), 'Update mods by themselves', 'auto update mods hub'),
+    item('mods-auto', secGen, '#launcher-mods-auto', t('Update mods automatically'), 'Update mods automatically', 'auto update mods hub'),
     item('updates', secGen, '[data-lg="check-updates"]', t('Launcher updates'), 'Launcher updates', 'check for updates version'),
     item('channel', secGen, '#version-channel', t('Update channel'), 'Update channel', 'stable experimental beta testing'),
     item('cloud-islands', secAcc, '#launcher-cloud-islands', t('Cloud Islands'), 'Cloud Islands', 'account online islands experimental'),

@@ -18,6 +18,7 @@ export function confirm(opts = {}) {
     html = '',
     ok = t('OK'),
     cancel = t('Cancel'),
+    extra = null,
     danger = false,
     alert = false,
     focusCancel = false,
@@ -36,13 +37,16 @@ export function confirm(opts = {}) {
       </div>
       <div class="dlg-actions">
         ${alert ? '' : `<button class="btn quiet" type="button" data-answer="">${esc(cancel)}</button>`}
+        ${extra?.label ? `<button class="btn" type="button" data-answer="extra">${esc(extra.label)}</button>` : ''}
         <button class="btn ${danger ? 'danger' : 'primary'}" type="button" data-answer="ok">${esc(ok)}</button>
       </div>`;
     document.body.appendChild(dlg);
     dlg.addEventListener('close', () => {
+      const val = dlg.returnValue;
       dlg.remove();
       restoreFocus(prev);
-      resolve(dlg.returnValue === 'ok');
+      if (val === 'extra') extra?.onClick?.();
+      resolve(val === 'ok');
     });
     dlg.addEventListener('click', (e) => {
       const answer = e.target.closest('[data-answer]')?.dataset.answer;

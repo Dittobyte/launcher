@@ -103,7 +103,7 @@ function move(dir) {
   if (!cur || !list.includes(cur)) {   // nothing focused yet: the page's main action or its pad frame, else the first control
     if (frame) return enter(frame);
     if (!list.length) return;
-    focusEl(document.querySelector('dialog[open] .btn.primary, #view .btn.primary, #view iframe[data-pad-frame]') || list[0]);
+    focusEl(document.querySelector('dialog[open] .btn.primary, #screen .btn.primary, #view iframe[data-pad-frame]') || list[0]);
     return;
   }
   // a slider uses left and right, a drop-down up and down, for their value
@@ -151,15 +151,17 @@ function back() {
     return;
   }
   if (frame) return leave(frame, null);   // out of the frame first; B again then goes Home
-  const out = document.querySelector('#view [data-pad-back]');   // a screen's own way out (pages/welcome.js: Skip at start, Back from Home)
+  const out = document.querySelector('#screen [data-pad-back]');   // a screen's own way out
   if (out && usable(out, document.body)) return out.click();
-  const home = document.querySelector('#nav [data-home]');   // the shown game's Home (games.js `home`)
-  if (home && !home.hasAttribute('aria-current')) home.click();   // from any other page, B goes Home
+  if (typeof hooks.back === 'function') return hooks.back();
+  const home = document.querySelector('#game-nav [data-home], #nav [data-home]');
+  if (home && !home.hasAttribute('aria-current')) home.click();
 }
 
 function switchPage(step) {
   if (root().doc.querySelector('dialog[open]')) return;
-  const items = [...document.querySelectorAll('#nav [data-page]')].filter((b) => b.getClientRects().length);   // none while a full-window screen hides the tabs
+  if (typeof hooks.switchPage === 'function') return hooks.switchPage(step);
+  const items = [...document.querySelectorAll('#game-nav [data-tab], #nav [data-page]')].filter((b) => b.getClientRects().length);
   const at = items.findIndex((b) => b.hasAttribute('aria-current'));
   const to = cycle(at, items.length, step);
   if (to >= 0 && to !== at) items[to].click();
@@ -177,7 +179,7 @@ function scroller(el) {
 function scroll(amount) {
   const { doc, frame } = root();
   const target = doc.querySelector('dialog[open]')   // a long question scrolls itself
-    || (frame ? scroller(doc.activeElement) || doc.scrollingElement : document.getElementById('view'));
+    || (frame ? scroller(doc.activeElement) || doc.scrollingElement : document.querySelector('#view, #screen .scroll'));
   target?.scrollBy({ top: amount * 22 });
 }
 

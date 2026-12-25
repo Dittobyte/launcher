@@ -1,0 +1,328 @@
+// Game view shell: header (tall on Overview, slim elsewhere), consistent game bar, sub-page chrome and page host.
+// Patches header meta, tabs and action buttons in place so mounted pages never lose focus, scroll or typed text.
+import { t } from '../i18n.js';
+import { getGame } from '../games/index.js';
+import * as launcherSettings from '../pages/launcher-settings.js';
+import { button, errText, esc, icon, segmented } from '../ui/index.js';
+import { renderStageArt } from './art.js';
+import { dismissNotice, raiseNotice } from './notices.js';
+import { store } from '../store.js';
+
+export function mountGameView(host, router) {
+  let mountedGameId = null;
+  let mountedKey = null;    // Identifies the currently mounted page module
+  let mountedView = null;   // 'game' | 'launcher'
+  let leaving = [];
+  let navToken = 0;
+
+  function teardownPage() {
+    for (const fn of leaving) {
+      try { fn(); } catch (e) { console.error(e); }
+    }
+    leaving = [];
+    mountedKey = null;
+  }
+
+  function makePageCtx(game, route, token) {
+    const mode = game ? router.modeOf(game.id) : null;
+    return {
+      game,
+      tab: route.tab,
+      subpage: route.subpage?.id ?? null,
+      params: route.subpage?.params ?? {},
+      section: route.launcherSection || '',
+      mode,
+      get state() { return store.state; },
+      on(fn) {
+        if (token !== navToken) return () => {};
+        const off = store.subscribe(fn);
+        leaving.push(off);
+        return off;
+      },
+      openTab: (tabId) => router.openTab(tabId),
+      openSubpage: (subId, params = {}) => router.openSubpage(subId, params),
+      openLauncher: (section = '') => router.openLauncher(section),
+      openGame: (gameId, opts = {}) => router.openGame(gameId, opts),
+      openLibrary: () => router.openLibrary({ restore: true }),
+      back: () => router.back(),
+      notice: (item) => game && raiseNotice(game.id, item),
+      dismissNotice: (id, onDismiss) => dismissNotice(id, onDismiss),
+      // Compatibility alias for helpers that call ctx.go(...)
+      go(target, opts = {}) {
+        if (target === 'launcher') return router.openLauncher(opts.section || '');
+        if (!game) return;
+        if (target === 'home' || target === 'overview') return router.openTab('overview');
+        if (game.tabs(store.state, mode).some((tb) => tb.id === target)) return router.openTab(target);
+        if (game.pages?.[target]) return router.openSubpage(target, opts);
+      },
+    };
+  }
+
+  function ensureGameChrome(game, state) {
+    if (mountedView === 'game' && mountedGameId === game.id) return;
+    mountedView = 'game';
+    mountedGameId = game.id;
+    host.innerHTML = `
+      <header class="stage" id="stage" style="--c:${esc(game.colour)};view-transition-name:v-${esc(game.id)}">
+        <div id="stage-art-slot">${renderStageArt(game, { off: !game.installed(state) && !game.task(state) })}</div>
+        <div class="stage-tx">
+          <div class="stage-tx-inner">
+            <h1>${esc(game.name)}</h1>
+            <span class="stage-meta num" id="stage-meta"></span>
+          </div>
+        </div>
+      </header>
+      <div class="ctl" id="ctl">
+        <nav class="nav" id="game-nav" aria-label="${esc(t('{game} pages', { game: game.name }))}"></nav>
+        <span class="sp"></span>
+        <div class="ctl-actions" id="ctl-actions">
+          <div id="ctl-modes"></div>
+          <div id="ctl-secondary"></div>
+          <div id="ctl-primary"></div>
+        </div>
+      </div>
+      <main class="bd scroll" id="view" tabindex="-1"></main>`;
+  }
+
+  function ensureLauncherChrome() {
+    if (mountedView === 'launcher') return;
+    mountedView = 'launcher';
+    mountedGameId = null;
+    host.innerHTML = `<main class="bd scroll" id="view" tabindex="-1"></main>`;
+  }
+
+  function patchHtml(node, html) {
+    if (!node) return;
+    if (node.dataset.html !== html) {
+      node.innerHTML = html;
+      node.dataset.html = html;
+    }
+  }
+
+  function patchGameBar(game, state, route) {
+    const mode = router.modeOf(game.id);
+    const slim = route.tab !== 'overview' || !!route.subpage;
+    const stage = host.querySelector('#stage');
+    if (stage) stage.classList.toggle('slim', slim);
+
+    const artEl = host.querySelector('#stage-art-slot .stage-art');
+    if (artEl) artEl.classList.toggle('off', !game.installed(state) && !game.task(state));
+
+    const metaEl = host.querySelector('#stage-meta');
+    if (metaEl) {
+      const parts = game.meta(state, mode).filter(Boolean);
+      const txt = parts.join(' · ');
+      if (metaEl.textContent !== txt) metaEl.textContent = txt;
+      metaEl.hidden = !txt;
+    }
+
+    // Tabs
+    const tabs = game.tabs(state, mode);
+    const navEl = host.querySelector('#game-nav');
+    const tabsHtml = tabs.map((tb) => {
+      const active = route.tab === tb.id;
+      return `<button type="button" data-tab="${esc(tb.id)}" data-focus-key="tab:${esc(tb.id)}"${tb.id === 'overview' ? ' data-home' : ''}${active ? ' aria-current="page"' : ''}>${esc(tb.label)}</button>`;
+    }).join('');
+    patchHtml(navEl, tabsHtml);
+
+    // Optional mode segmented switch (e.g. Solo / Co-op)
+    const modesEl = host.querySelector('#ctl-modes');
+    if (game.modes?.length) {
+      const modeHtml = segmented('game-mode', game.modes.map((m) => ({ value: m.id, label: m.label })), mode, { label: t('Mode') });
+      patchHtml(modesEl, modeHtml);
+    } else {
+      patchHtml(modesEl, '');
+    }
+
+    // Optional secondary button (e.g. Update · 0.7.1)
+    const sec = game.secondary?.(state, mode) ?? null;
+    const secEl = host.querySelector('#ctl-secondary');
+    if (sec) {
+      const secHtml = button(sec.label, {
+        variant: sec.kind === 'update' ? 'upd' : '',
+        icon: sec.icon,
+        disabled: sec.disabled,
+        reason: sec.reason || sec.title || '',
+        attrs: { 'data-ctl-secondary': '', 'data-focus-key': 'ctl-secondary' },
+      });
+      patchHtml(secEl, secHtml);
+    } else {
+      patchHtml(secEl, '');
+    }
+
+    // Primary button
+    const pri = game.primary(state, mode);
+    const priEl = host.querySelector('#ctl-primary');
+    const hidePrimary = !!pri.hideOnOverview && route.tab === 'overview' && !route.subpage;
+    if (hidePrimary) {
+      patchHtml(priEl, '');
+    } else {
+      const priHtml = button(pri.label, {
+        variant: 'primary',
+        icon: pri.icon,
+        busy: pri.busy,
+        disabled: pri.disabled,
+        reason: pri.reason,
+        attrs: {
+          'data-ctl-primary': '',
+          'data-focus-key': 'ctl-primary',
+          'data-hero-play': pri.play ? 'play' : '',
+        },
+      });
+      patchHtml(priEl, priHtml);
+    }
+  }
+
+  async function mountPage(game, route, opts = {}) {
+    const token = ++navToken;
+    teardownPage();
+
+    const view = host.querySelector('#view');
+    if (!view) return;
+
+    let mod = null;
+    let subTitle = '';
+    let parentTabLabel = '';
+
+    if (route.view === 'launcher') {
+      mod = launcherSettings;
+      mountedKey = `launcher:${route.launcherSection}`;
+    } else {
+      const mode = router.modeOf(game.id);
+      if (route.subpage) {
+        const entry = game.pages?.[route.subpage.id];
+        mod = entry?.mod ?? null;
+        subTitle = route.subpage.params?.title || route.subpage.params?.name || entry?.title || route.subpage.id;
+        const parentTab = game.tabs(store.state, mode).find((tb) => tb.id === route.tab);
+        parentTabLabel = parentTab?.label || t('Back');
+        mountedKey = `game:${game.id}:${route.tab}:${route.subpage.id}:${mode ?? ''}:${JSON.stringify(route.subpage.params || {})}`;
+      } else if (route.tab === 'overview') {
+        mod = game.overview;
+        mountedKey = `game:${game.id}:overview:${mode ?? ''}`;
+      } else {
+        mod = game.pages?.[route.tab]?.mod ?? null;
+        mountedKey = `game:${game.id}:${route.tab}:${mode ?? ''}`;
+      }
+    }
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'page-host';
+    if (route.view === 'game' && route.subpage) {
+      wrapper.innerHTML = `<div class="one"><div class="subpage-head">
+        ${button(parentTabLabel, { variant: 'quiet sm', icon: 'arrow-left', attrs: { 'data-subpage-back': '', 'data-pad-back': '', 'data-focus-key': 'subpage-back' } })}
+        <h2>${esc(subTitle)}</h2>
+      </div></div><div class="subpage-body"></div>`;
+    } else if (route.view === 'launcher') {
+      wrapper.innerHTML = `<div class="one"><div class="subpage-head">
+        ${button(t('Back'), { variant: 'quiet sm', icon: 'arrow-left', attrs: { 'data-subpage-back': '', 'data-pad-back': '', 'data-focus-key': 'launcher-back' } })}
+        <h2>${esc(t('Launcher settings'))}</h2>
+      </div></div><div class="subpage-body"></div>`;
+    }
+
+    const pageRoot = wrapper.querySelector('.subpage-body') || wrapper;
+    const ctx = makePageCtx(game, route, token);
+
+    view.replaceChildren(wrapper);
+    view.scrollTop = 0;
+
+    if (mod?.render) {
+      try {
+        const dispose = await mod.render(pageRoot, ctx);
+        if (typeof dispose === 'function') {
+          if (token === navToken) leaving.push(dispose);
+          else dispose();
+        }
+      } catch (e) {
+        console.error(e);
+        pageRoot.innerHTML = `<div class="one"><div class="alert-block" role="alert"><div class="alert-head">${icon('circle-x')}<h2>${esc(t('Not ready'))}</h2></div><p class="alert-detail selectable">${esc(errText(e))}</p></div></div>`;
+      }
+    }
+
+    if (token !== navToken) return;
+
+    if (opts.restore) {
+      router.restoreViewState(opts.focusFallback);
+    } else if (route.subpage) {
+      wrapper.querySelector('[data-subpage-back]')?.focus({ preventScroll: true });
+    } else if (route.view === 'launcher') {
+      wrapper.querySelector('[data-subpage-back]')?.focus({ preventScroll: true });
+    }
+  }
+
+  function update(state, route, meta = {}) {
+    if (route.view === 'launcher') {
+      ensureLauncherChrome();
+      const key = `launcher:${route.launcherSection}`;
+      if (mountedKey !== key) mountPage(null, route, meta);
+      return;
+    }
+
+    const game = getGame(route.gameId);
+    if (!game) return;
+    ensureGameChrome(game, state);
+    patchGameBar(game, state, route);
+
+    const mode = router.modeOf(game.id);
+    const key = route.subpage
+      ? `game:${game.id}:${route.tab}:${route.subpage.id}:${mode ?? ''}:${JSON.stringify(route.subpage.params || {})}`
+      : `game:${game.id}:${route.tab}:${mode ?? ''}`;
+
+    if (mountedKey !== key) {
+      mountPage(game, route, meta);
+    }
+  }
+
+  function refreshArt(state) {
+    if (mountedView !== 'game' || !mountedGameId) return;
+    const game = getGame(mountedGameId);
+    const slot = host.querySelector('#stage-art-slot');
+    if (game && slot) {
+      slot.innerHTML = renderStageArt(game, { off: !game.installed(state) && !game.task(state) });
+    }
+  }
+
+  // Click delegation for game bar and sub-page back button
+  const onClick = (e) => {
+    const backBtn = e.target.closest('[data-subpage-back]');
+    if (backBtn) {
+      router.back();
+      return;
+    }
+    const tabBtn = e.target.closest('#game-nav [data-tab]');
+    if (tabBtn) {
+      router.openTab(tabBtn.dataset.tab);
+      return;
+    }
+    const segBtn = e.target.closest('#ctl-modes [data-seg="game-mode"]');
+    if (segBtn && mountedGameId) {
+      router.setMode(mountedGameId, segBtn.dataset.value);
+      return;
+    }
+    const secBtn = e.target.closest('[data-ctl-secondary]');
+    if (secBtn && !secBtn.disabled && mountedGameId) {
+      const game = getGame(mountedGameId);
+      const sec = game?.secondary?.(store.state, router.modeOf(mountedGameId));
+      if (sec && !sec.disabled) sec.action(makePageCtx(game, router.route, navToken));
+      return;
+    }
+    const priBtn = e.target.closest('[data-ctl-primary]');
+    if (priBtn && !priBtn.disabled && mountedGameId) {
+      const game = getGame(mountedGameId);
+      const pri = game?.primary?.(store.state, router.modeOf(mountedGameId));
+      if (pri && !pri.disabled) pri.action(makePageCtx(game, router.route, navToken));
+    }
+  };
+
+  host.addEventListener('click', onClick);
+
+  return {
+    update,
+    refreshArt,
+    dispose() {
+      teardownPage();
+      host.removeEventListener('click', onClick);
+      mountedGameId = null;
+      mountedView = null;
+    },
+  };
+}

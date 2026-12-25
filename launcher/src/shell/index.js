@@ -1,0 +1,143 @@
+// Marquee shell coordinator: mounts top bar, library/game screens, hints, keyboard and controller nav.
+import { api } from '../api.js';
+import { defaultGame, getGame } from '../games/index.js';
+import { store } from '../store.js';
+import { crestStore } from '../crest-store.js';
+import { startGamepadNav } from '../gamepad-nav.js';
+import { onArtLoaded } from './art.js';
+import { mountGameView } from './game-view.js';
+import { mountHints } from './hints.js';
+import { mountLibrary } from './library.js';
+import { createRouter } from './router.js';
+import { mountTopbar } from './topbar.js';
+
+export async function startShell() {
+  const topbarHost = document.getElementById('topbar');
+  const screenHost = document.getElementById('screen');
+  const hintsHost = document.getElementById('padbar');
+
+  const router = createRouter();
+  const topbar = mountTopbar(topbarHost, router);
+  const hints = mountHints(hintsHost);
+
+  let activeScreen = null;   // 'library' | 'game'
+  let screenCtrl = null;
+
+  const makeLibCtx = (game = null) => ({
+    game,
+    get state() { return store.state; },
+    openGame: (id, opts = {}) => router.openGame(id, opts),
+    openLauncher: (sec = '') => router.openLauncher(sec),
+    openLibrary: () => router.openLibrary({ restore: true }),
+    back: () => router.back(),
+  });
+
+  function syncDocumentTitle(route) {
+    if (route.view === 'game') {
+      const g = getGame(route.gameId);
+      document.title = g ? g.name : 'Dittobyte';
+    } else {
+      document.title = 'Dittobyte';
+    }
+  }
+
+  function renderAll(meta = {}) {
+    const route = router.route;
+    const state = store.state;
+    syncDocumentTitle(route);
+    topbar.update(state, route);
+    hints.update(route);
+
+    const want = route.view === 'library' ? 'library' : 'game';
+    if (activeScreen !== want) {
+      screenCtrl?.dispose();
+      screenHost.replaceChildren();
+      activeScreen = want;
+      screenCtrl = want === 'library'
+        ? mountLibrary(screenHost, router, makeLibCtx)
+        : mountGameView(screenHost, router);
+    }
+
+    screenCtrl.update(state, route, meta);
+
+    if (want === 'library' && meta.restore) {
+      router.restoreViewState(meta.focusFallback);
+    }
+  }
+
+  router.subscribe((_route, meta) => renderAll(meta));
+  store.subscribe(() => renderAll({}));
+  onArtLoaded(() => screenCtrl?.refreshArt?.(store.state));
+
+  // Global keyboard shortcuts (Escape goes back; arrow keys move across tab/segment/library rows)
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]')) return;
+    const active = document.activeElement;
+    const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
+
+    if (e.key === 'Escape') {
+      if (typing && active.id === 'lib-search' && active.value) {
+        active.value = '';
+        active.dispatchEvent(new Event('input', { bubbles: true }));
+        e.preventDefault();
+        return;
+      }
+      if (!typing && router.back()) {
+        e.preventDefault();
+      }
+      return;
+    }
+
+    if (typing) return;
+
+    // Horizontal arrow navigation inside top bar, tab bar, segmented pickers and library cards
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const group = active?.closest?.('.sws, .nav, .seg, .lib-filters');
+      if (group) {
+        const items = [...group.querySelectorAll('button:not(:disabled)')].filter((b) => b.offsetParent !== null);
+        const idx = items.indexOf(active);
+        if (idx >= 0 && items.length > 1) {
+          e.preventDefault();
+          const next = items[(idx + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length];
+          next.focus();
+        }
+      }
+    }
+  });
+
+  // Controller navigation
+  startGamepadNav({
+    switchGame: (step) => router.stepGame(step),
+    switchPage: (step) => router.stepTab(step),
+    back: () => router.back(),
+    play: () => document.querySelector('[data-hero-play="play"]:not(:disabled)')?.click(),
+  });
+
+  // Load saved last game (non-blocking if backend fails)
+  const saved = await api.getConfig().then((c) => c?.game, () => '');
+  if (saved && getGame(saved)) router.setLastGameId(saved);
+
+  // Dev URL query routing (?g=recompia&v=overview&m=coop&sub=versions&pad=1)
+  if (import.meta.env.DEV) {
+    const q = new URLSearchParams(location.search);
+    if (q.get('pad') === '1') document.body.classList.add('pad-nav');
+    const g = q.get('g') || q.get('game');
+    const v = q.get('v') || q.get('page');
+    const m = q.get('m');
+    const sub = q.get('sub');
+    if (m && getGame(g || defaultGame().id)) router.setMode(g || defaultGame().id, m);
+    if (v === 'launcher') {
+      router.openLauncher(q.get('section') || '');
+    } else if (g && getGame(g)) {
+      router.openGame(g, { tab: v && v !== 'lib' ? v : 'overview', subpage: sub || null });
+    } else if (v && v !== 'lib') {
+      router.openGame(defaultGame().id, { tab: v, subpage: sub || null });
+    }
+  }
+
+  renderAll({});
+
+  // Start stores (no startup popups!)
+  store.start().catch((e) => console.error(e));
+  crestStore.start().catch((e) => console.error(e));
+}

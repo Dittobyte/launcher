@@ -249,7 +249,7 @@
 .sw.sm::before {
   content: "";
   position: absolute;
-  inset: -7px -4px;
+  inset: -7px 0;
 }
 
 .sw.sm::after {

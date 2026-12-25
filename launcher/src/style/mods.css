@@ -402,7 +402,7 @@
   padding-top: 2px;
 }
 
-.mg-foot .mg-votes .btn.quiet:first-child,
+.mg-foot .mg-votes .btn.quiet:first-child:not(.on),
 .mg-foot > .btn.quiet:first-child {
   margin-inline-start: -13px;
 }

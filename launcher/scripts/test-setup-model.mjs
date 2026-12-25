@@ -6,9 +6,13 @@ import {
   coopSetupCopy,
   createEtaTracker,
   estimateText,
+  failedPreflightChecks,
+  firstSetupInfoText,
   isNotReadyOverview,
   isOverviewSlim,
   nameOf,
+  plainSetupError,
+  plainSetupProgress,
   playTestNoteText,
   preflightFixFor,
   roughDuration,
@@ -104,11 +108,24 @@ check(t3.includes('left in this step'), `sample 3 yields ETA: got "${t3}"`);
 eta.reset();
 check(eta.update({ phase: 'compile', done: 40, total: 100 }, 66_000) === '', 'reset clears ETA');
 
-// estimateText
+// estimateText & firstSetupInfoText (U11/E10)
 check(estimateText(mkState('setup'), 'setup', { gentle: false, needBytes: 14 * GB }) === 'About 2 hours. Needs 14 GB free.', 'normal first setup estimate');
 check(estimateText(mkState('setup'), 'setup', { gentle: true, needBytes: 31 * GB }) === 'Several hours. Needs 31 GB free.', 'gentle first setup estimate');
 check(estimateText(mkState('rebuild'), 'setup', { gentle: false, needBytes: 6 * GB }) === 'Needs 6 GB free.', 'rebuild omits 2h first-setup time');
 check(estimateText(mkState('rebuild'), 'setup', { gentle: false, needBytes: 0 }) === '', 'zero bytes returns empty');
+check(firstSetupInfoText(14 * GB).includes('2 hours') && firstSetupInfoText(14 * GB).includes('14 GB'), 'firstSetupInfoText includes time and real preflight space');
+check(firstSetupInfoText(null).includes('2 hours') && !firstSetupInfoText(null).includes('GB'), 'firstSetupInfoText omits space when preflight bytes unknown');
+
+// plainSetupProgress & plainSetupError (U9)
+const liftProg = plainSetupProgress({ phase: 'lift', message: 'Translating the game code: main (1 of 4), working out the flags' });
+check(!liftProg.text.includes('working out the flags') && liftProg.text.includes('1 of 4') && liftProg.raw.includes('working out the flags'), 'plainSetupProgress hides technical lift jargon behind raw');
+const linkProg = plainSetupProgress({ phase: 'link', message: 'Linking pkp.exe' });
+check(!linkProg.text.includes('pkp.exe') && linkProg.raw === 'Linking pkp.exe', 'plainSetupProgress hides pkp.exe behind raw');
+const diskErr = plainSetupError('unique.tsv could not be read: The disk is full. (os error 112)');
+check(!diskErr.summary.includes('os error 112') && diskErr.summary.toLowerCase().includes('free space') && diskErr.raw.includes('os error 112'), 'plainSetupError translates disk full and preserves raw');
+
+// failedPreflightChecks (V2)
+check(failedPreflightChecks({ checks: [{ id: 'a', level: 'fail' }, { id: 'b', level: 'warn' }] }).length === 1, 'failedPreflightChecks filters to fail level only');
 
 // preflight sorting, fixes and blocking action
 const sorted = sortPreflightChecks([

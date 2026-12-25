@@ -524,16 +524,16 @@ function autoConfirm(answer = 'ok') {
   await tick(30);
   check(host.querySelector('#vsync').getAttribute('aria-checked') === 'true', 'reload: external change by game picked up after exit');
 
-  // Failed write reverts UI and shows error banner
+  // Failed write reverts UI and shows unified danger problem block (V3)
   const origWrite = api.writeSettings;
   api.writeSettings = async () => { throw new Error('Disk read-only'); };
   host.querySelector('#vsync').click();
   await tick(60);
   api.writeSettings = origWrite;
   check(host.querySelector('#vsync').getAttribute('aria-checked') === 'true', 'failed write: reverted switch to disk value');
-  check(host.querySelector('.set-banner.danger')?.textContent.includes('Disk read-only'), 'failed write: inline error shown');
+  check(host.querySelector('.problem.danger')?.textContent.includes('Disk read-only'), 'V3 failed write: inline error shown in unified .problem.danger');
 
-  // Cross-group search: finds by note, group name, and built-in extras without losing search focus
+  // Cross-group search: finds by note, group name, Saves links (E23), and built-in extras without losing search focus
   const search = host.querySelector('#set-search');
   search.focus();
   search.value = 'resizable BAR';
@@ -541,6 +541,18 @@ function autoConfirm(answer = 'ok') {
   await tick(20);
   check(fakeDocument.activeElement === search, 'search: typing preserves focus on search input');
   check(!!host.querySelector('[data-row="pool_residency"]'), 'search: note match surfaces pool_residency');
+
+  search.value = 'backup';
+  search.dispatchEvent(new FakeEvent('input', { bubbles: true }));
+  await tick(20);
+  const savesBtn = host.querySelector('[data-open-saves="backups"]');
+  check(!!savesBtn, 'E23: searching "backup" shows Saves backup link');
+  savesBtn.click();
+  await tick(20);
+  check(
+    calls.openTab.some((c) => c.tabId === 'saves' && c.params?.section === 'backups'),
+    'E23: clicking backup search link opens Saves tab to backups section',
+  );
 
   search.value = 'Camera aim';
   search.dispatchEvent(new FakeEvent('input', { bubbles: true }));
@@ -558,6 +570,36 @@ function autoConfirm(answer = 'ok') {
   leaving.forEach((off) => off());
 }
 
+// ---- Test 1b: U3/E7 deep-linking to game_dir and game_language opens Files and focuses the row; U8 visible disabled reason ----
+{
+  const host = fakeDocument.createElement('div');
+  view.replaceChildren(host);
+  const { ctx, leaving } = makeCtx({ row: 'game_dir' });
+  const dispose = await settingsPage.render(host, ctx);
+  await tick(30);
+  check(host.querySelector('[data-set-group="files"]')?.getAttribute('aria-pressed') === 'true', 'U3/E7: row=game_dir opens Files group');
+  check(fakeDocument.activeElement?.id === 'game_dir', 'U3/E7: row=game_dir focuses #game_dir input');
+  dispose();
+  leaving.forEach((off) => off());
+
+  const host2 = fakeDocument.createElement('div');
+  view.replaceChildren(host2);
+  const ctx2 = makeCtx({ row: 'game_language' });
+  const dispose2 = await settingsPage.render(host2, ctx2.ctx);
+  await tick(30);
+  check(host2.querySelector('[data-set-group="files"]')?.getAttribute('aria-pressed') === 'true', 'U3: row=game_language opens Files group');
+  check(fakeDocument.activeElement?.id === 'game_language', 'U3: row=game_language focuses #game_language select');
+
+  // U8: while game is running, disabled info rows in Files show visible .disabled-why text
+  await emit('game-status', { state: 'running', code: null, crashed: false, files: [], message: 'running' });
+  await tick(30);
+  check(host2.querySelector('[data-row="repair"] .disabled-why')?.textContent.includes('running'), 'U8: disabled Repair row in Settings shows visible reason');
+  await emit('game-status', { state: 'idle', code: null, crashed: false, files: [], message: '' });
+  await tick(30);
+  dispose2();
+  ctx2.leaving.forEach((off) => off());
+}
+
 // ---- Test 2: controls_exists === false shows banner and disables controls.ini fields ----
 {
   const origRead = api.readSettings;
@@ -569,7 +611,7 @@ function autoConfirm(answer = 'ok') {
   await tick(40);
   api.readSettings = origRead;
 
-  check(host.querySelector('.set-banner')?.textContent.includes('Available after the first start of the game'), 'no-controls: banner shown');
+  check(host.querySelector('.problem')?.textContent.includes('Available after the first start of the game'), 'V3 no-controls: banner shown in unified .problem');
   check(host.querySelector('#vsync')?.disabled === true, 'no-controls: controls.ini field disabled');
 
   dispose();
@@ -584,8 +626,9 @@ function autoConfirm(answer = 'ok') {
   const dispose = await repairPage.render(host, ctx);
   await tick(30);
 
-  // Step 1: Review disabled initially until something is ticked
+  // Step 1: Review disabled initially until something is ticked, with visible reason (U8)
   check(host.querySelector('[data-repair="review"]').disabled === true, 'repair: Review disabled with no selection');
+  check(host.querySelector('.disabled-why')?.textContent.includes('Pick at least one thing to fix'), 'U8: repair shows visible disabled reason for Review');
 
   // Tick game_settings -> sub-groups appear
   const gs = host.querySelector('input[name="repair"][value="game_settings"]');

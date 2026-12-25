@@ -332,7 +332,7 @@ const makeCtx = () => {
   const dispose = versions.render(host, ctx);
   await tick(40);
 
-  check(host.textContent.includes('Update channel') && host.textContent.includes('Stable'), 'versions renders channel stepper');
+  check(!!host.querySelector('select#ver-channel') && host.textContent.includes('Update channel') && host.textContent.includes('Stable'), 'V21: versions renders channel dropdown');
   check(host.textContent.includes('Newest') && host.textContent.includes('0.8.0') && host.textContent.includes('0.7.9'), 'versions lists newest and older builds');
 
   // Expand release notes (rendered through markdown.js)
@@ -357,11 +357,22 @@ const makeCtx = () => {
   dlg.querySelector('[data-answer=""]').click();
   await tick(10);
 
-  // Switch to Experimental opens notice dialog; accepting previews experimental builds without saving yet
-  host.querySelector('[data-step="ver-channel"][data-delta="1"]').click();
+  // Switch to Experimental via dropdown opens notice dialog; cancelling reverts dropdown, accepting previews without saving yet (V21)
+  const chSel = host.querySelector('#ver-channel');
+  chSel.value = 'experimental';
+  chSel.dispatchEvent(new FakeEvent('change', { bubbles: true }));
+  await tick(10);
+  const cancelExpDlg = bodyEl.querySelector('dialog.dlg');
+  check(!!cancelExpDlg && cancelExpDlg.textContent.includes('Try Experimental builds?'), 'switching to Experimental asks notice dialog');
+  cancelExpDlg.querySelector('[data-answer=""]').click();
+  await tick(10);
+  check(host.querySelector('#ver-channel').value === 'stable', 'V21: cancelling Experimental reverts dropdown to stable');
+
+  const chSel2 = host.querySelector('#ver-channel');
+  chSel2.value = 'experimental';
+  chSel2.dispatchEvent(new FakeEvent('change', { bubbles: true }));
   await tick(10);
   const expDlg = bodyEl.querySelector('dialog.dlg');
-  check(!!expDlg && expDlg.textContent.includes('Try Experimental builds?'), 'switching to Experimental asks notice dialog');
   expDlg.querySelector('[data-answer="ok"]').click();
   await tick(40);
   check(host.textContent.includes('0.8.1-beta.7') && host.textContent.includes('Keep this build'), 'Experimental builds list shown with Keep this build for installed');

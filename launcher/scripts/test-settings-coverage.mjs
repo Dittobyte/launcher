@@ -120,5 +120,9 @@ check(searchSettings('Camera aim', values, env).extras.some((e) => e.id === 'cam
 check(searchSettings('360 slots', values, env).extras.some((e) => e.id === 'big_box_tabs'), 'search built-in extra by note: big_box_tabs');
 check(searchSettings('Built in', values, env).extras.length >= 5, 'search built-in extras by group name');
 
+// Saves rows surfaced in Settings search (E23)
+check(searchSettings('backup', values, env).saves.some((s) => s.id === 'backup_minutes' && s.section === 'backups'), 'E23: search "backup" finds Saves backup rows');
+check(searchSettings('save folder', values, env).saves.some((s) => s.id === 'save_dir' && s.section === 'folder'), 'E23: search "save folder" finds Saves folder row');
+
 console.log(bad ? `${bad} failed` : `settings coverage: ${schemaIds.length} schema rows across ${Object.keys(SETTINGS_PLACES).length} places ok`);
 process.exit(bad ? 1 : 0);

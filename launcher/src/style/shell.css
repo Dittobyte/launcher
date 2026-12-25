@@ -471,6 +471,10 @@ body:not(.pointer-nav) .nav button:focus-visible::after,
   display: none;
 }
 
+.ctl .seg button {
+  min-height: 36px;
+}
+
 .ctl .btn.primary {
   min-width: 150px;
 }
@@ -508,7 +512,7 @@ body:not(.pointer-nav) .nav button:focus-visible::after,
 
 .two {
   display: grid;
-  grid-template-columns: minmax(0, 1.9fr) minmax(240px, min(1fr, 400px));
+  grid-template-columns: minmax(0, 1.9fr) minmax(240px, 1fr);
   gap: 0 clamp(28px, 5vw, 90px);
 }
 

@@ -189,8 +189,8 @@ export async function render(host, ctx) {
   function drawTabs() {
     const list = descTabs();
     const all = [...list.map((label) => ({ id: label, label })), { id: FILES_TAB, label: t('Files') }];
-    if (!all.some((x) => x.id === tab)) {
-      tab = list[0] ?? (error ? '__error__' : FILES_TAB);
+    if (data && (!tab || (tab !== FILES_TAB && !list.includes(tab)))) {
+      tab = list[0] ?? FILES_TAB;
     }
     const html = all.map((x) => `<button type="button" data-ctab="${esc(x.id)}" aria-pressed="${tab === x.id ? 'true' : 'false'}">${esc(x.label)}</button>`).join('');
     if (tabsEl.dataset.html !== html) {

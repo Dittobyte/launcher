@@ -386,8 +386,8 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   check(recompia.primary(store.state, 'coop').label === 'Join world', 'Co-op primary switches to Join world while server ready');
   check(!host.querySelector('[data-w-act="join-local"]'), 'Running world page omits duplicate Join world when bar already shows Join world');
   check(!host.querySelector('#w-console-sec').hidden, 'Server console becomes visible when running');
-  check(host.querySelector('#w-settings-note')?.textContent.includes('Stop the world server first.') && host.querySelector('#w-settings-note')?.classList.contains('disabled-why'), 'Running world page shows visible disabled reason on Server settings (U8)');
-  check(!host.querySelector('#w-main-why').hidden && host.querySelector('#w-main-why').textContent.includes('Stop the world server first.'), 'Running world page shows visible disabled reason for disabled New ID (U8)');
+  check(host.querySelector('#w-settings-note')?.textContent.includes('To change the ID or settings, stop the server.') && host.querySelector('#w-settings-note')?.classList.contains('disabled-why'), 'V24/U11: running world page shows friendly disabled reason once on Server settings');
+  check(host.querySelector('#w-main-why').hidden, 'V24/U11: running world page does not repeat stop-server message under main actions');
 
   // U8 on Co-op Overview: when one world is running and another own world exists, Worlds section shows visible disabled reason
   {

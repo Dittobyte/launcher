@@ -156,7 +156,7 @@ export function render(host, ctx) {
     const h = coop.host;
     const isDirect = h.mode === 'direct';
     const running = Boolean(coop.status?.running);
-    const lockReason = running ? t('Stop the world server first.') : '';
+    const lockReason = running ? t('To change the ID or settings, stop the server.') : '';
     const playerOpts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i).map((n) => ({
       value: String(n),
       label: n === 1 ? t('1 player') : t('{count} players', { count: n }),
@@ -374,7 +374,7 @@ export function render(host, ctx) {
               variant: 'sm',
               icon: 'refresh-cw',
               disabled: true,
-              reason: t('Stop the world server first.'),
+              reason: t('To change the ID or settings, stop the server.'),
               attrs: { 'data-w-act': 'regen-sid' },
             })
           : '',
@@ -399,7 +399,7 @@ export function render(host, ctx) {
         : '';
       actsHtml = [
         !barStartsThis
-          ? button(coop.busy ? t('Starting...') : t('Start & Join'), {
+          ? button(coop.busy ? t('Starting…') : t('Start & Join'), {
               variant: 'sm',
               icon: coop.busy ? 'loader-circle' : 'play',
               busy: coop.busy,
@@ -419,7 +419,7 @@ export function render(host, ctx) {
               variant: 'sm',
               icon: 'refresh-cw',
               disabled: coop.busy || st?.running,
-              reason: st?.running ? t('Stop the world server first.') : t('Generate a new random Server ID'),
+              reason: st?.running ? t('To change the ID or settings, stop the server.') : t('Generate a new random Server ID'),
               attrs: { 'data-w-act': 'regen-sid' },
             })
           : '',
@@ -427,10 +427,8 @@ export function render(host, ctx) {
     }
     patchHtml(mainActsEl, actsHtml);
     mainActsEl.hidden = !actsHtml;
-    const mainWhy = isLive && !stopping
-      ? (!st.ready && !barStartsThis
-          ? t('Waiting for the world server to finish starting before joining...')
-          : !isDirect ? t('Stop the world server first.') : '')
+    const mainWhy = isLive && !stopping && !st.ready && !barStartsThis
+      ? t('Waiting for the world server to finish starting before joining...')
       : '';
     if (mainWhyEl) {
       mainWhyEl.textContent = mainWhy;
@@ -439,7 +437,7 @@ export function render(host, ctx) {
 
     // Server settings inputs
     const settingsNote = st?.running
-      ? t('Stop the world server first.')
+      ? t('To change the ID or settings, stop the server.')
       : t('Changes apply the next time the server starts.');
     if (settingsNoteEl) {
       if (settingsNoteEl.textContent !== settingsNote) settingsNoteEl.textContent = settingsNote;

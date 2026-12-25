@@ -44,7 +44,7 @@ export function render(host, ctx) {
         </div>
         <div class="world-fld">
           <label for="wf-name">${esc(t('World name'))}</label>
-          ${textField('wf-name', '', t('Friends Island'))}
+          ${textField('wf-name', '', t("Friend's Island"))}
         </div>
         <div id="wf-mode-fields"></div>
         <div class="world-inline-err" id="wf-err" role="alert" hidden></div>

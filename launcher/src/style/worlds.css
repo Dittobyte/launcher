@@ -196,8 +196,8 @@
   align-items: center;
   gap: 14px;
   min-height: 54px;
-  padding: 12px 10px;
-  margin: 0 -10px;
+  padding: 12px 14px;
+  margin: 0;
   border-top: 1px solid var(--line);
   text-align: start;
   transition: background-color 0.14s;

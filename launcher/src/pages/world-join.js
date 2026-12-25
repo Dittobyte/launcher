@@ -46,7 +46,7 @@ export function render(host, ctx) {
         <div id="wj-mode-fields"></div>
         <div class="world-fld">
           <label for="wj-name">${esc(t('World name'))}</label>
-          ${textField('wj-name', form.name, t('Friends Island'))}
+          ${textField('wj-name', form.name, t("Friend's Island"))}
         </div>
         <div id="wj-profile"></div>
         <div class="world-inline-err" id="wj-err" role="alert" hidden></div>

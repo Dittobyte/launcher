@@ -18,7 +18,7 @@ async function copyText(text) {
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    toast(t('Copied'), 'ok');
+    toast(t('Copied.'), 'ok');
   } catch {
     toast(t('Could not copy to clipboard'), 'error');
   }

@@ -19,8 +19,6 @@ export const isSetupRunning = (s) => s?.setup?.progress?.state === 'running';
 export function isNotReadyOverview(s) {
   if (!s?.app) return true;
   if (isSetupRunning(s) || s.unpack) return true;
-  const pState = s.setup?.progress?.state;
-  if (pState === 'error' || pState === 'cancelled') return true;
   return s.app.readiness?.kind !== 'ready';
 }
 

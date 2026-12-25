@@ -37,6 +37,9 @@ const mkState = (kind = 'ready', extra = {}) => ({
 
 // isNotReadyOverview
 check(!isNotReadyOverview(mkState('ready')), 'ready is not a not-ready overview');
+check(!isNotReadyOverview(mkState('ready', { setup: { progress: { state: 'error', phase: '', done: 0, total: 0, message: 'Co-op build failed' } } })), 'ready with setup error keeps Solo Overview normal');
+check(!isNotReadyOverview(mkState('ready', { setup: { progress: { state: 'cancelled', phase: '', done: 0, total: 0, message: 'Setup paused.' } } })), 'ready with paused setup keeps Solo Overview normal');
+check(!isOverviewSlim(mkState('ready', { setup: { progress: { state: 'error', phase: '', done: 0, total: 0, message: 'Co-op build failed' } } })), 'ready with setup error keeps tall Solo header');
 check(isNotReadyOverview(mkState('ready', { setup: { progress: { state: 'running', phase: 'lift', done: 1, total: 10, message: '' } } })), 'ready with running setup is handled by setup overview');
 check(isNotReadyOverview(mkState('ready', { unpack: { done: 1, total: 5, file: 'a' } })), 'unpack is handled by setup overview');
 for (const kind of ['no_files', 'bad_files', 'setup', 'resume', 'rebuild', 'retranslate', 'rebase', 'mods', 'no_exe', 'no_runtime', 'mixed_release']) {

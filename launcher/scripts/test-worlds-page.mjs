@@ -454,5 +454,58 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   host.remove();
 }
 
+// 8. Failed or paused co-op setup while readiness.kind is 'ready': Solo Overview stays normal, Co-op shows error/pause with Try again & Open setup log
+{
+  const prevSetup = store.state.setup;
+  const prevCoopSetup = store.state.coop.setup;
+  store.patch({
+    setup: { ...prevSetup, progress: { state: 'error', phase: '', done: 0, total: 0, message: 'Co-op compiler failed' } },
+    coop: { ...store.state.coop, setup: { state: 'missing', error: '' } },
+  }, 'setup');
+
+  // Solo Overview must stay normal (not the setup screen)
+  const soloHost = fakeDocument.createElement('div');
+  bodyEl.appendChild(soloHost);
+  const soloCtx = makeCtx({ mode: 'solo' });
+  const disposeSolo = overviewMod.render(soloHost, soloCtx.ctx);
+  await tick();
+  check(soloHost.querySelector('#ov-layout')?.className === 'two', 'Solo Overview stays normal .two layout on co-op setup error');
+  check(!soloHost.textContent.includes('Setup stopped'), 'Solo Overview does not turn into setup error screen');
+  disposeSolo?.();
+  soloCtx.cleanup();
+  soloHost.remove();
+
+  // Co-op Overview shows the error with Try again and Open setup log
+  const coopHost = fakeDocument.createElement('div');
+  bodyEl.appendChild(coopHost);
+  const coopCtx = makeCtx({ mode: 'coop' });
+  const disposeCoop = overviewMod.render(coopHost, coopCtx.ctx);
+  await tick();
+  check(coopHost.textContent.includes('Co-op compiler failed'), 'Co-op Overview shows progress error message');
+  check(coopHost.textContent.includes('Try again') && Boolean(coopHost.querySelector('[data-world-common="setup-coop"]')), 'Co-op error banner offers Try again');
+  check(coopHost.textContent.includes('Open setup log') && Boolean(coopHost.querySelector('[data-world-common="open-setup-log"]')), 'Co-op error banner offers Open setup log');
+
+  // Also covers error saved in build/coop-error.txt when setup.progress ended Done
+  store.patch({
+    setup: { ...prevSetup, progress: { state: 'done', phase: 'finish', done: 0, total: 0, message: 'Setup finished.' } },
+    coop: { ...store.state.coop, setup: { state: 'old', error: 'Zig exited 1' } },
+  }, 'setup');
+  await tick();
+  check(coopHost.textContent.includes('Zig exited 1') && coopHost.textContent.includes('Try again') && coopHost.textContent.includes('Open setup log'), 'Co-op coop-error.txt error shows Try again and Open setup log');
+
+  // Paused co-op setup keeps Solo normal and shows paused banner with Open setup log in Co-op
+  store.patch({
+    setup: { ...prevSetup, progress: { state: 'cancelled', phase: '', done: 0, total: 0, message: 'Setup paused. Set up again continues where it stopped.' } },
+    coop: { ...store.state.coop, setup: { state: 'missing', error: '' } },
+  }, 'setup');
+  await tick();
+  check(coopHost.textContent.includes('Setup paused') && coopHost.textContent.includes('Open setup log'), 'Paused co-op setup shows paused banner and Open setup log');
+
+  disposeCoop?.();
+  coopCtx.cleanup();
+  coopHost.remove();
+  store.patch({ setup: prevSetup, coop: { ...store.state.coop, setup: prevCoopSetup } }, 'setup');
+}
+
 console.log(bad ? `WORLDS PAGE TESTS FAILED (${bad})` : 'worlds page tests passed');
 process.exit(bad ? 1 : 0);

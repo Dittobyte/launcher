@@ -116,6 +116,7 @@ class FakeNode {
   get isConnected() { let n = this; while (n) { if (n === globalThis.document) return true; n = n.parentNode; } return false; }
   contains(el) { let c = el; while (c) { if (c === this) return true; c = c.parentNode; } return false; }
   appendChild(c) { if (!c) return c; if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; this.childNodes.push(c); return c; }
+  insertBefore(c, ref) { if (!c) return c; if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; const idx = ref ? this.childNodes.indexOf(ref) : -1; if (idx >= 0) this.childNodes.splice(idx, 0, c); else this.childNodes.push(c); return c; }
   removeChild(c) { const i = this.childNodes.indexOf(c); if (i >= 0) { this.childNodes.splice(i, 1); c.parentNode = null; } return c; }
   remove() { if (this.parentNode) this.parentNode.removeChild(this); }
   replaceChildren(...ns) { for (const c of [...this.childNodes]) this.removeChild(c); for (const n of ns) this.appendChild(n); }
@@ -371,6 +372,7 @@ const { recompia } = await import('../src/games/recompia.js');
 const { zonith } = await import('../src/games/zonith.js');
 const { crest } = await import('../src/games/crest.js');
 const { resetRecovery } = await import('../src/recover.js');
+const { mountCountdown } = await import('../src/shell/countdown.js');
 const { resetAutoPlayForTest, setClosingForTest } = await import('../src/play-when-done.js');
 const recompiaOverview = await import('../src/pages/recompia-overview.js');
 const zonithOverview = await import('../src/pages/zonith-overview.js');
@@ -531,21 +533,29 @@ await tick(5);
 await repackPromise;
 resetAutoPlayForTest({ intervalMs: 15 });
 const { onJobDone, setPlayWhenDone } = await import('../src/play-when-done.js');
+const cdScreen = fakeDocument.createElement('div');
+bodyEl.appendChild(cdScreen);
+const shellCd = mountCountdown(cdScreen);
+const offShellCd = store.subscribe((s) => shellCd.update(s));
 setPlayWhenDone('recompia:repack', true);
 const startedCd = onJobDone({
   gameId: 'recompia',
   jobKey: 'recompia:repack',
   failed: false,
   playableCheck: () => true,
-  launch: () => store.play(),
+  launch: () => store.play({ automatic: true }),
 });
 check(startedCd === true, 'Armed repack finishing starts 10s countdown');
 await tick(10);
-check(host.querySelector('#ov-countdown')?.textContent.includes('Starting Recompia in'), 'Overview shows countdown banner');
+check(!host.querySelector('#ov-countdown'), 'Overview has no duplicate countdown copy');
+check(shellCd.el.textContent.includes('Starting Recompia in') && !shellCd.el.hidden, 'Shell shows countdown banner');
 // Cancel stops countdown without calling play
-host.querySelector('[data-pwd-cancel]')?.click();
+shellCd.el.querySelector('[data-pwd-cancel]')?.click();
 await tick(250);
 check(calls.filter(([c]) => c === 'play').length === playsBeforeRepack, 'Cancel stops countdown without launching Play');
+offShellCd();
+shellCd.dispose();
+cdScreen.remove();
 
 // Guard: open dialog prevents auto-start
 resetAutoPlayForTest({ intervalMs: 10 });

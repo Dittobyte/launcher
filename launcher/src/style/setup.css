@@ -84,8 +84,12 @@
 
 @media (max-height: 500px) {
   .setup-warn-banner {
-    padding: 8px 12px;
+    padding: 6px 12px;
     margin: 6px 0 2px;
+  }
+
+  .setup-warn-banner .problem-content {
+    gap: 2px;
   }
 
   .setup-warn-banner:not(.expanded) .setup-warn-extra {
@@ -94,6 +98,23 @@
 
   .setup-warn-more {
     display: flex;
+    margin-top: 0;
+  }
+
+  .setup-view > section {
+    padding-top: 6px;
+  }
+
+  .setup-view > section h2 {
+    margin-bottom: 2px;
+  }
+
+  .setup-view .setup-path-line {
+    margin-bottom: 4px;
+  }
+
+  .setup-view .acts {
+    margin-top: 6px;
   }
 }
 

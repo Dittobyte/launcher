@@ -426,7 +426,15 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
 .bd section h2,
 .facts h2 {
   font-weight: 700;
-  font-size: 18px;
+  font-size: var(--text-section);
+  margin-bottom: 8px;
+}
+
+.bd section h2.page-title,
+.page-title {
+  font-weight: 700;
+  font-size: var(--text-title);
+  line-height: 1.25;
   margin-bottom: 8px;
 }
 
@@ -441,7 +449,7 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   gap: 0 clamp(28px, 5vw, 90px);
 }
 
-.one section:nth-child(n+2) {
+.one section + section {
   margin-top: 8px;
 }
 
@@ -456,7 +464,7 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
 }
 
 .subpage-head h2 {
-  font-size: 20px;
+  font-size: var(--text-title);
   font-weight: 700;
   margin: 0;
 }
@@ -469,7 +477,7 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
 }
 
 .stub-page h2 {
-  font-size: 20px;
+  font-size: var(--text-title);
   font-weight: 700;
 }
 
@@ -545,18 +553,18 @@ body.pad-nav .hints {
 
   .ctl .seg button {
     padding: 7px 11px;
-    font-size: 14px;
+    font-size: var(--text-body);
   }
 
   .ctl .btn.upd {
     padding: 7px 10px;
-    font-size: 14px;
+    font-size: var(--text-body);
   }
 
   .ctl .btn.primary {
     min-width: 116px;
     padding: 8px 16px;
-    font-size: 15px;
+    font-size: var(--text-body);
   }
 }
 

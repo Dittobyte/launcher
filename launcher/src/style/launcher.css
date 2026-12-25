@@ -56,13 +56,13 @@
 }
 
 .ls-panel h2 {
-  font-size: 18px;
+  font-size: var(--text-section);
   font-weight: 700;
   margin-bottom: 8px;
 }
 
 .ls-panel h3 {
-  font-size: 16px;
+  font-size: var(--text-section);
   font-weight: 700;
   margin-bottom: 6px;
 }
@@ -92,42 +92,6 @@
   vertical-align: middle;
 }
 
-/* Problem / attention block (matching Marquee .prob) */
-.ls-prob {
-  background: #48203a;
-  padding: 16px 20px;
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: 4px 12px;
-  margin: 10px 0 14px;
-}
-
-.ls-prob > svg {
-  color: var(--acc);
-  margin-top: 2px;
-}
-
-.ls-prob h3 {
-  font-size: 17px;
-  font-weight: 700;
-  margin: 0;
-}
-
-.ls-prob p,
-.ls-prob .acts {
-  grid-column: 2;
-  max-width: 66ch;
-}
-
-.ls-prob p {
-  color: var(--ink);
-}
-
-.ls-prob p + p {
-  margin-top: 6px;
-  color: var(--dim);
-}
-
 /* Account status box */
 .ls-card {
   background: var(--surface);
@@ -143,7 +107,7 @@
   align-items: center;
   gap: 10px;
   font-weight: 700;
-  font-size: 16px;
+  font-size: var(--text-body);
 }
 
 .ls-card-head svg {
@@ -177,7 +141,7 @@
 }
 
 .ls-row-value {
-  font-size: 14px;
+  font-size: var(--text-detail);
   color: var(--dim);
 }
 
@@ -224,7 +188,7 @@
 }
 
 .ls-sub-title h2 {
-  font-size: 26px;
+  font-size: var(--text-title);
   font-weight: 700;
   margin: 0;
 }
@@ -234,7 +198,7 @@
 }
 
 .ls-sub section h3 {
-  font-size: 18px;
+  font-size: var(--text-section);
   font-weight: 700;
   margin-bottom: 6px;
 }
@@ -348,14 +312,14 @@
 
 .ls-panel-box-head h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-section);
   font-weight: 700;
 }
 
 .ls-md {
   display: grid;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--text-body);
   max-height: 280px;
   overflow-y: auto;
   padding-right: 6px;

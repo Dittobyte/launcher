@@ -1,82 +1,5 @@
 /* Co-op Worlds screens: Worlds overview, Own world, Friend's world, New world, Join a world. */
 
-/* Filled problem / warning block (matches Marquee design .prob) */
-.prob {
-  background: #48203a;
-  border-left: 4px solid var(--acc);
-  padding: 16px 20px;
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: 6px 12px;
-  margin-top: 16px;
-}
-
-.prob > svg {
-  color: var(--acc);
-  margin-top: 2px;
-}
-
-.prob h2,
-.prob h3 {
-  font-size: 17px;
-  font-weight: 700;
-  margin: 0;
-  line-height: 1.3;
-}
-
-.prob p,
-.prob .acts,
-.prob .world-log,
-.prob .prob-meta,
-.prob .bar {
-  grid-column: 2;
-}
-
-.prob p {
-  max-width: 66ch;
-  overflow-wrap: anywhere;
-}
-
-.prob .acts {
-  margin-top: 6px;
-}
-
-.prob.prob-danger {
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  border-left: 5px solid var(--danger);
-}
-
-.prob.prob-danger > svg {
-  color: var(--danger);
-}
-
-.prob.prob-warn {
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-border);
-  border-left: 4px solid var(--warn);
-}
-
-.prob.prob-warn > svg {
-  color: var(--warn);
-}
-
-.prob.prob-info {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--dim);
-}
-
-.prob.prob-info > svg {
-  color: var(--ink);
-}
-
-.prob-meta {
-  font-size: 13px;
-  color: var(--dim);
-  overflow-wrap: anywhere;
-}
-
 /* Compact beta notice on Co-op Overview */
 .world-beta {
   background: var(--warn-bg);
@@ -237,7 +160,7 @@
 
 .world-inline-err {
   color: var(--danger);
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 600;
   margin-top: 4px;
 }
@@ -389,7 +312,7 @@
 
 .world-aside-copy {
   color: var(--dim);
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.45;
 }
 

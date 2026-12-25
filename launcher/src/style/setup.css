@@ -18,7 +18,7 @@
 }
 
 .setup-path-line {
-  font-size: 14px;
+  font-size: var(--text-detail);
   margin-bottom: 10px;
 }
 
@@ -26,49 +26,33 @@
   margin-top: 8px;
 }
 
-/* Filled problem block (matches design/src/more.css .prob) */
-.prob {
-  background: #48203a;
-  padding: 18px 20px;
+/* Failed check summary inside the preflight-block problem banner (V2) */
+.setup-block-fails {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr);
-  gap: 6px 12px;
-  margin: 18px 0 6px;
-}
-
-.prob > svg {
-  color: var(--acc);
+  gap: 6px;
   margin-top: 2px;
-  width: 22px;
-  height: 22px;
 }
 
-.prob h2 {
-  font-size: 18px;
+.setup-block-fails li {
+  display: grid;
+  gap: 2px;
+}
+
+.setup-block-fails strong {
   font-weight: 700;
-  margin: 0;
+  color: var(--ink);
 }
 
-.prob p,
-.prob .acts,
-.prob .setup-error-pre,
-.prob .setup-path-form {
-  grid-column: 2;
-}
-
-.prob p {
-  max-width: 66ch;
+.setup-block-fails span {
+  font-size: var(--text-detail);
+  color: var(--dim);
   overflow-wrap: anywhere;
-}
-
-.prob .acts {
-  margin-top: 8px;
 }
 
 .setup-error-pre {
   background: var(--bar);
   padding: 12px 14px;
-  font: 13px/1.55 var(--font-mono);
+  font: var(--text-detail)/1.55 var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-height: 180px;
@@ -79,12 +63,18 @@
 /* Inline tag badge ("Must be fixed", etc.) */
 .tag {
   display: inline-block;
-  font-size: 13px;
+  font-size: var(--text-detail);
   font-weight: 600;
   padding: 2px 8px;
   background: #fbeef41f;
   white-space: nowrap;
   vertical-align: middle;
+}
+
+.tag.danger {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
 }
 
 .row-label .tag {
@@ -107,7 +97,7 @@
 }
 
 .files .row-icon.bad {
-  color: var(--ink);
+  color: var(--danger);
 }
 
 /* Preflight checks list */
@@ -119,6 +109,14 @@
   flex: none;
   margin-top: 2px;
   color: var(--ink);
+}
+
+.setup-check-icon.fail {
+  color: var(--danger);
+}
+
+.setup-check-icon.warn {
+  color: var(--warn);
 }
 
 .setup-check-icon.ok {
@@ -156,11 +154,23 @@
 /* Running setup & unpack progress */
 .setup-progress {
   display: grid;
+  gap: 10px;
+}
+
+.setup-pc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
+}
+
+.setup-pc-row .acts {
+  margin-top: 0;
 }
 
 .setup-pc {
-  font-size: 44px;
+  font-size: 40px;
   font-weight: 800;
   line-height: 1.05;
 }
@@ -170,7 +180,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 12px;
-  font-size: 15px;
+  font-size: var(--text-body);
 }
 
 .setup-meta-line b {
@@ -178,20 +188,20 @@
 }
 
 .setup-msg {
-  font-size: 14px;
+  font-size: var(--text-body);
   overflow-wrap: anywhere;
 }
 
 .setup-note {
-  font-size: 14px;
+  font-size: var(--text-detail);
   max-width: 64ch;
   margin-top: 4px;
 }
 
 .setup-fact {
-  font-size: 14px;
+  font-size: var(--text-detail);
   max-width: 64ch;
-  margin-top: 12px;
+  margin-top: 10px;
 }
 
 .setup-fact:empty {
@@ -199,10 +209,14 @@
 }
 
 .setup-playtest-note {
-  font-size: 14px;
+  font-size: var(--text-detail);
   color: var(--dim);
   padding: 8px 0;
   max-width: 64ch;
+}
+
+.setup-view .files {
+  margin-top: 12px;
 }
 
 /* Expandable file details and folder layout */
@@ -217,7 +231,7 @@
   min-height: 36px;
   padding: 4px 2px;
   color: var(--dim);
-  font-size: 14px;
+  font-size: var(--text-detail);
   font-weight: 600;
   list-style: none;
   cursor: pointer;
@@ -246,7 +260,7 @@
   gap: 14px;
   margin-top: 10px;
   color: var(--dim);
-  font-size: 14px;
+  font-size: var(--text-detail);
 }
 
 .setup-details-body p {

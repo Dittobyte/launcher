@@ -47,7 +47,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
     <div id="mods-banners"></div>
     <section class="mods-section" id="mods-installed-section">
       <div class="mods-sec-head">
-        <h2>${esc(t('Mods'))}</h2>
+        <h2 class="page-title">${esc(t('Mods'))}</h2>
         <div id="mods-scope-slot"></div>
       </div>
       <p class="dim mods-lead" id="mods-scope-note"></p>

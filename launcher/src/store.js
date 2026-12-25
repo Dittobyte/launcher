@@ -29,6 +29,7 @@ const recompiaSays = (text) => t('{game}: {text}', { game: productOf('recompia')
 const UPDATE_CANCELLED = 'update_cancelled';   // error.rs: the player stopped it, not a failure
 let zonithAsked = 0;      // zonith_status requests made, numbered; a reply older than the newest is dropped (zonith-model.js fromReply)
 let zonithEvent = null;   // the last zonith-progress as { job, at: zonithAsked when it came }
+let activitySeq = 0;      // monotonic counter for store.notifyActivity events (read by Activity)
 
 /** Applies a patch, derives `task`, tells subscribers. `why`: 'app' | 'setup' | 'game' | 'news' | 'task' | 'update' | 'drop' | 'storage'. */
 function set(patch, why) {
@@ -123,6 +124,7 @@ export const store = {
     zonith: null,         // zonith_status with the last zonith-progress as `job` (zonith-model.js), null until it loads
     zonithStarting: false,   // a Zonith Play or Install click is on its way to Rust
     zonithPlayError: null,   // last Play failure for Zonith (kept on Overview until next Play or dismissed)
+    activityEvent: null,     // last discrete store event (backup made, mod update, shader repack outcome) for Activity
   },
 
   /** ctx.on(fn) wraps this for pages. fn(state, why). */
@@ -134,6 +136,12 @@ export const store = {
   /** For a game's own store module (crest-store.js): applies `patch` to the state and tells subscribers, as the store's own changes do. */
   patch(patch, why) {
     set(patch, why);
+  },
+
+  /** Emits a discrete outcome through the store so Activity observes backups, mod updates and repack results without a second bus. */
+  notifyActivity(event) {
+    if (!event) return;
+    set({ activityEvent: { ...event, seq: ++activitySeq, at: event.at ?? Date.now() } }, 'activity');
   },
 
   /** Attaches the listeners, then loads everything. Call once, before the first page. */
@@ -214,7 +222,9 @@ export const store = {
     try {
       const done = await api.modsAutoUpdate();
       if (!done.length) return;
-      toast(updatedLine(done), 'ok');
+      const line = updatedLine(done);
+      toast(line, 'ok');
+      store.notifyActivity({ kind: 'mod-update', tone: 'ok', title: line });
       await store.refresh();   // a new version may need other hook points: readiness says Set up again
     } catch (e) {
       console.warn('mods_auto_update', e);
@@ -239,10 +249,19 @@ export const store = {
       const r = await api.compactShaders();
       await store.refreshStorage();
       const freed = Math.max(0, (before?.loose_bytes ?? 0) + (before?.archive_bytes ?? 0) - (store.state.storage?.loose_bytes ?? 0) - (store.state.storage?.archive_bytes ?? 0));
-      if (r.finished) toast(t('Shader files packed: {size} freed', { size: gb(freed) }), 'ok');
-      else toast(t('Stopped. {size} freed so far, the rest is packed next time.', { size: gb(freed) }));
+      if (r.finished) {
+        const msg = t('Shader files packed: {size} freed', { size: gb(freed) });
+        toast(msg, 'ok');
+        store.notifyActivity({ kind: 'repack', tone: 'ok', title: msg });
+      } else {
+        const msg = t('Stopped. {size} freed so far, the rest is packed next time.', { size: gb(freed) });
+        toast(msg);
+        store.notifyActivity({ kind: 'repack', tone: 'warn', title: t('Shader packing stopped'), detail: msg });
+      }
     } catch (e) {
-      toast(errText(e), 'error');
+      const msg = errText(e);
+      toast(msg, 'error');
+      store.notifyActivity({ kind: 'repack', tone: 'error', title: t('Shader packing failed'), detail: msg });
     } finally {
       set({ repack: null }, 'task');
       store.refreshStorage();
@@ -254,10 +273,19 @@ export const store = {
     if (store.state.repack) return;
     set({ repack: { kind: 'expand', done: 0, total: store.state.storage?.archive_shaders ?? 0 } }, 'task');
     try {
-      if (await api.expandShaders()) toast(t('Shader files unpacked'), 'ok');
-      else toast(t('Stopped. Unpacking continues where it stopped.'));
+      if (await api.expandShaders()) {
+        const msg = t('Shader files unpacked');
+        toast(msg, 'ok');
+        store.notifyActivity({ kind: 'repack', expand: true, tone: 'ok', title: msg });
+      } else {
+        const msg = t('Stopped. Unpacking continues where it stopped.');
+        toast(msg);
+        store.notifyActivity({ kind: 'repack', expand: true, tone: 'warn', title: t('Shader unpacking stopped'), detail: msg });
+      }
     } catch (e) {
-      toast(errText(e), 'error');
+      const msg = errText(e);
+      toast(msg, 'error');
+      store.notifyActivity({ kind: 'repack', expand: true, tone: 'error', title: t('Shader unpacking failed'), detail: msg });
     } finally {
       set({ repack: null }, 'task');
       store.refreshStorage();

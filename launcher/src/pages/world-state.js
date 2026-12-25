@@ -636,6 +636,8 @@ export const coopStore = {
       await api.worldServerBackupNow({ worldDir });
       await coopStore.refreshBackups(worldDir);
       toast(t('World backup created'), 'ok');
+      const wMatch = (current().worlds ?? []).find((w) => w.path === worldDir);
+      store.notifyActivity?.({ kind: 'backup', gameId: 'recompia', tone: 'ok', title: t('World backup created'), detail: wMatch?.name || '', worldDir, worldName: wMatch?.name || '' });
       return true;
     } catch (e) {
       toast(errText(e), 'error');

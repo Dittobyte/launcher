@@ -1,6 +1,6 @@
 // Shared SVG icons, escaping and backend error text helpers.
 import {
-  ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX,
+  Activity, ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX,
   Clock, Copy, Crown, Download, ExternalLink, Eye, EyeOff, File, FileArchive, FileText, Folder, FolderOpen, Gamepad2,
   Globe, HardDrive, House, Image, Info, KeyRound, Keyboard, Link, LoaderCircle, Lock, LockOpen, LogIn, Minus, Monitor, Mouse,
   Newspaper, Palette, Pause, Pencil, Play, Plus, Puzzle, RefreshCw, RotateCcw, Save, Search, Send, Settings,
@@ -13,7 +13,7 @@ import {
 import { fromBackend } from '../backend-text.js';
 
 const ICONS = {
-  ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX,
+  Activity, ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX,
   Clock, Copy, Crown, Download, ExternalLink, Eye, EyeOff, File, FileArchive, FileText, Folder, FolderOpen, Gamepad2,
   Globe, HardDrive, House, Image, Info, KeyRound, Keyboard, Link, LoaderCircle, Lock, LockOpen, LogIn, Minus, Monitor, Mouse,
   Newspaper, Palette, Pause, Pencil, Play, Plus, Puzzle, RefreshCw, RotateCcw, Save, Search, Send, Settings,

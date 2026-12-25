@@ -579,8 +579,10 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
     updatingId = id;
     const ok = await apply(() => api.modsInstall({ id: card.id }), t('{name} is installed', { name: card.name }));
     updatingId = '';
-    if (ok) await loadUpdatesQuietly();
-    else drawList();
+    if (ok) {
+      store.notifyActivity?.({ kind: 'mod-update', tone: 'ok', title: t('{name} is installed', { name: card.name }) });
+      await loadUpdatesQuietly();
+    } else drawList();
   }
 
   async function removeMod(id) {

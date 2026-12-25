@@ -79,7 +79,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
     openSubpage: (subId, params = {}) => router.openSubpage(subId, params),
     openLauncher: (sec = '', params = {}) => router.openLauncher(sec, params),
     openLibrary: () => router.openLibrary({ restore: true }),
-    setMode: (gameId, modeId) => router.setMode(gameId, modeId),
+    setMode: (gameId, modeId) => router.setMode(gameId, modeId, { persist: false }),
   };
 
   const shellActions = {

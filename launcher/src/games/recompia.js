@@ -33,7 +33,8 @@ import * as worldFriend from '../pages/world-friend.js';
 import * as worldNew from '../pages/world-new.js';
 import * as worldJoin from '../pages/world-join.js';
 import { coopStore, isStopping, lastPlayTarget } from '../pages/world-state.js';
-import { allOwnWorlds, folderName } from '../pages/world-shared.js';
+import { allOwnWorlds, coopSetupText, folderName } from '../pages/world-shared.js';
+import { validateHostSettings, validateServerEntry, worldFit } from '../world-server-model.js';
 
 function coopTargetName(c) {
   if (!c?.loaded) return '';
@@ -404,6 +405,104 @@ export const recompia = {
     };
   },
 
+  async autoLaunch(s, mode, { modeOf = null } = {}) {
+    const stillInMode = () => !modeOf || modeOf('recompia') === mode;
+    const baseReady = () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting;
+    if (mode !== 'coop') {
+      return {
+        canStart: baseReady(),
+        reason: '',
+        targetName: this.name,
+        playableCheck: () => baseReady() && stillInMode(),
+        launch: () => store.play(),
+      };
+    }
+
+    if (!baseReady()) return { canStart: false, reason: '' };
+    const c = await coopStore.ensureLoaded();
+    if (!stillInMode() || !baseReady()) return { canStart: false, reason: '' };
+
+    if (c.setup && c.setup.state !== 'ready') {
+      return { canStart: false, reason: coopSetupText(c.setup)[0] };
+    }
+    if (isStopping(c)) {
+      return { canStart: false, reason: t('Could not start automatically while the world server is stopping.') };
+    }
+    if (c.joiningWhenReady || c.busy || c.joiningId) {
+      return { canStart: false, reason: '' };
+    }
+    if (c.status?.running) {
+      if (!c.status.ready) {
+        return { canStart: false, reason: t('Waiting for the world server to finish starting before joining...') };
+      }
+      const runningName = coopTargetName(c) || this.name;
+      return {
+        canStart: true,
+        targetName: runningName,
+        playableCheck: () => baseReady()
+          && stillInMode()
+          && !!coopStore.state.status?.running
+          && !!coopStore.state.status?.ready
+          && !isStopping(coopStore.state)
+          && !coopStore.state.busy,
+        launch: () => coopStore.joinLocal(),
+      };
+    }
+
+    const target = lastPlayTarget(c);
+    if (!target) {
+      return { canStart: false, reason: t('Could not start automatically. Choose or create a co-op world first.') };
+    }
+    if (target.kind === 'friend') {
+      const entry = target.entry;
+      if (validateServerEntry(entry)) {
+        return {
+          canStart: false,
+          reason: t('Could not start {name} automatically. Open it to check its connection details.', { name: entry?.name || t('this world') }),
+        };
+      }
+      return {
+        canStart: true,
+        targetName: entry.name || this.name,
+        playableCheck: () => baseReady() && stillInMode() && !coopStore.state.busy && !coopStore.state.joiningId,
+        launch: () => coopStore.joinFriend(entry),
+      };
+    }
+
+    const w = target.world;
+    if (!w.has_save) {
+      return {
+        canStart: false,
+        reason: t('Could not start {name} automatically. This fresh world needs one-time setup first.', { name: w.name }),
+      };
+    }
+    const fit = worldFit(w.game, c.game);
+    if (fit === 'copy') {
+      return {
+        canStart: false,
+        reason: t('Could not start {name} automatically. Open it to copy it for this game version first.', { name: w.name }),
+      };
+    }
+    if (fit === 'newer') {
+      return {
+        canStart: false,
+        reason: t('Could not start {name} automatically. This world belongs to a newer game version.', { name: w.name }),
+      };
+    }
+    if (validateHostSettings({ ...c.host, world_dir: w.path })) {
+      return {
+        canStart: false,
+        reason: t('Could not start {name} automatically. Open it to check its server settings.', { name: w.name }),
+      };
+    }
+    return {
+      canStart: true,
+      targetName: w.name || this.name,
+      playableCheck: () => baseReady() && stillInMode() && !coopStore.state.busy && !coopStore.state.status?.running,
+      launch: () => coopStore.startServer({ worldDir: w.path, andJoin: true }),
+    };
+  },
+
   notices(s, ctx) {
     const out = [];
     const version = s.app?.version ?? '';
@@ -500,15 +599,15 @@ export const recompia = {
     if (installed) {
       addPage('mods', t('Mods'), 'Mods', 'puzzle', 'modtopia installed extras', (ctx) => ctx.openGame('recompia', { tab: 'mods' }));
       addPage('mods-browse', t('Browse mods'), 'Browse mods', 'puzzle', 'modtopia hub catalog download', (ctx) => ctx.openGame('recompia', { subpage: 'mods-browse' }));
-      addPage('saves', t('Saves'), 'Saves', 'save', 'profiles backups import', (ctx) => { ctx.setMode?.('recompia', 'solo'); ctx.openGame('recompia', { tab: 'saves' }); });
-      addPage('save-editor', t('Save Editor'), 'Save Editor', 'pencil', 'edit save inventory items', (ctx) => { ctx.setMode?.('recompia', 'solo'); ctx.openGame('recompia', { subpage: 'save-editor' }); });
+      addPage('saves', t('Saves'), 'Saves', 'save', 'profiles backups import', (ctx) => ctx.openGame('recompia', { tab: 'saves', mode: 'solo' }));
+      addPage('save-editor', t('Save Editor'), 'Save Editor', 'pencil', 'edit save inventory items', (ctx) => ctx.openGame('recompia', { subpage: 'save-editor', mode: 'solo' }));
       addPage('achievements', t('Achievements'), 'Achievements', 'trophy', 'trophies community', (ctx) => ctx.openGame('recompia', { subpage: 'achievements' }));
       addPage('repair', t('Repair and reset'), 'Repair and reset', 'wrench', 'fix troubleshoot cache reset', (ctx) => ctx.openGame('recompia', { subpage: 'repair' }));
       addPage('pictures', t('Pictures'), 'Pictures', 'image', 'art background hero logo icon steamgriddb', (ctx) => ctx.openGame('recompia', { subpage: 'pictures' }));
-      addPage('worlds', t('Worlds'), 'Worlds', 'globe', 'co-op coop multiplayer host server', (ctx) => { ctx.setMode?.('recompia', 'coop'); ctx.openGame('recompia', { tab: 'overview' }); });
-      addPage('link-play', t('Link Play'), 'Link Play', 'link', 'co-op coop lan relay multiplayer', (ctx) => { ctx.setMode?.('recompia', 'coop'); ctx.openGame('recompia', { subpage: 'link-play' }); });
-      addPage('world-new', t('New world'), 'New world', 'plus', 'co-op coop create server', (ctx) => { ctx.setMode?.('recompia', 'coop'); ctx.openGame('recompia', { subpage: 'world-new' }); });
-      addPage('world-join', t('Join a world'), 'Join a world', 'users', 'co-op coop friend invite server id', (ctx) => { ctx.setMode?.('recompia', 'coop'); ctx.openGame('recompia', { subpage: 'world-join' }); });
+      addPage('worlds', t('Worlds'), 'Worlds', 'globe', 'co-op coop multiplayer host server', (ctx) => ctx.openGame('recompia', { tab: 'overview', mode: 'coop' }));
+      addPage('link-play', t('Link Play'), 'Link Play', 'link', 'co-op coop lan relay multiplayer', (ctx) => ctx.openGame('recompia', { subpage: 'link-play', mode: 'coop' }));
+      addPage('world-new', t('New world'), 'New world', 'plus', 'co-op coop create server', (ctx) => ctx.openGame('recompia', { subpage: 'world-new', mode: 'coop' }));
+      addPage('world-join', t('Join a world'), 'Join a world', 'users', 'co-op coop friend invite server id', (ctx) => ctx.openGame('recompia', { subpage: 'world-join', mode: 'coop' }));
     }
     addPage('settings', t('Settings'), 'Settings', 'sliders-horizontal', 'display graphics audio controls files', (ctx) => ctx.openGame('recompia', { tab: 'settings' }));
     addPage('versions', t('Versions'), 'Versions', 'clock', 'builds releases rollback channel changelog', (ctx) => ctx.openGame('recompia', { subpage: 'versions' }));
@@ -582,10 +681,7 @@ export const recompia = {
           keywords: `${item.keywords({})} ${item.detail({})}`,
           icon: 'save',
           harmless: false,
-          run: (ctx) => {
-            ctx.setMode?.('recompia', 'solo');
-            ctx.openGame('recompia', { tab: 'saves', params: { section: item.section, row: item.id } });
-          },
+          run: (ctx) => ctx.openGame('recompia', { tab: 'saves', params: { section: item.section, row: item.id }, mode: 'solo' }),
         });
       }
       out.push({
@@ -599,10 +695,7 @@ export const recompia = {
         keywords: 'backup restore rollback save',
         icon: 'rotate-ccw',
         harmless: false,
-        run: (ctx) => {
-          ctx.setMode?.('recompia', 'solo');
-          ctx.openGame('recompia', { tab: 'saves', params: { section: 'backups' } });
-        },
+        run: (ctx) => ctx.openGame('recompia', { tab: 'saves', params: { section: 'backups' }, mode: 'solo' }),
       });
 
       // Harmless Saves & Recompia actions (safe to run directly)

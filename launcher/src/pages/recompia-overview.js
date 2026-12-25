@@ -1,16 +1,17 @@
-// Recompia Overview page: handles every launcher state (not set up, bad files, setup running/paused/error,
-// preflight warn/block, ready, update, updating, running, crash, offline, mixed release, no exe, repack, unpack,
-// co-op worlds & Link Play) on real store and backend API data. Patches regions in place so focus and scroll stay intact.
+// Recompia Overview page: delegates not-ready, setup, unpack and preflight states to setup-view.js (in .one layout),
+// and shows ready states (release notes, co-op worlds, crash report, update/repack progress, notices and At a glance).
 import { api } from '../api.js';
 import { t, num } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
-import { canCancelUpdate, canUpdate, gamePhase, needsFinish, setupStepOf, updatePlayable } from '../action.js';
+import { canCancelUpdate, canUpdate, gamePhase, updatePlayable } from '../action.js';
 import { formatDate, highlights, parseReleaseName } from '../markdown.js';
 import { onlineOn, setOnline } from '../online.js';
 import { playTimeText } from '../play-time-model.js';
+import { isNotReadyOverview, isSetupRunning } from '../setup-model.js';
 import { store } from '../store.js';
 import { dismissNotice, getNotices, onNoticesChange, renderNoticesHtml } from '../shell/notices.js';
-import { button, errText, esc, icon, iconButton, progress, select, steps, toast } from '../ui/index.js';
+import { button, errText, esc, icon, iconButton, progress, select, toast } from '../ui/index.js';
+import { mountSetupView } from './setup-view.js';
 
 const REPORT_LABEL = {
   'pkp_crash.txt': () => t('Crash report'),
@@ -19,9 +20,6 @@ const REPORT_LABEL = {
   'pkp.log': () => t('Game log'),
   'pkp_stderr.txt': () => t('Error output'),
 };
-
-const SETUP_STEPS = () => [t('Build game'), t('Translate shaders'), t('First run')];
-const SETUP_KINDS = new Set(['setup', 'resume', 'rebuild', 'retranslate', 'rebase', 'mods']);
 
 let crashDismissed = false;
 store.subscribe((s) => {
@@ -76,134 +74,6 @@ function updateErrorBlock(s) {
       ${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', disabled: !ok, reason: ok ? '' : t('One moment'), attrs: { 'data-ov': 'install-update' } })}
     </div>
   </div>`;
-}
-
-function preflightHtml(pre) {
-  if (!pre?.checks?.length) return '';
-  const items = pre.checks.filter((c) => c.level !== 'ok');
-  if (!items.length) return '';
-  return `<ul class="preflight-list">${items.map((c) => {
-    const fail = c.level === 'fail';
-    return `<li class="preflight-item ${fail ? 'fail' : 'warn'}">
-      ${icon(fail ? 'circle-x' : 'triangle-alert')}
-      <div>
-        <strong>${esc(fromBackend(c.title))}</strong>
-        <span>${esc(fromBackend(c.detail))}</span>
-      </div>
-    </li>`;
-  }).join('')}</ul>`;
-}
-
-function setupOrStatusSection(s, preflight) {
-  if (!s.app) {
-    if (s.loadError) {
-      return `<section>
-        <div class="alert-block" role="alert">
-          <div class="alert-head">${icon('circle-x')}<h2>${esc(t('The launcher is not answering'))}</h2></div>
-          <p class="alert-detail selectable">${esc(s.loadError)}</p>
-          <div class="acts">${button(t('Try again'), { variant: 'primary', icon: 'refresh-cw', attrs: { 'data-ov': 'refresh' } })}</div>
-        </div>
-      </section>`;
-    }
-    return `<section><h2>${esc(t('Loading'))}</h2></section>`;
-  }
-
-  const ready = s.app.readiness;
-  const kind = ready?.kind;
-  const p = s.setup?.progress;
-
-  if (kind === 'no_files') {
-    return `<section>
-      <h2>${esc(t('Choose your game files'))}</h2>
-      <div class="ov-copy">
-        <p>${esc(t('You need your own copy of the game. None is included.'))}</p>
-        ${ready.detail ? `<p class="dim">${esc(fromBackend(ready.detail))}</p>` : ''}
-      </div>
-      <div class="acts">
-        ${button(t('Choose game files'), { variant: 'primary', icon: 'folder-open', attrs: { 'data-subpage': 'setup' } })}
-      </div>
-    </section>`;
-  }
-
-  if (kind === 'bad_files') {
-    return `<section>
-      <div class="alert-block" role="alert">
-        <div class="alert-head">${icon('circle-x')}<h2>${esc(t('These game files will not work'))}</h2></div>
-        <p class="alert-detail selectable">${esc(fromBackend(ready.detail))}</p>
-        <div class="acts">
-          ${button(t('Choose game files'), { variant: 'primary', icon: 'folder-open', attrs: { 'data-subpage': 'setup' } })}
-        </div>
-      </div>
-    </section>`;
-  }
-
-  if (kind === 'no_exe' || kind === 'no_runtime') {
-    return `<section>
-      <div class="alert-block" role="alert">
-        <div class="alert-head">${icon('circle-x')}<h2>${esc(t('The game is missing'))}</h2></div>
-        <p class="alert-detail selectable">${esc(fromBackend(ready.detail))}</p>
-        <div class="acts">
-          ${button(t('Choose game folder'), { icon: 'folder-open', attrs: { 'data-open-tab': 'settings' } })}
-        </div>
-      </div>
-    </section>`;
-  }
-
-  if (kind === 'mixed_release') {
-    return `<section>
-      <div class="alert-block" role="alert">
-        <div class="alert-head">${icon('circle-alert')}<h2>${esc(t('Not ready'))}</h2></div>
-        <p class="alert-detail selectable">${esc(fromBackend(ready.detail))}</p>
-      </div>
-    </section>`;
-  }
-
-  if (p?.state === 'error') {
-    return `<section>
-      <div class="alert-block" role="alert">
-        <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Setup stopped'))}</h2></div>
-        <p class="alert-detail selectable mono">${esc(fromBackend(p.message))}</p>
-        <div class="acts">
-          ${button(t('Try again'), { icon: 'rotate-ccw', attrs: { 'data-ov': 'start-setup' } })}
-          ${button(t('Open setup log'), { variant: 'quiet', icon: 'file-text', attrs: { 'data-ov': 'setup-log' } })}
-          ${button(t('Change game files'), { variant: 'quiet', icon: 'folder-open', attrs: { 'data-subpage': 'setup' } })}
-        </div>
-      </div>
-    </section>`;
-  }
-
-  if (p?.state === 'cancelled') {
-    return `<section>
-      <h2>${esc(t('Setup paused'))}</h2>
-      <div class="ov-copy">
-        <p>${esc(t('Finished work is kept.'))}</p>
-        ${ready?.detail ? `<p class="dim">${esc(fromBackend(ready.detail))}</p>` : ''}
-      </div>
-      ${preflightHtml(preflight)}
-      <div class="acts">
-        ${button(t('Continue setup'), { icon: 'wrench', attrs: { 'data-ov': 'start-setup' } })}
-        ${button(t('Open setup log'), { variant: 'quiet', icon: 'file-text', attrs: { 'data-ov': 'setup-log' } })}
-        ${button(t('Change game files'), { variant: 'quiet', icon: 'folder-open', attrs: { 'data-subpage': 'setup' } })}
-      </div>
-    </section>`;
-  }
-
-  if (SETUP_KINDS.has(kind)) {
-    const finish = needsFinish(kind);
-    const title = kind === 'mods' ? t('Set up again') : finish ? t('Finish the update') : kind === 'resume' ? t('Continue setup') : t('Set up the game');
-    const actionLabel = kind === 'mods' ? t('Set up again') : finish ? t('Finish update') : kind === 'resume' ? t('Continue setup') : t('Set up');
-    return `<section>
-      <h2>${esc(title)}</h2>
-      ${ready?.detail ? `<div class="ov-copy"><p>${esc(fromBackend(ready.detail))}</p></div>` : ''}
-      ${preflightHtml(preflight)}
-      <div class="acts">
-        ${button(actionLabel, { icon: 'wrench', attrs: { 'data-ov': 'start-setup' } })}
-        ${button(t('Choose game files'), { variant: 'quiet', icon: 'folder-open', attrs: { 'data-subpage': 'setup' } })}
-      </div>
-    </section>`;
-  }
-
-  return '';
 }
 
 function releaseSection(s) {
@@ -291,26 +161,27 @@ function runningBanner(s) {
 export function render(host, ctx) {
   const mode = ctx?.mode || 'solo';
 
-  host.innerHTML = `<div class="two">
+  host.innerHTML = `<div class="two" id="ov-layout">
     <div id="ov-main">
       <div id="ov-alerts"></div>
       <div id="ov-live" hidden></div>
+      <div id="ov-setup" hidden></div>
       <div id="ov-body"></div>
       <div id="ov-notices"></div>
     </div>
     <aside class="facts" id="ov-facts" aria-label="${esc(t('At a glance'))}"></aside>
   </div>`;
 
+  const layoutEl = host.querySelector('#ov-layout');
   const alertsEl = host.querySelector('#ov-alerts');
   const liveEl = host.querySelector('#ov-live');
+  const setupEl = host.querySelector('#ov-setup');
   const bodyEl = host.querySelector('#ov-body');
   const noticesEl = host.querySelector('#ov-notices');
   const factsEl = host.querySelector('#ov-facts');
 
   // Async metadata loaded from real backend commands (never invented)
   const meta = {
-    preflight: null,
-    preflightKind: '',
     profiles: null,
     playTimes: null,
     mods: null,
@@ -320,8 +191,10 @@ export function render(host, ctx) {
     coop: { worlds: null, status: null, setup: null },
   };
   let liveKind = '';
+  let disposeSetup = null;
   let alive = true;
   let lastPhase = gamePhase(store.state.game);
+  let wasSetupRunning = isSetupRunning(store.state);
 
   function loadFacts() {
     Promise.all([
@@ -376,48 +249,27 @@ export function render(host, ctx) {
     }
   }
 
-  function maybeLoadPreflight(s) {
-    const kind = s.app?.readiness?.kind || '';
-    if (!SETUP_KINDS.has(kind)) {
-      meta.preflight = null;
-      meta.preflightKind = '';
-      return;
-    }
-    if (meta.preflightKind === kind) return;
-    meta.preflightKind = kind;
-    api.preflight().then((pre) => {
-      if (!alive || meta.preflightKind !== kind) return;
-      meta.preflight = pre;
-      drawBody(store.state);
-    }).catch(() => {});
-  }
-
   function drawLiveTask(s) {
     const tk = s.task;
-    if (!tk) {
+    if (!tk || tk.kind === 'setup' || tk.kind === 'unpack') {
       liveEl.hidden = true;
       liveKind = '';
       return;
     }
     liveEl.hidden = false;
-    const isSetup = tk.kind === 'setup';
     const isUpdate = tk.kind === 'update';
     const isRepack = tk.kind === 'repack';
-    const isUnpack = tk.kind === 'unpack';
 
     if (liveKind !== tk.kind) {
       liveKind = tk.kind;
       const heading = isUpdate ? t('Updating')
-        : isSetup ? t('Setting up')
         : isRepack ? (s.repack?.kind === 'expand' ? t('Unpacking shaders') : t('Packing shaders'))
-        : isUnpack ? t('Unpacking your game files')
         : tk.label;
       liveEl.innerHTML = `<section class="task-block">
         <h2>${esc(heading)}</h2>
         <p class="task-pc num" id="ov-task-pc"></p>
         ${progress(null, { label: heading, id: 'ov-task-bar' })}
         <p class="task-msg num" id="ov-task-msg"></p>
-        ${isSetup ? steps(SETUP_STEPS(), 0, { id: 'ov-task-steps' }) : ''}
         <p class="task-sub" id="ov-task-sub"></p>
         <div class="acts" id="ov-task-acts"></div>
       </section>`;
@@ -442,36 +294,16 @@ export function render(host, ctx) {
 
     const msgEl = liveEl.querySelector('#ov-task-msg');
     if (msgEl) {
-      const msg = isSetup ? (fromBackend(s.setup?.progress?.message) || tk.label)
-        : isRepack ? repackLine(s.repack)
-        : isUnpack ? (s.unpack?.file || tk.label)
-        : tk.label;
+      const msg = isRepack ? repackLine(s.repack) : tk.label;
       msgEl.textContent = msg;
       msgEl.title = msg;
-    }
-
-    if (isSetup) {
-      const { step } = setupStepOf(s.setup.progress);
-      const list = liveEl.querySelectorAll('#ov-task-steps li');
-      for (const [i, li] of list.entries()) {
-        const state = i < step ? 'done' : i === step ? 'now' : '';
-        if (li.dataset.state !== state) {
-          li.dataset.state = state;
-          if (state === 'now') li.setAttribute('aria-current', 'step');
-          else li.removeAttribute('aria-current');
-          const markHtml = i < step ? icon('check') : `<span class="num">${i + 1}</span>`;
-          li.firstElementChild.outerHTML = markHtml;
-        }
-      }
     }
 
     const subEl = liveEl.querySelector('#ov-task-sub');
     if (subEl) {
       const subText = isUpdate && updatePlayable(s)
         ? t('You can play while the update is prepared. It is installed once the game is closed.')
-        : isSetup
-          ? t('You can go back or start another game. This goes on.')
-          : '';
+        : '';
       subEl.textContent = subText;
       subEl.hidden = !subText;
     }
@@ -479,15 +311,10 @@ export function render(host, ctx) {
     const actsEl = liveEl.querySelector('#ov-task-acts');
     if (actsEl) {
       let actsHtml = '';
-      if (isSetup) {
-        actsHtml = button(t('Pause'), { variant: 'sm', icon: 'pause', attrs: { 'data-ov': 'pause-setup' } })
-          + button(t('Open setup log'), { variant: 'quiet sm', icon: 'file-text', attrs: { 'data-ov': 'setup-log' } });
-      } else if (isUpdate && canCancelUpdate(s)) {
+      if (isUpdate && canCancelUpdate(s)) {
         actsHtml = button(t('Cancel'), { variant: 'sm', icon: 'x', attrs: { 'data-ov': 'cancel-update' } });
       } else if (isRepack) {
         actsHtml = button(t('Stop'), { variant: 'sm', icon: 'square', attrs: { 'data-ov': 'stop-repack' } });
-      } else if (isUnpack) {
-        actsHtml = button(t('Cancel'), { variant: 'sm', icon: 'x', attrs: { 'data-ov': 'cancel-unpack' } });
       }
       patchHtml(actsEl, actsHtml);
     }
@@ -499,37 +326,50 @@ export function render(host, ctx) {
     patchHtml(alertsEl, html);
   }
 
+  function syncSetupMount(s) {
+    const notReady = isNotReadyOverview(s);
+    layoutEl.className = notReady ? 'one' : 'two';
+    factsEl.hidden = notReady;
+    setupEl.hidden = !notReady;
+    bodyEl.hidden = notReady;
+
+    if (notReady) {
+      if (!disposeSetup) {
+        disposeSetup = mountSetupView(setupEl, ctx, { mode: 'overview' });
+      }
+    } else if (disposeSetup) {
+      disposeSetup();
+      disposeSetup = null;
+      setupEl.innerHTML = '';
+    }
+  }
+
   function drawBody(s) {
+    if (isNotReadyOverview(s)) {
+      patchHtml(bodyEl, '');
+      return;
+    }
     const running = runningBanner(s);
-    const kind = s.app?.readiness?.kind;
-    if (s.task?.kind === 'setup') {
-      patchHtml(bodyEl, running);
-      return;
-    }
-    if (!s.app || kind !== 'ready') {
-      patchHtml(bodyEl, running + setupOrStatusSection(s, meta.preflight));
-      return;
-    }
     const content = mode === 'coop' ? coopSection(meta.coop) : releaseSection(s);
     patchHtml(bodyEl, running + content);
   }
 
   function drawNotices(s) {
+    if (isNotReadyOverview(s)) {
+      patchHtml(noticesEl, '');
+      return;
+    }
     const list = typeof ctx?.game?.notices === 'function' ? getNotices(ctx.game, s, ctx) : [];
     patchHtml(noticesEl, renderNoticesHtml(list));
   }
 
   function drawFacts(s) {
+    if (isNotReadyOverview(s)) return;
     const rows = [];
     if (s.app?.version) {
       rows.push(`<div class="facts-row"><dt>${esc(t('Version'))}</dt><dd class="num">
         <button type="button" class="facts-link" data-subpage="versions" data-focus-key="fact-versions">${esc(s.app.version)}${icon('chevron-right')}</button>
       </dd></div>`);
-    }
-
-    const kind = s.app?.readiness?.kind;
-    if (kind && kind !== 'ready' && typeof ctx?.game?.status === 'function') {
-      rows.push(`<div class="facts-row"><dt>${esc(t('Status'))}</dt><dd>${esc(ctx.game.status(s).text)}</dd></div>`);
     }
 
     if (meta.profiles && meta.playTimes) {
@@ -548,7 +388,7 @@ export function render(host, ctx) {
       }
     }
 
-    if (kind === 'ready' && meta.mods?.mods) {
+    if (meta.mods?.mods) {
       const total = meta.mods.mods.length;
       const enabled = meta.mods.mods.filter((m) => m.enabled).length;
       rows.push(`<div class="facts-row"><dt>${esc(t('Mods on'))}</dt><dd class="num">
@@ -556,7 +396,7 @@ export function render(host, ctx) {
       </dd></div>`);
     }
 
-    if (kind === 'ready' && meta.backups?.last?.created) {
+    if (meta.backups?.last?.created) {
       const when = formatDate(meta.backups.last.created);
       if (when) {
         rows.push(`<div class="facts-row"><dt>${esc(t('Last backup'))}</dt><dd class="num">
@@ -565,7 +405,7 @@ export function render(host, ctx) {
       }
     }
 
-    if (kind === 'ready' && meta.achievements?.list?.length) {
+    if (meta.achievements?.list?.length) {
       const earned = Object.keys(meta.achievements.earned ?? {}).length;
       const total = meta.achievements.list.length;
       rows.push(`<div class="facts-row"><dt>${esc(t('Achievements'))}</dt><dd class="num">
@@ -573,7 +413,7 @@ export function render(host, ctx) {
       </dd></div>`);
     }
 
-    if (kind === 'ready' && meta.online !== null) {
+    if (meta.online !== null) {
       const label = meta.online ? t('Online: shown') : t('Online: hidden');
       rows.push(`<div class="facts-row"><dt>${esc(t('Online'))}</dt><dd>
         <button type="button" class="facts-link" data-ov="toggle-online" aria-pressed="${meta.online ? 'true' : 'false'}" title="${esc(t('Share that I am online'))}">${esc(label)}</button>
@@ -585,7 +425,7 @@ export function render(host, ctx) {
   }
 
   function drawAll(s) {
-    maybeLoadPreflight(s);
+    syncSetupMount(s);
     drawAlerts(s);
     drawLiveTask(s);
     drawBody(s);
@@ -643,32 +483,17 @@ export function render(host, ctx) {
       case 'install-update':
         store.installUpdate();
         return;
-      case 'refresh':
-        store.refresh();
-        return;
       case 'refresh-news':
         store.refreshNews(true);
         return;
-      case 'start-setup':
-        store.startSetup();
-        return;
       case 'setup-coop':
         store.startSetup({ coop: true });
-        return;
-      case 'pause-setup':
-        store.pauseSetup();
         return;
       case 'cancel-update':
         store.cancelUpdate();
         return;
       case 'stop-repack':
         store.cancelRepack();
-        return;
-      case 'cancel-unpack':
-        store.cancelUnpack().catch((err) => toast(errText(err), 'error'));
-        return;
-      case 'setup-log':
-        api.openSetupLog().catch((err) => toast(errText(err), 'error'));
         return;
       case 'toggle-online': {
         const next = !meta.online;
@@ -700,8 +525,11 @@ export function render(host, ctx) {
 
   const offStore = ctx?.on?.((s) => {
     const phase = gamePhase(s.game);
+    const setupNow = isSetupRunning(s);
     if ((lastPhase === 'running' || lastPhase === 'finishing') && phase !== lastPhase) loadFacts();
+    if (wasSetupRunning && !setupNow) loadFacts();
     lastPhase = phase;
+    wasSetupRunning = setupNow;
     drawAll(s);
   });
   const offNotices = onNoticesChange(() => drawNotices(store.state));
@@ -711,6 +539,8 @@ export function render(host, ctx) {
 
   return () => {
     alive = false;
+    disposeSetup?.();
+    disposeSetup = null;
     host.removeEventListener('click', onClick);
     host.removeEventListener('change', onChange);
     offNotices?.();

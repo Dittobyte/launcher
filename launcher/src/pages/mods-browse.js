@@ -12,7 +12,7 @@ import {
 } from '../mods-model.js';
 import { store } from '../store.js';
 import {
-  button, confirm, errText, esc, icon, progress, select, textField, toast,
+  button, confirm, errText, esc, icon, iconButton, progress, select, textField, toast,
 } from '../ui/index.js';
 
 const REPORT_URL = 'https://github.com/Dittobyte/modtopia/issues/new';
@@ -211,9 +211,9 @@ export function render(host, ctx) {
     if (c.network?.length || c.warnings?.includes('network')) chips.push({ text: t('Goes online'), kind: '' });
     if (c.installed && c.newer) chips.push({ text: t('{version} installed', { version: c.installed }), kind: 'upd' });
 
-    const tagButtons = c.soon ? '' : (c.tags || []).map((tag) => `<button type="button" class="mod-tag-btn${activeTag === tag ? ' on' : ''}" data-act="tag" data-tag="${esc(tag)}">${esc(tagLabel(tag))}</button>`).join('');
+    const tagChips = c.soon ? [] : (c.tags || []).map((tag) => ({ text: tagLabel(tag), kind: '' }));
 
-    const summary = cardSummary(c, 180);
+    const summary = cardSummary(c, 160);
     const subLine = c.soon ? c.repo : byLine(c);
 
     const r = ratingState(c, ratings);
@@ -227,22 +227,24 @@ export function render(host, ctx) {
       ? `<div class="mg-votes">${voteBtn(1, 'thumbs-up', r.up, t('Thumbs up'))}${voteBtn(-1, 'thumbs-down', r.down, t('Thumbs down'))}</div>`
       : '';
 
+    const allChips = [...chips, ...tagChips];
+
     return `<article class="mg-card" data-card-index="${i}">
       <div class="mg-head">
         <div class="mg-title">
           <h3><span class="mg-name">${esc(c.name)}</span>${c.version ? ` <span class="dim num">${esc(c.version)}</span>` : ''}</h3>
-          <small class="dim mg-by">${esc(subLine)}</small>
+          <small class="dim mg-by cut" title="${esc(subLine)}">${esc(subLine)}</small>
         </div>
         <div class="mg-cta">${actionEl}</div>
       </div>
       ${isInstalling ? `<div class="mod-updating">${progress(null, { label: t('Installing {name}', { name: c.name }) })}</div>` : ''}
       ${summary ? `<p class="mg-desc">${esc(summary)}</p>` : ''}
-      ${chips.length || tagButtons ? `<div class="mod-chips">${chips.map(chipHtml).join('')}${tagButtons}</div>` : ''}
+      ${allChips.length ? `<div class="mod-chips">${allChips.map(chipHtml).join('')}</div>` : ''}
       <div class="mg-foot">
         ${votesHtml}
         <span class="sp"></span>
         ${button(t('Details'), { variant: 'quiet sm', icon: 'info', attrs: { 'data-act': 'details', 'data-index': i } })}
-        ${linkBtn(c.page || c.source, t('Mod page'))}
+        ${c.page || c.source ? iconButton('external-link', t('Mod page'), { variant: 'quiet', attrs: { 'data-act': 'link', 'data-url': c.page || c.source } }) : ''}
       </div>
     </article>`;
   }

@@ -298,8 +298,9 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
         ? t('Unlock it to switch it off or remove it.')
         : reasonGlobal;
 
+      const extraDesc = m.description && m.description.trim() !== summary ? m.description : '';
       detailHtml = `<div class="mod-detail">
-        ${m.description ? `<p class="mod-detail-text selectable">${esc(m.description)}</p>` : ''}
+        ${extraDesc ? `<p class="mod-detail-text selectable">${esc(extraDesc)}</p>` : ''}
         <p class="dim mod-detail-meta selectable">${esc(facts.join(' · '))}</p>
         ${allBadges.length || tagChips ? `<div class="mod-chips">${allBadges.map(chipHtml).join('')}${tagChips}</div>` : ''}
         ${achHtml}

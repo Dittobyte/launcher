@@ -2,11 +2,11 @@
 
 .mods-page {
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 
 .mods-section {
-  padding: 18px 0 8px;
+  padding: 14px 0 4px;
 }
 
 .mods-sec-head {
@@ -14,8 +14,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
-  margin-bottom: 4px;
+  gap: 8px 16px;
+  margin-bottom: 2px;
 }
 
 .mods-sec-head h2 {
@@ -25,7 +25,7 @@
 .mods-lead {
   font-size: 13px;
   max-width: 72ch;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 
 .mods-scope-pick {
@@ -254,12 +254,12 @@
 .mods-order-note,
 .mods-local-hint {
   font-size: 13px;
-  margin-top: 10px;
+  margin-top: 6px;
   max-width: 72ch;
 }
 
 .mods-pref-rows {
-  margin-top: 16px;
+  margin-top: 10px;
   border-top: 1px solid var(--line);
 }
 
@@ -302,9 +302,9 @@
 
 /* Browse mods sub-page (matches Marquee hub layout) */
 .mods-browse {
-  padding-top: 10px;
+  padding-top: 8px;
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 
 .mods-hub-info {
@@ -312,30 +312,30 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  font-size: 14px;
+  gap: 6px 14px;
+  font-size: 13px;
 }
 
 .mods-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
+  gap: 8px 12px;
 }
 
 .mods-tools-right {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
   margin-left: auto;
-  flex: 1 1 280px;
+  flex: 1 1 320px;
   justify-content: flex-end;
 }
 
 .mods-tools-right .search {
-  flex: 1 1 180px;
-  max-width: 340px;
+  flex: 1 1 150px;
+  max-width: 300px;
 }
 
 .cats {
@@ -371,8 +371,8 @@
 .mg-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 0 14px;
+  gap: 6px;
+  padding: 10px 0 10px;
   border-top: 1px solid var(--line);
 }
 
@@ -478,5 +478,6 @@
   .mods-tools-right {
     margin-left: 0;
     justify-content: flex-start;
+    flex-wrap: wrap;
   }
 }

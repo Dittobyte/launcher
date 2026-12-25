@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { defaultGame, getGame } from '../games/index.js';
 import { store } from '../store.js';
 import { crestStore } from '../crest-store.js';
+import { startCloseGuard } from '../close-guard.js';
 import { startGamepadNav } from '../gamepad-nav.js';
 import { loadPictures, onArtLoaded } from './art.js';
 import { mountGameView } from './game-view.js';
@@ -122,6 +123,9 @@ export async function startShell() {
     back: () => router.back(),
     play: () => document.querySelector('[data-hero-play="play"]:not(:disabled)')?.click(),
   });
+
+  // Confirm closing the window while setup, packing, downloads/updates, or a hosted world runs
+  startCloseGuard().catch((e) => console.error('close-guard', e));
 
   // Load saved last game and player pictures (non-blocking if backend fails)
   const [saved] = await Promise.all([

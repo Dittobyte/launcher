@@ -20,6 +20,8 @@ use crate::{gamebuild, play, preflight, setup_run, setuplog, shaders};
 pub struct SetupState {
     pub progress: Mutex<shaders::Progress>,
     pub cancel: AtomicBool,
+    /// A game package (.nup / .nx / DLC .nsp) unpack is currently running.
+    pub unpack_running: AtomicBool,
     /// Cancel flag of a running game package unpack.
     pub unpack_cancel: AtomicBool,
 }
@@ -92,8 +94,16 @@ pub fn start_setup(app: AppHandle, state: SetupArg, gentle: Option<bool>, coop: 
     }
     std::thread::spawn(move || {
         let dir = game_dir_of(&cfg);
+        let mut taskbar = crate::window::TaskbarProgress::default();
+        let mut guard = crate::window::TaskbarGuard::new(app.clone());
         let mut emit = |p: shaders::Progress| {
             *st.progress.lock().unwrap() = p.clone();
+            if let Some(action) = taskbar.update_setup(&p) {
+                if action == crate::window::TaskbarAction::ClearAndNotify {
+                    guard.mark_cleared();
+                }
+                crate::window::apply_taskbar(&app, action);
+            }
             let _ = app.emit("setup-status", p);
         };
         let end = setup_run::run(&dir, &cfg, gentle.unwrap_or(cfg.gentle_build), &st.cancel, &mut emit);

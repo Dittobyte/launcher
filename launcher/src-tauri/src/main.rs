@@ -172,6 +172,7 @@ fn main() {
         .register_uri_scheme_protocol(pictures::PROTOCOL, |_, request| pictures::respond(&request))
         .setup(|app| {
             themes::init_default();
+            window::init(app.handle());
             if let Some(window) = app.get_webview_window("main") {
                 // a failed screen query only means the window keeps its default size: it must never stop the launcher from starting
                 let _ = window::fit_window(&window, load_config(app.handle()).window);

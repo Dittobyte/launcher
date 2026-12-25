@@ -314,6 +314,14 @@ check(art.resolveLayout(recompia).bgPosition !== '', 'Background position steppe
 host.querySelector('[data-pic-browse="card"]').click();
 check(openedSubs.length === 1 && openedSubs[0].id === 'pictures-browse' && openedSubs[0].params.slot === 'card', 'SteamGridDB button opens pictures-browse for the slot');
 
+// Reset all pictures dialog uses "Reset all" as confirm button label (U17)
+host.querySelector('[data-pic-reset-all]').click();
+await tick(20);
+const resetDlg = bodyEl.querySelector('dialog[open]');
+check(resetDlg !== null && resetDlg.querySelector('[data-answer="ok"]')?.textContent === 'Reset all', 'U17: Reset all pictures dialog button says "Reset all" (not OK)');
+resetDlg?.querySelector('[data-answer=""]')?.click();
+await tick(20);
+
 // Reset bg slot
 host.querySelector('[data-pic-reset="bg"]').click();
 await tick(30);

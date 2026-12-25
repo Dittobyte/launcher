@@ -208,7 +208,7 @@ export function render(host, ctx) {
     const ok = await confirm({
       title: t('Reset all pictures?'),
       body: t('Your custom pictures for {game} will be removed and replaced with the launcher defaults.', { game: game.name }),
-      okLabel: t('Reset all'),
+      ok: t('Reset all'),
       danger: true,
     });
     if (!ok) return;

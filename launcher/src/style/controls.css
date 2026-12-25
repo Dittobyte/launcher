@@ -564,6 +564,7 @@ dialog.modal::backdrop {
 .modal-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 14px 24px 20px;
   border-top: 1px solid var(--line);

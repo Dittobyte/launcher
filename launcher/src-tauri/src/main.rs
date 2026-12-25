@@ -40,6 +40,7 @@ mod harness;
 mod home_count;
 mod host;
 mod ini;
+mod keep_awake;
 mod lan;
 mod logbundle;
 mod logbundle_cmds;

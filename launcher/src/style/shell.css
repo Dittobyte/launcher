@@ -197,6 +197,16 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   height: 14px;
 }
 
+/* macOS: native overlay title bar places traffic lights on the left; hide custom right-hand buttons and leave room. */
+.topbar.macos {
+  padding-left: 84px;
+  padding-right: 12px;
+}
+
+.topbar.macos .win {
+  display: none;
+}
+
 /* Screen mount inside #app */
 #screen {
   flex: 1;

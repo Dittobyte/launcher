@@ -51,7 +51,7 @@ function strongRollbackWarning(b, w) {
         <h2 id="${titleId}">${esc(t('Go back to {version}?', { version: versionOf(b) }))}</h2>
         <p><strong>${esc(t('This is a long way back.'))}</strong> ${esc(t('Things from the newer version may not work in the older one, and your saves, profiles or the folder layout can end up in a state the older version does not understand.'))}</p>
         ${reasonsHtml(b)}
-        <p>${esc(SAFE_BACKUP_LINE())}</p>
+        <p>${esc(SAFE_BACKUP_LINE())} ${esc(t('The launcher then restarts by itself.'))}</p>
         <label class="ver-tick"><input type="checkbox" id="ver-rollback-tick" /><span>${esc(t('I understand my saves, profiles and settings may not work in the older version.'))}</span></label>
       </div>
       <div class="dlg-actions">
@@ -93,7 +93,7 @@ export async function confirmVersionInstall(b) {
   if (w.kind === 'low') {
     const yes = await confirm({
       title: t('Go back to {version}?', { version: versionOf(b) }),
-      html: `<p>${esc(t('The game and launcher files are replaced by the ones of this older build.'))} ${esc(SAFE_BACKUP_LINE())}</p>${reasonsHtml(b)}`,
+      html: `<p>${esc(t('The game and launcher files are replaced by the ones of this older build.'))} ${esc(SAFE_BACKUP_LINE())} ${esc(t('The launcher then restarts by itself.'))}</p>${reasonsHtml(b)}`,
       ok: w.ok,
       danger: true,
       focusCancel: true,

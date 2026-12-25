@@ -20,6 +20,17 @@ const CLOSE_ACK_TIMEOUT: Duration = Duration::from_secs(3);
 /// Whether we requested user attention and should clear it once the window regains focus (Linux WMs may not clear it automatically).
 static ATTENTION_REQUESTED: AtomicBool = AtomicBool::new(false);
 
+/// Whether the save editor page currently holds unsaved edits (reported by the page via `"editor-dirty"`).
+static EDITOR_DIRTY: AtomicBool = AtomicBool::new(false);
+
+pub fn set_editor_dirty(dirty: bool) {
+    EDITOR_DIRTY.store(dirty, Ordering::SeqCst);
+}
+
+pub fn editor_dirty() -> bool {
+    EDITOR_DIRTY.load(Ordering::SeqCst)
+}
+
 /// A handheld's logical screen is smaller than the default window: there the window starts maximized, which also keeps it clear of the
 /// taskbar. On a larger screen the window opens where the player left it (`saved`), else at the default size from tauri.conf.json.
 pub fn fit_window(window: &tauri::WebviewWindow, saved: Option<WindowPlace>) -> tauri::Result<()> {
@@ -100,6 +111,11 @@ struct CloseAckPayload {
 struct CloseAnswerPayload {
     id: u64,
     close: bool,
+}
+
+#[derive(Deserialize)]
+struct EditorDirtyPayload {
+    dirty: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -207,34 +223,70 @@ impl CloseCoordinator {
 
 static CLOSE: LazyLock<CloseCoordinator> = LazyLock::new(CloseCoordinator::new);
 
-/// What background work or hosted world currently needs confirmation before closing the window.
-pub fn active_close_reasons(window: &tauri::Window) -> Vec<&'static str> {
+#[derive(Default, Clone, Copy)]
+struct CloseFlags {
+    setup: bool,
+    world: bool,
+    storage: bool,
+    update: bool,
+    download: bool,
+    game: bool,
+    editor: bool,
+}
+
+fn collect_close_reasons(f: CloseFlags) -> Vec<&'static str> {
     let mut reasons = Vec::new();
-    if window.setup().running()
-        || window.setup().unpack_running.load(Ordering::SeqCst)
-        || crate::crest_cmds::preparing()
-    {
+    if f.setup {
         reasons.push("setup");
     }
-    if crate::world_server::is_running(window.world_server().inner()) {
+    if f.world {
         reasons.push("world");
     }
-    if window.storage().running.load(Ordering::SeqCst) {
+    if f.storage {
         reasons.push("storage");
     }
-    if window.updates().busy() && !window.updates().applying() {
+    if f.update {
         reasons.push("update");
     }
-    if window.dlss().running()
-        || crate::zonith_cmds::job_running()
-        || crate::crest_cmds::downloading()
-    {
+    if f.download {
         reasons.push("download");
+    }
+    if f.game {
+        reasons.push("game");
+    }
+    if f.editor {
+        reasons.push("editor");
     }
     reasons
 }
 
-/// Registers the page's `"close-ack"` and `"close-answer"` event listeners once at startup (main.rs).
+/// What background work, running game, unsaved save edits, or hosted world currently needs confirmation before closing the window.
+pub fn active_close_reasons(window: &tauri::Window) -> Vec<&'static str> {
+    let recompia_running = window
+        .play()
+        .0
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .state
+        == crate::play::GameState::Running;
+    collect_close_reasons(CloseFlags {
+        setup: window.setup().running()
+            || window.setup().unpack_running.load(Ordering::SeqCst)
+            || crate::crest_cmds::preparing(),
+        world: crate::world_server::is_running(window.world_server().inner()),
+        storage: window.storage().running.load(Ordering::SeqCst),
+        update: window.updates().busy() && !window.updates().applying(),
+        download: window.dlss().running()
+            || crate::zonith_cmds::job_running()
+            || crate::crest_cmds::downloading(),
+        game: recompia_running
+            || crate::zonith_cmds::game_running()
+            || crate::crest_cmds::game_running(),
+        editor: editor_dirty(),
+    })
+}
+
+/// Registers the page's `"close-ack"`, `"close-answer"`, and `"editor-dirty"` event listeners once at startup (main.rs).
 pub fn init(app: &AppHandle) {
     let handle_ack = app.clone();
     handle_ack.listen("close-ack", |ev| {
@@ -243,6 +295,12 @@ pub fn init(app: &AppHandle) {
             if g.ack(p.id) {
                 CLOSE.cv.notify_all();
             }
+        }
+    });
+
+    app.listen("editor-dirty", |ev| {
+        if let Ok(p) = serde_json::from_str::<EditorDirtyPayload>(ev.payload()) {
+            set_editor_dirty(p.dirty);
         }
     });
 
@@ -639,10 +697,43 @@ mod tests {
     }
 
     #[test]
+    fn close_reasons_include_game_and_editor() {
+        assert!(collect_close_reasons(CloseFlags::default()).is_empty());
+        assert_eq!(collect_close_reasons(CloseFlags { game: true, ..Default::default() }), vec!["game"]);
+        assert_eq!(collect_close_reasons(CloseFlags { editor: true, ..Default::default() }), vec!["editor"]);
+        assert_eq!(
+            collect_close_reasons(CloseFlags {
+                setup: true,
+                world: true,
+                storage: true,
+                update: true,
+                download: true,
+                game: true,
+                editor: true,
+            }),
+            vec!["setup", "world", "storage", "update", "download", "game", "editor"]
+        );
+        set_editor_dirty(true);
+        assert!(editor_dirty());
+        set_editor_dirty(false);
+        assert!(!editor_dirty());
+    }
+
+    #[test]
     fn tauri_conf_window_title_is_dittobyte_without_changing_identity() {
         let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         assert_eq!(conf["app"]["windows"][0]["title"], "Dittobyte");
+        assert_eq!(conf["app"]["windows"][0]["decorations"], false);
         assert_eq!(conf["productName"], "Recompia");
         assert_eq!(conf["identifier"], "org.pkp-recomp.launcher");
+
+        let mac: serde_json::Value = serde_json::from_str(include_str!("../tauri.macos.conf.json")).unwrap();
+        let mw = &mac["app"]["windows"][0];
+        assert_eq!(mw["title"], "Dittobyte");
+        assert_eq!(mw["decorations"], true);
+        assert_eq!(mw["titleBarStyle"], "Overlay");
+        assert_eq!(mw["hiddenTitle"], true);
+        assert!(mw["trafficLightPosition"]["x"].as_f64().is_some());
+        assert!(mw["trafficLightPosition"]["y"].as_f64().is_some());
     }
 }

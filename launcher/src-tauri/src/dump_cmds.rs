@@ -44,6 +44,7 @@ pub async fn import_package(app: AppHandle, state: SetupArg<'_>, path: String) -
     st.unpack_running.store(true, Ordering::SeqCst);
     let _run = UnpackRun(st.clone());
     let res = tauri::async_runtime::spawn_blocking(move || {
+        let _awake = crate::keep_awake::hold("Unpacking game files");
         let mut last = 0u64;
         unpack::import_package(
             &game_dir,
@@ -76,6 +77,7 @@ pub async fn import_dlc(app: AppHandle, state: SetupArg<'_>, path: String) -> Re
     st.unpack_running.store(true, Ordering::SeqCst);
     let _run = UnpackRun(st.clone());
     tauri::async_runtime::spawn_blocking(move || {
+        let _awake = crate::keep_awake::hold("Unpacking add-on content");
         nsp::import_dlc(&game_dir, &src, &|| st.unpack_cancel.load(Ordering::SeqCst))
     })
     .await

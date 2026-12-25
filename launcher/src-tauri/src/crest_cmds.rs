@@ -59,6 +59,11 @@ pub fn downloading() -> bool {
     CREST.running() && !preparing()
 }
 
+/// Crest is running (started by the launcher).
+pub fn game_running() -> bool {
+    GAME.load(SeqCst)
+}
+
 fn forget_status() {
     *lock(&STATUS) = None;
 }
@@ -240,6 +245,7 @@ pub fn crest_prepare(app: AppHandle) -> Result<(), String> {
     }
     emit_prepare(&app, &start);
     std::thread::spawn(move || {
+        let _awake = crate::keep_awake::hold("Setting up Crest");
         let mut on_progress = |p: &PrepareProgress| {
             if let Some(action) = taskbar.update_pct(p.running(), p.pct) {
                 if action == crate::window::TaskbarAction::ClearAndNotify {

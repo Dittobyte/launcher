@@ -5,7 +5,16 @@ import { activeTasks, getGames } from '../games/index.js';
 import { dittoMark, esc, icon } from '../ui/index.js';
 import { renderTopbarIcon } from './art.js';
 
-export function mountTopbar(host, router) {
+/** True on macOS (where the window uses a native overlay title bar with traffic lights on the left). */
+export function isMacPlatform(nav = typeof navigator !== 'undefined' ? navigator : null) {
+  const platform = nav?.userAgentData?.platform || nav?.platform || '';
+  const ua = nav?.userAgent || '';
+  return /\bmac/i.test(platform) || (/Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad|iPod/i.test(ua));
+}
+
+export function mountTopbar(host, router, opts = {}) {
+  const mac = opts.mac ?? isMacPlatform();
+  host.classList.toggle('macos', mac);
   host.innerHTML = `
     <div class="brand" data-tauri-drag-region>${dittoMark()}</div>
     <nav class="sws" id="topbar-sws" aria-label="${esc(t('Games'))}"></nav>
@@ -23,6 +32,8 @@ export function mountTopbar(host, router) {
   const sws = host.querySelector('#topbar-sws');
   const taskPill = host.querySelector('#topbar-task');
   const settingsBtn = host.querySelector('#topbar-settings');
+  const winBtns = host.querySelector('#winbtns');
+  if (winBtns) winBtns.hidden = mac;
 
   let renderedIds = '';
 
@@ -123,23 +134,25 @@ export function mountTopbar(host, router) {
   } catch { /* browser dev mode */ }
 
   if (win) {
-    host.querySelector('#win-min').addEventListener('click', () => quiet(win.minimize()));
-    host.querySelector('#win-max').addEventListener('click', () => quiet(win.toggleMaximize()));
-    host.querySelector('#win-close').addEventListener('click', () => quiet(win.close()));
+    if (!mac) {
+      host.querySelector('#win-min').addEventListener('click', () => quiet(win.minimize()));
+      host.querySelector('#win-max').addEventListener('click', () => quiet(win.toggleMaximize()));
+      host.querySelector('#win-close').addEventListener('click', () => quiet(win.close()));
+      const maxBtn = host.querySelector('#win-max');
+      const syncMax = () => quiet(win.isMaximized().then((on) => {
+        maxBtn.innerHTML = icon(on ? 'copy' : 'square');
+        const label = on ? t('Restore') : t('Maximise');
+        maxBtn.title = label;
+        maxBtn.setAttribute('aria-label', label);
+      }));
+      quiet(win.onResized(syncMax));
+      syncMax();
+    }
     host.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch' || e.target.closest('button')) return;
       e.preventDefault();
       quiet(win.startDragging());
     });
-    const maxBtn = host.querySelector('#win-max');
-    const syncMax = () => quiet(win.isMaximized().then((on) => {
-      maxBtn.innerHTML = icon(on ? 'copy' : 'square');
-      const label = on ? t('Restore') : t('Maximise');
-      maxBtn.title = label;
-      maxBtn.setAttribute('aria-label', label);
-    }));
-    quiet(win.onResized(syncMax));
-    syncMax();
   }
 
   function refreshArt() {

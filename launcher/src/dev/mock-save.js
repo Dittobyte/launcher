@@ -10,6 +10,26 @@ const VERSION_300 = 0x02000258;
 const FLAGS = 0x00040001;
 
 let files = null;
+let mockChangedOnce = false;
+
+function fingerprintOf(list) {
+  const sorted = [...(list ?? [])].sort((a, b) => String(a.path).localeCompare(String(b.path)));
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (const f of sorted) {
+    const s = `${f.path}\0${f.data}\0`;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+    }
+  }
+  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+export function setMockSaveChanged(on = true) {
+  mockChangedOnce = Boolean(on);
+}
 
 function toBase64(bytes) {
   let bin = '';
@@ -45,11 +65,20 @@ async function buildInitialFiles() {
 
 export async function readMockSave() {
   if (!files) files = await buildInitialFiles();
-  return { files: files.map((f) => ({ ...f })), bags: [] };
+  return { files: files.map((f) => ({ ...f })), bags: [], fingerprint: fingerprintOf(files) };
 }
 
-export function writeMockSave(nextFiles) {
+export function writeMockSave(nextFiles, expectedFingerprint) {
+  const current = files ? fingerprintOf(files) : '';
+  if (mockChangedOnce || (expectedFingerprint && current && expectedFingerprint !== current)) {
+    mockChangedOnce = false;
+    throw {
+      code: 'save_changed',
+      message: 'The save on disk changed since you opened it in the editor. Nothing was written. Reload the save to edit the latest version.',
+    };
+  }
   files = (nextFiles ?? []).map((f) => ({ path: String(f.path), data: String(f.data) }));
+  const fingerprint = fingerprintOf(files);
   console.info('[mock] save_edit_write', files.length, files.map((f) => `${f.path}:${f.data.length}`).join(','));
-  return { files: files.length, safety: null };
+  return { files: files.length, safety: null, fingerprint };
 }

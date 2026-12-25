@@ -1,7 +1,8 @@
-// Close-window confirmation when setup, shader packing, downloads/updates, or a hosted world runs.
+// Close-window confirmation when setup, shader packing, downloads/updates, a hosted world, a running game, or unsaved save edits are active.
 // Rust (src-tauri/src/window.rs) holds CloseRequested, emits "close-requested" { id, reasons }, waits briefly
 // for "close-ack" { id } (closing automatically if the page is dead/unloaded), then waits for "close-answer" { id, close }.
 import { emit as tauriEmit, listen as tauriListen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { t } from './i18n.js';
 import { confirm as uiConfirm, esc } from './ui/index.js';
 
@@ -11,7 +12,17 @@ const REASON_TEXT = {
   storage: () => t('Shader packing stops and continues next time.'),
   update: () => t('The update stops and can be started again next time.'),
   download: () => t('The download stops.'),
+  game: () => t('Backups while you play and crash reports stop. The game keeps running.'),
+  editor: () => t('Unsaved changes in the save editor will be lost.'),
 };
+
+function defaultMinimize() {
+  try {
+    return getCurrentWindow().minimize();
+  } catch {
+    return Promise.resolve();
+  }
+}
 
 /** Builds the close-confirmation dialog copy for the active Rust reasons. */
 export function closePrompt(reasons = []) {
@@ -29,6 +40,7 @@ export function closePrompt(reasons = []) {
     lines,
     ok: t('Close anyway'),
     cancel: t('Keep open'),
+    minimise: seen.has('game') ? t('Minimise') : '',
   };
 }
 
@@ -36,7 +48,7 @@ export function closePrompt(reasons = []) {
  * Listens for Rust's "close-requested" event, immediately acknowledges it so Rust knows the page is responsive,
  * asks once with "Keep open" as the default, and replies with "close-answer".
  */
-export function startCloseGuard({ listen = tauriListen, emit = tauriEmit, confirm = uiConfirm } = {}) {
+export function startCloseGuard({ listen = tauriListen, emit = tauriEmit, confirm = uiConfirm, minimize = defaultMinimize } = {}) {
   let asking = false;
   let currentId = 0;
 
@@ -56,6 +68,7 @@ export function startCloseGuard({ listen = tauriListen, emit = tauriEmit, confir
     asking = true;
 
     let shouldClose = false;
+    let shouldMinimize = false;
     try {
       const p = closePrompt(reasons);
       shouldClose = await confirm({
@@ -64,6 +77,7 @@ export function startCloseGuard({ listen = tauriListen, emit = tauriEmit, confir
         html: p.lines.length > 1 ? p.lines.map((line) => `<p>${esc(line)}</p>`).join('') : '',
         ok: p.ok,
         cancel: p.cancel,
+        extra: p.minimise ? { label: p.minimise, onClick: () => { shouldMinimize = true; } } : null,
         danger: true,
         focusCancel: true,
       });
@@ -71,6 +85,9 @@ export function startCloseGuard({ listen = tauriListen, emit = tauriEmit, confir
       const replyId = currentId;
       asking = false;
       await send('close-answer', { id: replyId, close: !!shouldClose });
+      if (!shouldClose && shouldMinimize) {
+        await Promise.resolve(minimize()).catch(() => {});
+      }
     }
   });
 }

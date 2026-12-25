@@ -310,6 +310,44 @@
   display: none;
 }
 
+.stage-pics-btn {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  z-index: 2;
+  padding: 7px 10px;
+  background: #150912b8;
+  border-color: transparent;
+  color: var(--ink);
+}
+
+.stage-pics-btn:hover:not(:disabled) {
+  background: var(--bar);
+}
+
+.stage-pics-btn[hidden] {
+  display: none;
+}
+
+.stage-title-logo {
+  height: clamp(56px, 12vh, 120px);
+  max-width: min(46vw, 420px);
+  width: auto;
+  object-fit: contain;
+  object-position: left bottom;
+  filter: drop-shadow(0 2px 12px #00000080);
+}
+
+.stage.slim .stage-title-logo {
+  height: 46px;
+  max-width: min(36vw, 260px);
+  object-position: left center;
+}
+
+.sws .q-slot {
+  display: contents;
+}
+
 /* Game bar (tabs left, mode / update / play right) */
 .ctl {
   display: flex;

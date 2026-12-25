@@ -2,7 +2,7 @@
 import {
   ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX,
   Clock, Copy, Crown, Download, ExternalLink, Eye, EyeOff, File, FileArchive, FileText, Folder, FolderOpen, Gamepad2,
-  Globe, HardDrive, House, Info, KeyRound, Keyboard, Link, LoaderCircle, Lock, LockOpen, LogIn, Minus, Monitor, Mouse,
+  Globe, HardDrive, House, Image, Info, KeyRound, Keyboard, Link, LoaderCircle, Lock, LockOpen, LogIn, Minus, Monitor, Mouse,
   Newspaper, Palette, Pause, Pencil, Play, Plus, Puzzle, RefreshCw, RotateCcw, Save, Search, Send, Settings,
   SlidersHorizontal, Smartphone, Square, ThumbsDown, ThumbsUp, Trash2, TriangleAlert, Trophy, Upload, User, UserCheck,
   Users, Wrench, X,
@@ -15,7 +15,7 @@ import { fromBackend } from '../backend-text.js';
 const ICONS = {
   ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX,
   Clock, Copy, Crown, Download, ExternalLink, Eye, EyeOff, File, FileArchive, FileText, Folder, FolderOpen, Gamepad2,
-  Globe, HardDrive, House, Info, KeyRound, Keyboard, Link, LoaderCircle, Lock, LockOpen, LogIn, Minus, Monitor, Mouse,
+  Globe, HardDrive, House, Image, Info, KeyRound, Keyboard, Link, LoaderCircle, Lock, LockOpen, LogIn, Minus, Monitor, Mouse,
   Newspaper, Palette, Pause, Pencil, Play, Plus, Puzzle, RefreshCw, RotateCcw, Save, Search, Send, Settings,
   SlidersHorizontal, Smartphone, Square, ThumbsDown, ThumbsUp, Trash2, TriangleAlert, Trophy, Upload, User, UserCheck,
   Users, Wrench, X,

@@ -73,12 +73,13 @@ export function render(host, ctx) {
       worldPath = (coop.status?.running && coop.status.worldDir) || coop.host?.world_dir || own[0]?.path || '';
     }
     const found = own.find((w) => w.path === worldPath) || null;
-    if (!worldName) {
-      worldName = found?.name || (worldPath ? folderName(worldPath) : t('Worlds'));
+    const resolvedName = ctx?.params?.name || found?.name || (worldPath ? folderName(worldPath) : '');
+    if (resolvedName && resolvedName !== worldName) {
+      worldName = resolvedName;
       const heading = host.closest?.('.page-host')?.querySelector?.('.subpage-head h2');
       if (heading && heading.textContent !== worldName) heading.textContent = worldName;
     }
-    return found || (worldPath ? { name: worldName, path: worldPath, has_save: true, game: null } : null);
+    return found || (worldPath ? { name: worldName || folderName(worldPath), path: worldPath, has_save: true, game: null } : null);
   }
 
   async function loadLanguage(profileId) {
@@ -419,9 +420,6 @@ export function render(host, ctx) {
         : activeProfileName
           ? `<div class="facts-row"><dt>${esc(t('Join as'))}</dt><dd>${esc(activeProfileName)}</dd></div>`
           : '',
-      worldPath
-        ? `<div class="facts-row"><dt>${esc(t('World folder'))}</dt><dd>${button(t('Open world folder'), { variant: 'quiet sm', icon: 'folder-open', attrs: { 'data-w-act': 'open-world' } })}</dd></div>`
-        : '',
     ].filter(Boolean).join('');
 
     const backupRows = [
@@ -436,6 +434,7 @@ export function render(host, ctx) {
         <div class="world-aside-group">
           <h2>${esc(t('World'))}</h2>
           <dl>${aboutRows}</dl>
+          ${worldPath ? `<div class="acts">${button(t('Open world folder'), { variant: 'sm', icon: 'folder-open', attrs: { 'data-w-act': 'open-world' } })}</div>` : ''}
         </div>
         ${worldPath ? `<div class="world-aside-group">
           <h2>${esc(t('World backups'))}</h2>

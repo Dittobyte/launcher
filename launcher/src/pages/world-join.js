@@ -28,7 +28,7 @@ export function render(host, ctx) {
   host.innerHTML = `<div class="one">
     <div id="wj-banners"></div>
     <section>
-      <p class="world-lead">${esc(t("Host a shared persistent world on this PC, or join a friend's world."))}</p>
+      <p class="world-lead">${esc(t('Relay mode lets friends join by Server ID without forwarding ports on your router.'))}</p>
       <div class="world-form">
         <div class="world-fld">
           <span>${esc(t('Connection type'))}</span>
@@ -94,7 +94,7 @@ export function render(host, ctx) {
           </div>
           <div class="world-fld">
             <label for="wj-pass">${esc(t('Password (optional)'))}</label>
-            ${textField('wj-pass', form.password, t('Leave blank if none'))}
+            ${textField('wj-pass', form.password, '')}
             <small>${esc(t('Leave blank if none'))}</small>
           </div>
           <details class="world-adv"${form.relay ? ' open' : ''}>
@@ -118,7 +118,7 @@ export function render(host, ctx) {
           </div>
           <div class="world-fld">
             <label for="wj-pass">${esc(t('Password (optional)'))}</label>
-            ${textField('wj-pass', form.password, t('Leave blank if none'))}
+            ${textField('wj-pass', form.password, '')}
             <small>${esc(t('Leave blank if none'))}</small>
           </div>
         </div>`;

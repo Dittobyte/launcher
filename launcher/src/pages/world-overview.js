@@ -221,10 +221,10 @@ function renderCoopAside(coop) {
     </div>
     ${profileSection}
     <div class="world-aside-group">
-      <h2>${esc(t('Game language'))}</h2>
+      <h2>${esc(t('Co-op'))}</h2>
       ${gameRow}
       <div class="acts">
-        ${button(t('Game language'), { variant: 'sm quiet', icon: 'globe', attrs: { 'data-world-common': 'open-language', 'data-focus-key': 'coop-game-language' } })}
+        ${button(t('Game language'), { variant: 'sm', icon: 'globe', attrs: { 'data-world-common': 'open-language', 'data-focus-key': 'coop-game-language' } })}
       </div>
     </div>`;
 }

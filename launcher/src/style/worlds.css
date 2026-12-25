@@ -412,11 +412,20 @@
 }
 
 /* Settings rows inside own world page */
+.world-settings .row {
+  flex-wrap: wrap;
+}
+
 .world-settings .row-control {
   min-width: 0;
   max-width: 320px;
   flex: 0 1 280px;
   justify-content: flex-end;
+}
+
+.world-settings .row-control:has(.seg) {
+  flex: none;
+  max-width: none;
 }
 
 .world-settings .row-control .field,

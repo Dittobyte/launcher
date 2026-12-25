@@ -117,7 +117,7 @@ export function render(host, ctx) {
           </div>
           <div class="world-fld">
             <label for="wf-pass">${esc(t('Password (optional)'))}</label>
-            ${textField('wf-pass', form.password, t('Leave blank if none'))}
+            ${textField('wf-pass', form.password, '')}
             <small>${esc(t('Leave blank if none'))}</small>
           </div>
           <div class="world-fld">
@@ -136,7 +136,7 @@ export function render(host, ctx) {
           </div>
           <div class="world-fld">
             <label for="wf-pass">${esc(t('Password (optional)'))}</label>
-            ${textField('wf-pass', form.password, t('Leave blank if none'))}
+            ${textField('wf-pass', form.password, '')}
             <small>${esc(t('Leave blank if none'))}</small>
           </div>
         </div>`;

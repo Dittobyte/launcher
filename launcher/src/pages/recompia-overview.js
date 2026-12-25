@@ -7,6 +7,7 @@ import { canCancelUpdate, canUpdate, gamePhase, updatePlayable } from '../action
 import { formatDate, highlights, parseReleaseName } from '../markdown.js';
 import { onlineOn, setOnline } from '../online.js';
 import { playTimeText } from '../play-time-model.js';
+import { backupsEnabled, overviewBackupLabel } from '../saves-model.js';
 import { isNotReadyOverview, isSetupRunning } from '../setup-model.js';
 import { store } from '../store.js';
 import { dismissNotice, getNotices, onNoticesChange, renderNoticesHtml } from '../shell/notices.js';
@@ -34,7 +35,9 @@ function crashBlock(game, s, meta) {
   const backupLine = lastBackup
     ? t('Your last backup is from {when}.', { when: lastBackup })
     : meta?.backups
-      ? t('Automatic backups are off. You can turn them on under Saves.')
+      ? (backupsEnabled(meta.backups)
+          ? t('A copy is made automatically when the game closes.')
+          : t('Automatic backups are off. You can turn them on under Saves.'))
       : '';
   const bodyHtml = `<p class="problem-body">${esc(t('The game closed on its own. Your save stays as it was at your last in-game save.'))}${backupLine ? ` ${esc(backupLine)}` : ''}</p>`;
   const actions = [
@@ -57,6 +60,19 @@ function crashBlock(game, s, meta) {
     details: fromBackend(game.message),
     dismiss: { label: t('Dismiss'), attrs: { 'data-ov': 'dismiss-crash' } },
     actions,
+  });
+}
+
+function backupErrorBlock(s, meta) {
+  if (s.backupErrorDismissed) return '';
+  const raw = s.game?.backup_error || meta?.backups?.last_error || '';
+  if (!raw) return '';
+  return problem({
+    tone: 'warn',
+    title: t('Could not back up your save'),
+    body: fromBackend(raw),
+    dismiss: { label: t('Dismiss'), attrs: { 'data-ov': 'dismiss-backup-error' } },
+    actions: button(t('Open Saves'), { variant: 'sm', attrs: { 'data-open-tab': 'saves' } }),
   });
 }
 
@@ -296,6 +312,7 @@ export function render(host, ctx) {
   function drawAlerts(s) {
     const crashed = s.game?.state === 'exited' && s.game.crashed && !s.crashDismissed;
     const html = (crashed ? crashBlock(s.game, s, meta) : '')
+      + backupErrorBlock(s, meta)
       + (s.playError ? playErrorBlock(s) : '')
       + (s.updateError ? updateErrorBlock(s) : '');
     patchHtml(alertsEl, html);
@@ -376,7 +393,7 @@ export function render(host, ctx) {
 
     if (meta.backups) {
       const when = meta.backups.last?.created ? formatDate(meta.backups.last.created) : '';
-      const label = when || t('None, turn on');
+      const label = overviewBackupLabel(meta.backups, formatDate);
       rows.push(`<div class="facts-row"><dt>${esc(t('Last backup'))}</dt><dd${when ? ' class="num"' : ''}>
         <button type="button" class="facts-link" data-open-tab="saves" data-focus-key="fact-saves">${esc(label)}${icon('chevron-right')}</button>
       </dd></div>`);
@@ -447,6 +464,9 @@ export function render(host, ctx) {
     switch (actBtn.dataset.ov) {
       case 'dismiss-crash':
         store.patch({ crashDismissed: true }, 'game');
+        return;
+      case 'dismiss-backup-error':
+        store.patch({ backupErrorDismissed: true }, 'game');
         return;
       case 'dismiss-play-error':
         store.patch({ playError: null }, 'game');

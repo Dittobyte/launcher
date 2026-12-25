@@ -280,6 +280,7 @@ let mockPreflight = {
 let mockCoop = { state: 'missing', error: '' };
 let mockReadiness = { kind: 'no_files', detail: 'Choose your game files first.' };
 let mockDump = null;
+let mockBackupStatus = { settings: { minutes: 0, keep: 10, on_exit: false }, count: 0, bytes: 0, last: null };
 let mockSetupStatus = { progress: { state: 'idle', phase: '', done: 0, total: 0, message: '' }, complete: false, started: false, rebuild: false };
 
 const goodCandidate = {
@@ -332,7 +333,7 @@ mockIPC((cmd, args) => {
     case 'profiles_list': return { active: 'default', profiles: [{ id: 'default', name: 'Player' }] };
     case 'profiles_play_time': return { default: 0 };
     case 'mods_list': return { mods: [] };
-    case 'backup_status': return { count: 0, bytes: 0, last: null };
+    case 'backup_status': return structuredClone(mockBackupStatus);
     case 'achievements_view': return { list: [], earned: {} };
     case 'read_settings': return { pkp: {}, controls: {} };
     case 'pad_poll': return null;
@@ -569,7 +570,20 @@ const crashBody = host.querySelector('#ov-alerts .problem-body')?.textContent ||
 check(crashBody.includes('last in-game save') && crashBody.includes('Saves') && !crashBody.includes('0xC0000005'), 'U9/E19: crash block leads with plain save/backup info, not hex code');
 check(host.querySelector('#ov-alerts .tech-details-pre')?.textContent.includes('0xC0000005'), 'U9/E19: crash exit code is under Show details');
 
+store.patch({ game: { state: 'exited', code: 0, crashed: false, files: [], message: 'pkp.exe exited normally.', backup_error: 'Could not back up the save: the drive is full. Free some space, then try again under Saves.' } }, 'game');
+await tick(20);
+check(host.querySelector('#ov-alerts')?.textContent.includes('Could not back up your save') && host.querySelector('#ov-alerts')?.textContent.includes('the drive is full'), 'Overview shows failed closing backup error');
+host.querySelector('[data-ov="dismiss-backup-error"]')?.click();
+await tick(20);
+check(!host.querySelector('#ov-alerts')?.textContent.includes('Could not back up your save'), 'Dismiss hides backup error alert');
+
+// Default on-close backup setting shows Copies on close when no backup exists yet
+mockBackupStatus = { settings: { minutes: 0, keep: 10, on_exit: true }, count: 0, bytes: 0, last: null };
+store.patch({ game: { state: 'running', code: null, crashed: false, files: [], message: 'pkp.exe started (process 18244)' } }, 'game');
 store.patch({ game: { state: 'idle', code: null, crashed: false, files: [], message: '' } }, 'game');
+await tick(40);
+check(host.querySelector('[data-focus-key="fact-saves"]')?.textContent.includes('Copies on close'), 'Overview Last backup shows Copies on close when backups are on by default');
+
 dispose();
 ctx.cleanup();
 

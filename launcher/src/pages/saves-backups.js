@@ -1,5 +1,6 @@
 // Backups section of the Recompia Saves tab: automatic schedule, keep count, back up now, list, restore, open folder.
 import { api } from '../api.js';
+import { fromBackend } from '../backend-text.js';
 import { t } from '../i18n.js';
 import { FIELDS } from '../settings-schema.js';
 import {
@@ -84,7 +85,8 @@ export function renderBackupListHtml(st) {
     ? `<p class="disabled-why">${esc(t('Close the game to restore a backup.'))}</p>`
     : '';
 
-  return `${errorHtml(st.backupError)}${busyLine}<div class="rows saves-wrap-rows">${summaryRow}${entriesHtml}</div>`;
+  const errMsg = st.backupError || fromBackend(st.backups?.last_error || '');
+  return `${errorHtml(errMsg)}${busyLine}<div class="rows saves-wrap-rows">${summaryRow}${entriesHtml}</div>`;
 }
 
 /** Creates click handlers for backup-now, backup-restore, and backup-open. */

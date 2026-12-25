@@ -65,9 +65,20 @@ export function isGameBusy(state) {
   return phase === 'starting' || phase === 'running' || phase === 'finishing';
 }
 
+/** True when automatic or on-close save backups are enabled. */
+export function backupsEnabled(status) {
+  return Boolean(status?.settings?.minutes > 0 || status?.settings?.on_exit);
+}
+
+/** Label for Overview's "Last backup" At a glance row. */
+export function overviewBackupLabel(status, formatDateFn) {
+  if (status?.last?.created) return formatDateFn(status.last.created);
+  return backupsEnabled(status) ? t('Copies on close') : t('None, turn on');
+}
+
 /** Reads the three save-related pkp.ini settings from a settings-schema source. */
 export function saveSettingsValues(src) {
-  if (!src) return { save_dir: '', backup_minutes: '0', backup_keep: '10' };
+  if (!src) return { save_dir: '', backup_minutes: 'exit', backup_keep: '10' };
   return {
     save_dir: readField(FIELDS.save_dir, src),
     backup_minutes: readField(FIELDS.backup_minutes, src),

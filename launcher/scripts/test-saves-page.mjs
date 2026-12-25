@@ -2,6 +2,7 @@
 // Run: node scripts/test-saves-page.mjs   (from launcher/)
 import { register } from 'node:module';
 import { webcrypto } from 'node:crypto';
+import vm from 'node:vm';
 
 const LOADER_SRC = `
 const ASSET_RE = /\\.(css|png|webp|svg|jpe?g|gif|ico|woff2?)(\\?.*)?$/i;
@@ -711,7 +712,7 @@ function openDialogs() {
   check(!!iframe && iframe.hasAttribute('data-pad-frame'), 'Retry prepare mounts PokoHex iframe with data-pad-frame');
   check(typeof window.pokohexHost?.read === 'function' && typeof window.pokohexHost?.write === 'function', 'window.pokohexHost bridge installed');
 
-  // Simulate PokoHex iframe document + pokohex.setDirty + host read/write
+  // Simulate PokoHex iframe document + cross-realm pokohex.setDirty/confirm + host read/write
   const frameDoc = new FakeElement('html');
   frameDoc.head = new FakeElement('head');
   frameDoc.body = new FakeElement('body');
@@ -724,21 +725,59 @@ function openDialogs() {
     <div class="menubar"><button class="host-button">Load</button><button class="host-button">Write</button></div>
     <footer class="statusbar"><span>Loaded</span><span>No pending changes</span></footer>
   </main>`;
-  const frameWin = { pokohex: { setDirty: () => {} }, confirm: () => true };
+  let nativeConfirmCalled = false;
+  const frameWin = vm.runInNewContext(`({
+    Function,
+    Boolean,
+    pokohex: {
+      dirty: false,
+      setDirty(value) { this.dirty = value; },
+    },
+    confirm() { onNativeConfirm(); return false; },
+  })`, { onNativeConfirm: () => { nativeConfirmCalled = true; } });
+  const origSetDirty = frameWin.pokohex.setDirty;
+  const origConfirm = frameWin.confirm;
   iframe.contentDocument = frameDoc;
   iframe.contentWindow = frameWin;
   iframe.dispatchEvent(new FakeEvent('load'));
   await tick();
 
   check(!!frameDoc.getElementById('launcher-look'), 'dress() injected Marquee #launcher-look into PokoHex iframe');
+  check(frameWin.pokohex.setDirty === origSetDirty, 'hookDirtyApi keeps pokohex.setDirty as the exact same function object');
+  check(frameWin.pokohex.setDirty instanceof frameWin.Function, 'pokohex.setDirty remains an iframe-realm Function for Blazor');
   check(await guardFn() === true, 'Clean editor allows leaving without dialog');
 
-  // Mark dirty via PokoHex setDirty hook
+  // Mark dirty via PokoHex setDirty (which sets this.dirty)
   frameWin.pokohex.setDirty(true);
   await tick();
+  check(frameWin.pokohex.dirty === true, 'pokohex.dirty reflects true after setDirty(true)');
   check(host2.querySelector('#ed-status').textContent === 'Unsaved changes', 'Toolbar displays Unsaved changes when dirty');
   check(!host2.querySelector('#ed-discard').disabled, 'Discard enabled when dirty');
   check(!host2.querySelector('#ed-write').disabled, 'Write to the game enabled when loaded');
+
+  // Discard bypasses PokoHex confirm using an iframe-realm Function (no native confirm popup)
+  let discardConfirmInRealm = false;
+  let discardConfirmResult = false;
+  const loadHostBtn = frameDoc.querySelectorAll('.menubar .host-button')[0];
+  loadHostBtn.addEventListener('click', () => {
+    discardConfirmInRealm = frameWin.confirm instanceof frameWin.Function;
+    discardConfirmResult = frameWin.confirm('Discard changes to the opened save?');
+    window.pokohexHost.read().then(() => frameWin.pokohex.setDirty(false));
+  });
+  host2.querySelector('#ed-discard').click();
+  await tick();
+  const discardDlg = openDialogs()[0];
+  check(!!discardDlg && discardDlg.textContent.includes('Discard changes'), 'Discard opens launcher confirmation dialog');
+  discardDlg.querySelector('[data-answer="ok"]').click();
+  await tick();
+  check(discardConfirmInRealm, 'Discard bypass keeps iframe confirm as an iframe-realm Function for Blazor');
+  check(discardConfirmResult === true && !nativeConfirmCalled, 'Discard bypass returns true without calling native confirm');
+  check(frameWin.confirm === origConfirm, 'Discard restores original iframe confirm after host read');
+  check(frameWin.pokohex.dirty === false && host2.querySelector('#ed-status').textContent === 'No pending changes', 'Discard clears dirty state');
+
+  // Mark dirty again to test leave guard
+  frameWin.pokohex.setDirty(true);
+  await tick();
 
   // Attempt to leave while dirty -> Cancel keeps user on page; Leave allows leaving
   const stayPromise = guardFn();
@@ -759,6 +798,7 @@ function openDialogs() {
   check(writeReply.includes('backup was made first'), 'pokohexHost.write confirms backup first');
   check(calls.some((c) => c.cmd === 'save_edit_write'), 'pokohexHost.write calls save_edit_write');
   check(host2.querySelector('#ed-status').textContent === 'No pending changes', 'Write clears dirty status');
+  check(toastRoot.textContent.includes('Saves > Backups') && !toastRoot.textContent.includes('Settings > Saves > Backups'), 'Write toast directs user to Saves > Backups');
 
   dispose2();
   check(!window.pokohexHost, 'Cleanup removes window.pokohexHost');

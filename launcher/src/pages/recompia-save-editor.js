@@ -68,6 +68,14 @@ export async function render(el, ctx) {
   let gameBusy = isGameBusy(ctx?.state ?? store.state);
   let profileName = '';
   let activeHost = null;
+  let restoreConfirm = null;
+
+  const clearConfirmBypass = () => {
+    if (!restoreConfirm) return;
+    const fn = restoreConfirm;
+    restoreConfirm = null;
+    fn();
+  };
 
   const onBeforeUnload = (e) => {
     if (!editorState.dirty) return;
@@ -89,6 +97,7 @@ export async function render(el, ctx) {
 
   const cleanup = () => {
     gone = true;
+    clearConfirmBypass();
     themeObserver?.disconnect();
     frameObserver?.disconnect();
     if (typeof window !== 'undefined') {
@@ -179,12 +188,21 @@ export async function render(el, ctx) {
     const pk = win?.pokohex;
     if (!pk || pk.__launcherHooked) return;
     pk.__launcherHooked = true;
-    const orig = typeof pk.setDirty === 'function' ? pk.setDirty.bind(pk) : null;
-    pk.setDirty = (dirty) => {
-      dirtyFlag = Boolean(dirty);
+    let current = Boolean(pk.dirty);
+    Object.defineProperty(pk, 'dirty', {
+      configurable: true,
+      enumerable: true,
+      get() { return current; },
+      set(v) {
+        current = Boolean(v);
+        dirtyFlag = current;
+        readFrameState(frame);
+      },
+    });
+    if (current) {
+      dirtyFlag = true;
       readFrameState(frame);
-      return orig ? orig(dirty) : undefined;
-    };
+    }
   }
 
   function triggerHostButton(frame, index, { bypassConfirm = false } = {}) {
@@ -198,17 +216,29 @@ export async function render(el, ctx) {
     const target = btns[index];
     if (!target || target.disabled) return false;
     if (bypassConfirm && win && typeof win.confirm === 'function') {
-      const origConfirm = win.confirm;
-      win.confirm = () => {
-        win.confirm = origConfirm;
-        return true;
-      };
-      try {
-        target.click();
-      } finally {
-        setTimeout(() => { if (win.confirm !== origConfirm) win.confirm = origConfirm; }, 250);
+      clearConfirmBypass();
+      // Blazor checks `confirm instanceof iframeWindow.Function` and CSP forbids eval/new Function,
+      // so replace confirm only with a function owned by the iframe's own realm that always returns true.
+      const frameTrue = typeof win.Boolean === 'function'
+        ? win.Boolean.bind(null, true)
+        : typeof win.pokohex?.host?.available === 'function'
+          ? win.pokohex.host.available
+          : null;
+      if (frameTrue) {
+        const hasOwn = Object.prototype.hasOwnProperty.call(win, 'confirm');
+        const origConfirm = win.confirm;
+        const timer = setTimeout(clearConfirmBypass, 2000);
+        restoreConfirm = () => {
+          clearTimeout(timer);
+          try {
+            if (win.confirm === frameTrue) {
+              if (hasOwn) win.confirm = origConfirm;
+              else delete win.confirm;
+            }
+          } catch { /* frame navigated away */ }
+        };
+        win.confirm = frameTrue;
       }
-      return true;
     }
     target.click();
     return true;
@@ -234,6 +264,7 @@ export async function render(el, ctx) {
       return hostBridge.opened;
     },
     async read() {
+      clearConfirmBypass();
       try {
         const r = await api.saveEditRead();
         hostBridge.opened = r.bags ?? [];
@@ -254,7 +285,7 @@ export async function render(el, ctx) {
       dirtyFlag = false;
       editorState = { loaded: true, dirty: false, busy: false };
       syncToolbar();
-      toast(t('The edited save is written. The save as it was is kept in Settings > Saves > Backups.'), 'ok');
+      toast(t('The edited save is written. The save as it was is kept in Saves > Backups.'), 'ok');
       return t('Written to the game. A backup was made first.');
     },
   };

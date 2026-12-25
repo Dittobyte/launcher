@@ -4,6 +4,7 @@
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { emit } from '@tauri-apps/api/event';
 import { crestMock } from './mock-crest.js';
+import { readMockSave, writeMockSave } from './mock-save.js';
 
 const params = new URLSearchParams(location.search);
 const scenario = params.get('s') || 'ready';
@@ -769,8 +770,8 @@ function handle(cmd, args) {
       return 'Removed it from Steam. Start Steam again.';
     case 'backup_status': return { settings: { minutes: 0, keep: 10, on_exit: true }, count: mockBackups.length, bytes: mockBackups.reduce((n, b) => n + b.bytes, 0), last: mockBackups[0] ?? null };
     case 'backup_list': return structuredClone(mockBackups);
-    case 'save_edit_read': return { files: [{ path: 'G00/CMNDAT.BIN', data: '' }, { path: 'S00/SYDAT.BIN', data: '' }], bags: [] };
-    case 'save_edit_write': return { files: args.files.length, safety: null };
+    case 'save_edit_read': return readMockSave();
+    case 'save_edit_write': return writeMockSave(args.files);
     case 'save_edit_data_ready': return false;
     case 'save_edit_prepare': return runTicks('save-edit-data-progress', (i, n) => ({ done: i * 217, total: n * 217 })).then(() => null);
     case 'backup_now': mockBackups.unshift({ version: 1, name: `20261108-15${String(mockBackups.length).padStart(2, '0')}00-manual`, created: '2026-11-08T20:00:00Z', kind: 'manual', key: 'k', profile: 'Player', files: 6, bytes: 17825792, hash: String(mockBackups.length) }); return { result: 'made', entry: mockBackups[0] };

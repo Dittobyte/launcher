@@ -508,7 +508,7 @@ body:not(.pointer-nav) .nav button:focus-visible::after,
 
 .two {
   display: grid;
-  grid-template-columns: minmax(0, 1.9fr) minmax(240px, min(1fr, 400px));
+  grid-template-columns: minmax(0, 1.9fr) clamp(240px, 32%, 380px);
   gap: 0 clamp(28px, 5vw, 90px);
 }
 

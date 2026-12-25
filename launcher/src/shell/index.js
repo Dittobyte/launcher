@@ -9,6 +9,7 @@ import { startGamepadNav } from '../gamepad-nav.js';
 import { setBeforePlayCheck } from '../play-when-done.js';
 import { loadPictures, onArtLoaded } from './art.js';
 import { mountActivity } from './activity.js';
+import { installClickGuard } from './click-guard.js';
 import { mountFind } from './find.js';
 import { mountGameView } from './game-view.js';
 import { mountHints } from './hints.js';
@@ -17,6 +18,7 @@ import { createRouter, takeReopenRoute } from './router.js';
 import { mountTopbar } from './topbar.js';
 
 export async function startShell() {
+  installClickGuard();
   const topbarHost = document.getElementById('topbar');
   const screenHost = document.getElementById('screen');
   const hintsHost = document.getElementById('padbar');

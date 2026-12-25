@@ -467,8 +467,14 @@ body:not(.pointer-nav) .nav button:focus-visible::after,
   flex: none;
 }
 
-.ctl-actions > :empty {
+.ctl-actions > :empty:not(.slot-hold) {
   display: none;
+}
+
+.ctl-actions > .slot-hold {
+  display: block;
+  flex: none;
+  pointer-events: none;
 }
 
 .ctl .btn.primary {

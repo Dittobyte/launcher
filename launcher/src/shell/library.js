@@ -158,7 +158,19 @@ export function mountLibrary(host, router, makeCtx) {
       if (playBtn) patchActionButton(playBtn, p, i > 0, { gameName: g.name, running: !!g.running?.(state) });
       const updSlot = card.querySelector('[data-card-upd-slot]');
       if (updSlot) {
-        patchHtml(updSlot, cardUpdateBtnHtml(g, cardUpdateOf(g, state, gMode)), {
+        const nextUpdHtml = cardUpdateBtnHtml(g, cardUpdateOf(g, state, gMode));
+        if (!nextUpdHtml) {
+          const prevBtn = updSlot.querySelector('button');
+          const w = prevBtn?.getBoundingClientRect?.().width || prevBtn?.offsetWidth || 0;
+          if (w > 0) {
+            updSlot.style.width = `${Math.ceil(w)}px`;
+            updSlot.classList.add('slot-hold');
+          }
+        } else {
+          updSlot.classList.remove('slot-hold');
+          updSlot.style.width = '';
+        }
+        patchHtml(updSlot, nextUpdHtml, {
           fallback: () => card.querySelector('[data-card-play]'),
         });
       }

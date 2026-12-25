@@ -723,7 +723,17 @@ mod tests {
     fn tauri_conf_window_title_is_dittobyte_without_changing_identity() {
         let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         assert_eq!(conf["app"]["windows"][0]["title"], "Dittobyte");
+        assert_eq!(conf["app"]["windows"][0]["decorations"], false);
         assert_eq!(conf["productName"], "Recompia");
         assert_eq!(conf["identifier"], "org.pkp-recomp.launcher");
+
+        let mac: serde_json::Value = serde_json::from_str(include_str!("../tauri.macos.conf.json")).unwrap();
+        let mw = &mac["app"]["windows"][0];
+        assert_eq!(mw["title"], "Dittobyte");
+        assert_eq!(mw["decorations"], true);
+        assert_eq!(mw["titleBarStyle"], "Overlay");
+        assert_eq!(mw["hiddenTitle"], true);
+        assert!(mw["trafficLightPosition"]["x"].as_f64().is_some());
+        assert!(mw["trafficLightPosition"]["y"].as_f64().is_some());
     }
 }

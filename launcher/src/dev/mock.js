@@ -668,7 +668,10 @@ function handle(cmd, args) {
     case 'zonith_cancel': zStop = true; return null;
     case 'zonith_setup':
       if (!zInstalled) throw 'Zonith is not downloaded yet.';
-      sleep(6000).then(() => { zGame = { path: Z_GAME, release: zInstalled.tag.slice(1), ready: true }; });   // the setup window built the game
+      sleep(6000).then(() => {
+        zGame = { path: Z_GAME, release: zInstalled.tag.slice(1), ready: true };
+        emit('zonith-setup', null);
+      });   // the setup window built the game
       return null;
     case 'zonith_play':
       if (!zGame?.ready) throw 'Zonith is not set up yet. Set it up first.';
@@ -722,6 +725,10 @@ function handle(cmd, args) {
       const name = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 15).replace(/^(\d{8})(\d{6})/, '$1-$2');
       return { name, path: `${args?.worldDir || ''}/world-server/backups/${name}`, bytes: 1024 * 512 };
     }
+    case 'crest_status': case 'crest_download': case 'crest_cancel': case 'crest_set_dump':
+    case 'crest_prepare': case 'crest_play': case 'crest_open_dir':
+    case 'crest_settings': case 'crest_write_settings':
+      return crestMock(cmd, args);
     default: {
       const crest = crestMock(cmd, args);   // Crest's commands (mock-crest.js, &c=<state>)
       if (crest !== undefined) return crest;
@@ -731,9 +738,9 @@ function handle(cmd, args) {
   }
 }
 
-// Zonith (zonith.rs). &z=<new|setup|installed|stale|update|soon|offline> picks its state; new (the default): out, not on this PC yet.
-// setup: its setup app is here, the game not built yet (Set up builds it after a few seconds); installed: the game is built; stale: the
-// setup app is newer than the game (Finish update); update: a newer setup app is out.
+// Zonith (zonith.rs). &z=<state> picks its state:
+//   Existing: new (default), setup, installed, stale, update, soon, offline.
+//   Added: downloading, unpacking, download-error, running, updating, setup-update, unsupported, offline-ready.
 const zScenario = params.get('z') || 'new';
 const Z_BODY = `The first Zonith release.
 
@@ -748,34 +755,61 @@ const Z_BODY = `The first Zonith release.
 const zRelease = (tag, date, body = Z_BODY) => ({ tag, name: `Zonith ${tag.slice(1)}`, date, body, url: `https://github.com/Dittobyte/Zonith/releases/tag/${tag}`, prerelease: false });
 const Z_RELEASES = [zRelease('v0.5.1', '2026-11-26T18:00:00Z', `### Fixed\n- Stutter when the sky islands stream in on the Steam Deck.\n- The setup keeps your DLSS choice.`), zRelease('v0.5.0', '2026-11-19T03:33:51Z')];
 const Z_SETUP = { tag: 'v0.5.1', path: 'C:/Users/Player/AppData/Local/Recompia/zonith/v0.5.1' };
-let zInstalled = { setup: Z_SETUP, installed: Z_SETUP, stale: Z_SETUP, update: { tag: 'v0.5.0', path: 'C:/Users/Player/AppData/Local/Recompia/zonith/v0.5.0' } }[zScenario] ?? null;
+const Z_OLD_SETUP = { tag: 'v0.5.0', path: 'C:/Users/Player/AppData/Local/Recompia/zonith/v0.5.0' };
+let zInstalled = {
+  setup: Z_SETUP,
+  installed: Z_SETUP,
+  stale: Z_SETUP,
+  update: Z_OLD_SETUP,
+  running: Z_SETUP,
+  updating: Z_OLD_SETUP,
+  'setup-update': Z_OLD_SETUP,
+  'offline-ready': Z_SETUP,
+}[zScenario] ?? null;
 const Z_GAME = 'C:/Games/Zonith';
-let zGame = { installed: { path: Z_GAME, release: '0.5.1', ready: true }, stale: { path: Z_GAME, release: '0.5.0', ready: true }, update: { path: Z_GAME, release: '0.5.0', ready: true } }[zScenario] ?? null;
-let zJob = null;
-let zRunning = false;
+let zGame = {
+  installed: { path: Z_GAME, release: '0.5.1', ready: true },
+  stale: { path: Z_GAME, release: '0.5.0', ready: true },
+  update: { path: Z_GAME, release: '0.5.0', ready: true },
+  running: { path: Z_GAME, release: '0.5.1', ready: true },
+  updating: { path: Z_GAME, release: '0.5.0', ready: true },
+  'offline-ready': { path: Z_GAME, release: '0.5.1', ready: true },
+}[zScenario] ?? null;
+const Z_TOTAL = 157_045_707;
+let zJob = zScenario === 'downloading'
+  ? { state: 'download', done: Math.round(Z_TOTAL * 0.42), total: Z_TOTAL, pct: 42 }
+  : zScenario === 'updating'
+    ? { state: 'download', done: Math.round(Z_TOTAL * 0.55), total: Z_TOTAL, pct: 55 }
+    : zScenario === 'unpacking'
+      ? { state: 'unpack', done: null, total: null, pct: 95 }
+      : zScenario === 'download-error'
+        ? { state: 'error', done: null, total: null, pct: null, message: 'Download stopped: connection reset while reading the release file.' }
+        : null;
+let zRunning = zScenario === 'running';
 let zStop = false;
-const zLatest = () => ({ tag: 'v0.5.1', name: 'Zonith 0.5.1', date: Z_RELEASES[0].date, url: Z_RELEASES[0].url, asset: 'TotK-Setup-0.5.1-windows.zip', size: 157_045_707 });
+const zLatest = () => ({ tag: 'v0.5.1', name: 'Zonith 0.5.1', date: Z_RELEASES[0].date, url: Z_RELEASES[0].url, asset: 'TotK-Setup-0.5.1-windows.zip', size: Z_TOTAL });
 function zonithStatus() {
-  const soon = zScenario === 'soon', offline = zScenario === 'offline';
+  const unsupported = zScenario === 'unsupported';
+  const soon = zScenario === 'soon';
+  const offline = zScenario === 'offline' || zScenario === 'offline-ready';
   return {
-    supported: true,
-    releases: soon || offline ? [] : Z_RELEASES,
-    latest: soon || offline ? null : zLatest(),
-    release_error: soon ? 'not_public' : offline ? 'offline' : null,
-    installed: zInstalled,
-    game: zGame && { ...zGame, stale: !!zInstalled && zGame.release !== zInstalled.tag.slice(1) },
-    update: !!zInstalled && !soon && !offline && zInstalled.tag !== 'v0.5.1',
-    job: zJob,
-    running: zRunning,
+    supported: !unsupported,
+    releases: unsupported || soon || offline ? [] : Z_RELEASES,
+    latest: unsupported || soon || offline ? null : zLatest(),
+    release_error: unsupported ? null : soon ? 'not_public' : offline ? 'offline' : null,
+    installed: unsupported ? null : zInstalled,
+    game: unsupported ? null : zGame && { ...zGame, stale: !!zInstalled && zGame.release !== zInstalled.tag.slice(1) },
+    update: !unsupported && !!zInstalled && !soon && !offline && zInstalled.tag !== 'v0.5.1',
+    job: unsupported ? null : zJob,
+    running: !unsupported && zRunning,
   };
 }
-async function zonithDownload() {
-  if (zJob) throw 'Zonith is already downloading.';
+async function zonithDownload(fromStep = 0) {
+  if (fromStep === 0 && zJob && ['download', 'unpack'].includes(zJob.state)) throw 'Zonith is already downloading.';
   zStop = false;
-  const total = 157_045_707;
-  for (let i = 0; i <= 30; i++) {
+  for (let i = fromStep; i <= 30; i++) {
     if (zStop) { zJob = null; emit('zonith-progress', { state: 'cancelled' }); return null; }
-    zJob = { state: 'download', done: Math.round(total * i / 30), total, pct: 90 * i / 30 };
+    zJob = { state: 'download', done: Math.round(Z_TOTAL * i / 30), total: Z_TOTAL, pct: 90 * i / 30 };
     emit('zonith-progress', zJob);
     await sleep(150);
   }
@@ -783,7 +817,7 @@ async function zonithDownload() {
   emit('zonith-progress', zJob);
   await sleep(700);
   zJob = null;
-  zInstalled = { tag: 'v0.5.1', path: 'C:/Users/Player/AppData/Local/Recompia/zonith/v0.5.1' };
+  zInstalled = Z_SETUP;
   emit('zonith-progress', { state: 'done', pct: 100 });
   return null;
 }

@@ -249,15 +249,15 @@ export function mountGameView(host, router) {
     const wrapper = document.createElement('div');
     wrapper.className = 'page-host';
     if (route.view === 'game' && route.subpage) {
-      wrapper.innerHTML = `<div class="one"><div class="subpage-head">
+      wrapper.innerHTML = `<div class="subpage-head">
         ${button(parentTabLabel, { variant: 'quiet sm', icon: 'arrow-left', attrs: { 'data-subpage-back': '', 'data-pad-back': '', 'data-focus-key': 'subpage-back' } })}
         <h2>${esc(subTitle)}</h2>
-      </div></div><div class="subpage-body"></div>`;
+      </div><div class="subpage-body"></div>`;
     } else if (route.view === 'launcher') {
-      wrapper.innerHTML = `<div class="one"><div class="subpage-head">
+      wrapper.innerHTML = `<div class="subpage-head">
         ${button(t('Back'), { variant: 'quiet sm', icon: 'arrow-left', attrs: { 'data-subpage-back': '', 'data-pad-back': '', 'data-focus-key': 'launcher-back' } })}
         <h2>${esc(t('Launcher settings'))}</h2>
-      </div></div><div class="subpage-body"></div>`;
+      </div><div class="subpage-body"></div>`;
     }
 
     const pageRoot = wrapper.querySelector('.subpage-body') || wrapper;

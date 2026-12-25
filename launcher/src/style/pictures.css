@@ -141,7 +141,6 @@
   padding: 16px 18px;
   background: var(--surface);
   border: 1px solid var(--line);
-  max-width: 680px;
   display: grid;
   gap: 12px;
 }

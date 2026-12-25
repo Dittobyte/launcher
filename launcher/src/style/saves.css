@@ -144,11 +144,6 @@
   min-height: 0;
 }
 
-.page-host:has(.ed-root) > .one {
-  max-width: none;
-  flex: none;
-}
-
 .ed-root {
   display: flex;
   flex-direction: column;
@@ -215,7 +210,6 @@
 .ed-prep {
   display: grid;
   gap: 12px;
-  max-width: 640px;
   padding-top: 12px;
 }
 

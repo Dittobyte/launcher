@@ -37,6 +37,7 @@ export function createRouter() {
     view: 'library',
     gameId: defaultGame().id,
     tab: 'overview',
+    tabParams: {},
     subpage: null,
     launcherSection: '',
   };
@@ -74,7 +75,7 @@ export function createRouter() {
 
   function commit(next, { push = false, restore = false, animate = false, focusFallback = null } = {}) {
     captureCurrent();
-    if (push) history.push({ ...route, subpage: route.subpage ? { ...route.subpage } : null });
+    if (push) history.push({ ...route, tabParams: {}, subpage: route.subpage ? { ...route.subpage } : null });
     route = next;
     transition(() => {
       notify({ restore, focusFallback });
@@ -137,7 +138,7 @@ export function createRouter() {
       history.length = 0;
       const fallback = `[data-focus-key="lib-open:${CSS.escape(route.gameId)}"]`;
       commit(
-        { view: 'library', gameId: route.gameId, tab: 'overview', subpage: null, launcherSection: '' },
+        { view: 'library', gameId: route.gameId, tab: 'overview', tabParams: {}, subpage: null, launcherSection: '' },
         { restore, animate: true, focusFallback: fallback },
       );
     },
@@ -157,20 +158,23 @@ export function createRouter() {
       else lastGameId = g.id;
       const animate = route.view !== 'game' || route.gameId !== g.id;
       const push = !!nextSub;
+      const tabParams = !nextSub && params && typeof params === 'object' ? params : {};
       commit(
-        { view: 'game', gameId: g.id, tab: nextTab, subpage: nextSub, launcherSection: '' },
+        { view: 'game', gameId: g.id, tab: nextTab, tabParams, subpage: nextSub, launcherSection: '' },
         { push, animate },
       );
     },
 
-    openTab(tabId) {
+    openTab(tabId, params = {}) {
       if (route.view !== 'game') return;
       const g = getGame(route.gameId);
       if (!g) return;
       const validTabs = g.tabs(store.state, modes.get(g.id)).map((tb) => tb.id);
       if (!validTabs.includes(tabId)) return;
-      if (route.tab === tabId && !route.subpage) return;
-      commit({ ...route, tab: tabId, subpage: null }, { restore: false });
+      const nextParams = params && typeof params === 'object' ? params : {};
+      const hasParams = Object.keys(nextParams).length > 0;
+      if (route.tab === tabId && !route.subpage && !hasParams) return;
+      commit({ ...route, tab: tabId, tabParams: nextParams, subpage: null }, { restore: false });
     },
 
     openSubpage(subpageId, params = {}) {
@@ -198,7 +202,7 @@ export function createRouter() {
         const prev = history.pop();
         const target = prev && prev.view === 'game' && prev.gameId === route.gameId
           ? prev
-          : { ...route, subpage: null };
+          : { ...route, tabParams: {}, subpage: null };
         commit(target, { restore: true });
         return true;
       }

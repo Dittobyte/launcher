@@ -422,15 +422,15 @@ async function runTicks(event, make, count = 40) {
 
 // ?page=mods: three installed mods (one with code not allowed yet, one the launcher locks) and a short hub list
 const mockMods = {
-  dir: `${GAME_DIR}/mods`, gameplay: [], points: 2,
+  dir: `${GAME_DIR}/mods`, gameplay: [], host_only: [], points: 2, achievements_mod: 'community_achievements',
   mods: [
-    { id: 'field_of_view', name: 'Field of View', version: '1.1.0', authors: 'The Modtopia contributors', license: 'MIT', description: 'A wider or narrower view.', source: 'field-of-view', gameplay: false, guessed: false, code: true, needs_yes: false, network: '', enabled: true, state: 'ok', message: '', hook_points: 2,
+    { id: 'field_of_view', name: 'Field of View', version: '1.1.0', authors: 'The Modtopia contributors', license: 'MIT', description: 'A wider or narrower view.', source: 'field-of-view', gameplay: false, scope: 'client', tags: ['camera'], guessed: false, code: true, needs_yes: false, network: '', enabled: true, state: 'ok', message: '', hook_points: 2,
       settings: [
         { key: 'on', label: 'Change the field of view', description: '', kind: 'bool', restart: false, min: 0, max: 0, step: 0, choices: [], text: 'On', number: 1 },
         { key: 'scale', label: 'Field of view', description: '', kind: 'number', restart: false, min: 0.5, max: 1.6, step: 0.05, choices: [], text: '1.25', number: 1.25 },
       ] },
-    { id: 'bigger_stacks', name: 'Bigger Stacks', version: '1.0.0', authors: 'The Modtopia contributors', license: 'MIT', description: '', source: 'bigger_stacks-1.0.0.pkmod', gameplay: true, guessed: false, code: true, needs_yes: true, network: '', enabled: false, state: 'off', message: 'switched off', hook_points: 1, settings: [] },
-    { id: 'community_achievements', name: 'Community Achievements', version: '0.3.0', authors: 'The Modtopia contributors', license: 'MIT', description: 'Achievements for what you do in the game.', source: 'community_achievements-0.3.0.pkmod', gameplay: false, guessed: false, code: true, needs_yes: false, network: 'achievements.pokopia-native.workers.dev', enabled: true, state: 'ok', message: '', hook_points: 0,
+    { id: 'bigger_stacks', name: 'Bigger Stacks', version: '1.0.0', authors: 'The Modtopia contributors', license: 'MIT', description: 'More of an item in one slot.', source: 'bigger_stacks-1.0.0.pkmod', gameplay: true, scope: 'all', tags: ['gameplay', 'inventory'], guessed: false, code: true, needs_yes: true, network: '', enabled: false, state: 'off', message: 'switched off', hook_points: 1, settings: [] },
+    { id: 'community_achievements', name: 'Community Achievements', version: '0.3.0', authors: 'The Modtopia contributors', license: 'MIT', description: 'Achievements for what you do in the game.', source: 'community_achievements-0.3.0.pkmod', gameplay: false, scope: 'client', tags: ['ui', 'progress'], guessed: false, code: true, needs_yes: false, network: 'achievements.pokopia-native.workers.dev', enabled: true, state: 'ok', message: '', hook_points: 0,
       settings: [
         { key: 'messages', label: 'Show a message when I earn an achievement', description: '', kind: 'bool', restart: false, min: 0, max: 0, step: 0, choices: [], text: 'On', number: 1 },
         { key: 'share', label: 'Share my achievements with other players (no name) and show how many have each', description: '', kind: 'bool', restart: false, min: 0, max: 0, step: 0, choices: [], text: 'On', number: 1 },
@@ -470,20 +470,27 @@ function markedMods(profile = null) {
   return v;
 }
 // ?page=mods: the hub's list (mods_catalog.rs CardView): one to install, one update, one coming soon; ?ratings=off: a build without the token
-const mockCard = (o) => ({ key: '', id: '', repo: '', name: '', version: '', description: '', authors: [], license: '', gameplay: false, network: [], warnings: [], size: 0,
+const mockCard = (o) => ({ key: '', id: '', repo: '', name: '', version: '', description: '', authors: [], license: '', gameplay: false, scope: 'client', tags: [], network: [], warnings: [], size: 0,
   source: '', page: '', soon: false, available: true, installed: '', newer: false, ...o });
 const mockCatalog = {
-  offline: false, game: '2.0.1', hub: 'https://dittobyte.github.io/modtopia/',
+  offline: scenario === 'offline', game: '2.0.1', hub: 'https://dittobyte.github.io/modtopia/',
+  tags: ['gameplay', 'camera', 'visual', 'inventory', 'ui', 'progress', 'weather'],
   mods: [
+    mockCard({ key: 'example__modtopia__field-of-view-v', id: 'field_of_view', repo: 'example/modtopia', name: 'Field of View', version: '1.1.0', size: 64200, authors: ['The Modtopia contributors'], license: 'MIT',
+      scope: 'client', tags: ['camera'], description: 'A wider or narrower view.',
+      warnings: ['native_code'], source: 'https://github.com/example/modtopia', page: 'https://github.com/example/modtopia/releases/tag/field-of-view-v1.1.0', installed: '1.1.0', newer: false }),
     mockCard({ key: 'example__modtopia__auto-run-v', id: 'auto_run', repo: 'example/modtopia', name: 'Auto-Run', version: '1.0.0', size: 77330, authors: ['The Modtopia contributors'], license: 'MIT',
-      description: 'Tap once to keep running: your character goes on forward (you still steer) until you tap again, pull the stick back or open a menu.\n\nWorks with the controller and the keyboard.',
+      scope: 'client', tags: ['gameplay'], description: 'Tap once to keep running: your character goes on forward (you still steer) until you tap again, pull the stick back or open a menu.\n\nWorks with the controller and the keyboard.',
       warnings: ['native_code'], source: 'https://github.com/example/modtopia', page: 'https://github.com/example/modtopia/releases/tag/auto-run-v1.0.0' }),
-    mockCard({ key: 'example__bigger-stacks', id: 'bigger_stacks', repo: 'example/bigger-stacks', name: 'Bigger Stacks', version: '1.1.0', size: 4096, authors: ['someone'], gameplay: true,
+    mockCard({ key: 'example__bigger-stacks', id: 'bigger_stacks', repo: 'example/bigger-stacks', name: 'Bigger Stacks', version: '1.1.0', size: 4096, authors: ['someone'], gameplay: true, scope: 'all', tags: ['gameplay', 'inventory'],
       description: 'More of an item in one slot. The game still counts what you hold, only the limit moves.', warnings: ['native_code', 'no_license', 'new_repo'], installed: '1.0.0', newer: true }),
+    mockCard({ key: 'example__modtopia__achievements-v', id: 'community_achievements', repo: 'example/modtopia', name: 'Community Achievements', version: '0.3.0', size: 128000, authors: ['The Modtopia contributors'], license: 'MIT',
+      scope: 'client', tags: ['ui', 'progress'], network: ['achievements.pokopia-native.workers.dev'], description: 'Achievements for what you do in the game.',
+      warnings: ['native_code', 'network'], source: 'https://github.com/example/modtopia', installed: '0.3.0', newer: false }),
     mockCard({ key: 'example__weather', repo: 'example/weather', name: 'weather', soon: true, available: false, source: 'https://github.com/example/weather' }),
   ],
 };
-const mockRatings = { counts: { 'example__modtopia__auto-run-v': { up: 12, down: 1 }, 'example__bigger-stacks': { up: 3, down: 2 } }, mine: { 'example__modtopia__auto-run-v': 1 } };
+const mockRatings = { counts: { 'example__modtopia__field-of-view-v': { up: 18, down: 1 }, 'example__modtopia__auto-run-v': { up: 12, down: 1 }, 'example__bigger-stacks': { up: 3, down: 2 }, 'example__modtopia__achievements-v': { up: 24, down: 0 } }, mine: { 'example__modtopia__auto-run-v': 1 } };
 
 // ?page=achievements: a short list with counts, two earned; the mod is installed and locked (Unlock, remove it on ?page=mods, Lock again)
 const mockAch = (n, name, cat, goal, players) => ({ id: n, name, desc: `Have ${goal} of the ${cat}.`, cat, goal, picture: '', players });
@@ -637,7 +644,12 @@ function handle(cmd, args) {
       else Object.assign(s, value);
       return markedMods(scopeKey(args));
     }
-    case 'mods_remove': mockMods.mods = mockMods.mods.filter((m) => m.id !== args.id); return markedMods();
+    case 'mods_remove': {
+      mockMods.mods = mockMods.mods.filter((m) => m.id !== args.id);
+      const card = mockCatalog.mods.find((c) => c.id === args.id);
+      if (card) { card.installed = ''; card.newer = false; }
+      return markedMods();
+    }
     case 'mods_catalog': return structuredClone(mockCatalog);
     case 'mods_ratings': return { available: params.get('ratings') !== 'off', offline: false, ...structuredClone(mockRatings) };
     case 'mods_rate': {
@@ -647,7 +659,30 @@ function handle(cmd, args) {
       if (args.vote) mockRatings.mine[args.key] = args.vote; else delete mockRatings.mine[args.key];
       return { available: true, offline: false, ...structuredClone(mockRatings) };
     }
-    case 'mods_install': return markedMods();
+    case 'mods_install': {
+      const card = mockCatalog.mods.find((c) => c.id === args.id);
+      if (card) {
+        if (mockCatalog.offline) throw 'Installing needs the mod hub, which cannot be reached now. Check the internet connection and try again.';
+        const existing = mockMods.mods.find((m) => m.id === args.id);
+        if (existing) {
+          existing.version = card.version;
+          existing.enabled = true;
+          existing.needs_yes = false;
+          existing.state = 'ok';
+          existing.message = '';
+        } else {
+          mockMods.mods.push({
+            id: card.id, name: card.name, version: card.version, authors: card.authors.join(', '), license: card.license,
+            description: card.description, source: `${card.id}-${card.version}.pkmod`, gameplay: card.gameplay, scope: card.scope || 'client',
+            tags: card.tags || [], guessed: false, code: card.warnings.includes('native_code'), needs_yes: false,
+            network: card.network.join(', '), enabled: true, state: 'ok', message: '', hook_points: 0, settings: [],
+          });
+        }
+        card.installed = card.version;
+        card.newer = false;
+      }
+      return markedMods();
+    }
     case 'mods_auto_update': return [];
     case 'mods_keep_locked': return [];
     case 'mods_set_lock': {

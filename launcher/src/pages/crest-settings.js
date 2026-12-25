@@ -138,6 +138,15 @@ export async function render(host, ctx) {
       <div id="cset-body"></div>
       <p class="set-foot" id="cset-foot" hidden>${esc(t('Changes apply next time the game starts'))}</p>
     </section>
+    <section>
+      <div class="rows game-settings-rows">
+        ${row(
+          t('Launcher settings'),
+          button(t('Launcher settings'), { variant: 'sm', icon: 'settings', attrs: { 'data-open-launcher': '' } }),
+          { detail: t('Language, account, Steam and updates for the launcher.') },
+        )}
+      </div>
+    </section>
   </div>`;
 
   const tabsEl = host.querySelector('#cset-tabs');
@@ -408,6 +417,10 @@ export async function render(host, ctx) {
   }
 
   const onClick = (e) => {
+    if (e.target.closest('[data-open-launcher]')) {
+      flush().then(() => ctx?.openLauncher?.());
+      return;
+    }
     const ctab = e.target.closest('[data-ctab]');
     if (ctab) {
       tab = ctab.dataset.ctab;

@@ -4,9 +4,9 @@
 import '../style/setup.css';
 import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
-import { needsFinish, setupStepOf } from '../action.js';
+import { needsFinish, setupStepOf, setupStepText } from '../action.js';
 import { store } from '../store.js';
-import { button, esc, icon, progress, row, steps, textField, toast, toggleSwitch } from '../ui/index.js';
+import { button, esc, icon, patchHtml, progress, row, steps, textField, toast, toggleSwitch } from '../ui/index.js';
 import {
   SETUP_KINDS,
   candidateVerdict,
@@ -54,14 +54,6 @@ const LAYOUT = `Game/
     exefs/
     romfs/
   aoc/<add-on id>/romfs/    optional`;
-
-function patchHtml(node, html) {
-  if (!node) return;
-  if (node.dataset.html !== html) {
-    node.innerHTML = html;
-    node.dataset.html = html;
-  }
-}
 
 function filesListHtml(s, flow) {
   const report = flow.report;
@@ -403,7 +395,7 @@ export function mountSetupView(host, ctx, opts = {}) {
             <span id="setup-primary-slot">${primaryButtonHtml(s, view, flow)}</span>
             ${button(t('Change game files'), { icon: 'folder-open', attrs: { 'data-setup-act': 'change' } })}
             ${button(t('Open setup log'), { icon: 'file-text', attrs: { 'data-setup-act': 'log' } })}
-            ${s.app?.readiness?.kind === 'ready' ? button(t('Play'), { variant: 'quiet', icon: 'play', attrs: { 'data-setup-act': 'home' } }) : ''}
+            ${s.app?.readiness?.kind === 'ready' ? button(t('Play'), { variant: 'quiet', icon: 'play', disabled: !!s.starting, reason: s.starting ? t('One moment') : '', attrs: { 'data-setup-act': 'play' } }) : ''}
           </div>
         </div>
         ${optionsSectionHtml(s, flow, { showSmall: false })}`;
@@ -567,7 +559,7 @@ export function mountSetupView(host, ctx, opts = {}) {
       const p = s.setup?.progress ?? {};
       const { step, pct } = setupStepOf(p);
       const pctEl = root.querySelector('#setup-pct');
-      if (pctEl) pctEl.textContent = pct === null ? t('Working') : `${pct}%`;
+      if (pctEl) pctEl.textContent = setupStepText(p);
 
       const barEl = root.querySelector('#setup-bar');
       if (barEl) {
@@ -734,6 +726,11 @@ export function mountSetupView(host, ctx, opts = {}) {
         return;
       case 'home':
         ctx?.openTab?.('overview');
+        return;
+      case 'play':
+        Promise.resolve(ctx?.runBeforePlay?.()).then((ok) => {
+          if (ok !== false) store.play();
+        });
         return;
       case 'open-settings':
         ctx?.openTab?.('settings');

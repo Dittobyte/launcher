@@ -11,18 +11,10 @@ import { createBackupHandlers, renderBackupListHtml, renderBackupSettingsHtml } 
 import {
   createFolderImportHandlers, renderImportHtml, saveFolderShellHtml, syncSaveFolderInput,
 } from './saves-folder-import.js';
-import { button, errText, esc, icon, row, select, toast } from '../ui/index.js';
+import { button, errText, esc, icon, patchHtml, row, select, toast } from '../ui/index.js';
 
 const SAVE_DIR_DEBOUNCE_MS = 600;
 const SAVED_SHOW_MS = 1400;
-
-function patchHtml(node, html) {
-  if (!node) return;
-  if (node.dataset.html !== html) {
-    node.innerHTML = html;
-    node.dataset.html = html;
-  }
-}
 
 function renderCoopSaves(host, ctx) {
   let alive = true;

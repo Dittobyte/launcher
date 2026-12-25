@@ -1,6 +1,6 @@
 // Shared UI helpers, error/warning text formatters, banners and common event bindings for Co-op Worlds screens.
 import { api } from '../api.js';
-import { setupStepOf } from '../action.js';
+import { setupStepOf, setupStepText } from '../action.js';
 import { fromBackend } from '../backend-text.js';
 import { t } from '../i18n.js';
 import { saveLogs } from '../log-bundle.js';
@@ -222,10 +222,11 @@ export function coopSetupBannerHtml(coop, appState) {
   const p = appState?.setup?.progress;
   if (p?.state === 'running') {
     const { pct } = setupStepOf(p);
+    const stepLine = setupStepText(p);
     return `<div class="prob prob-info" role="status">
       ${icon('loader-circle', 'spin')}
       <h2>${esc(title)}</h2>
-      <p>${esc(fromBackend(p.message) || line)}</p>
+      <p class="num">${esc(stepLine)}${fromBackend(p.message) ? ` · ${esc(fromBackend(p.message))}` : ''}</p>
       ${progress(pct, { label: t('Setup progress') })}
       <div class="acts">
         ${button(t('Pause'), { variant: 'sm', icon: 'pause', attrs: { 'data-world-common': 'pause-setup' } })}

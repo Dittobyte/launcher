@@ -4,15 +4,7 @@ import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { store } from '../store.js';
 import { busy, playable, versionOf } from '../zonith-model.js';
-import { button, errText, esc, row, toast } from '../ui/index.js';
-
-function patchHtml(node, html) {
-  if (!node) return;
-  if (node.dataset.html !== html) {
-    node.innerHTML = html;
-    node.dataset.html = html;
-  }
-}
+import { button, errText, esc, patchHtml, row, toast } from '../ui/index.js';
 
 export function render(host, ctx) {
   host.innerHTML = `<div class="one">
@@ -26,6 +18,15 @@ export function render(host, ctx) {
     <section>
       <h2>${esc(t('Files'))}</h2>
       <div class="rows game-settings-rows" id="z-set-rows"></div>
+    </section>
+    <section>
+      <div class="rows game-settings-rows">
+        ${row(
+          t('Launcher settings'),
+          button(t('Launcher settings'), { variant: 'sm', icon: 'settings', attrs: { 'data-open-launcher': '' } }),
+          { detail: t('Language, account, Steam and updates for the launcher.') },
+        )}
+      </div>
     </section>
   </div>`;
 
@@ -107,6 +108,10 @@ export function render(host, ctx) {
   }
 
   const onClick = (e) => {
+    if (e.target.closest('[data-open-launcher]')) {
+      ctx?.openLauncher?.();
+      return;
+    }
     const btn = e.target.closest('[data-zset]');
     if (!btn || btn.disabled) return;
     if (btn.dataset.zset === 'open-dir') {

@@ -11,6 +11,7 @@ import { playTimeText } from '../play-time-model.js';
 import { store } from '../store.js';
 import { dismissNotice, getNotices, onNoticesChange, renderNoticesHtml } from '../shell/notices.js';
 import { button, errText, esc, icon, iconButton, progress, select, steps, toast } from '../ui/index.js';
+import { mountCoopOverview } from './world-overview.js';
 
 const REPORT_LABEL = {
   'pkp_crash.txt': () => t('Crash report'),
@@ -242,42 +243,6 @@ function releaseSection(s) {
   </section>`;
 }
 
-function coopSection(coop) {
-  const setupAlert = coop.setup && coop.setup.state !== 'ready'
-    ? `<div class="alert-block ${coop.setup.error ? '' : 'warn'}">
-        <div class="alert-head">${icon('triangle-alert')}<h2>${esc(coop.setup.state === 'old' ? t('Update co-op') : t('Set up'))}</h2></div>
-        <p class="alert-detail">${esc(coop.setup.error ? fromBackend(coop.setup.error) : t('Co-op needs its programs set up once before hosting or joining.'))}</p>
-        <div class="acts">${button(coop.setup.state === 'old' ? t('Update co-op') : t('Set up'), { variant: 'sm', icon: 'wrench', attrs: { 'data-ov': 'setup-coop' } })}</div>
-      </div>`
-    : '';
-
-  const worlds = coop.worlds ?? [];
-  const runningDir = coop.status?.running ? coop.status.worldDir : '';
-  const list = worlds.length
-    ? `<div class="rows">${worlds.map((w) => {
-        const isLive = runningDir && runningDir === w.path;
-        const detail = isLive ? t('Running') : w.has_save ? t('Ready to play') : t('Needs one-time setup');
-        return `<div class="row">
-          <div class="row-text">
-            <span class="row-label">${esc(w.name)}</span>
-            <small class="row-detail">${esc(detail)}</small>
-          </div>
-          <div class="row-control">
-            ${button(t('Open'), { variant: 'sm', icon: 'chevron-right', attrs: { 'data-world-open': w.path, 'data-world-name': w.name } })}
-          </div>
-        </div>`;
-      }).join('')}</div>`
-    : `<p class="dim">${esc(t('No worlds yet.'))}</p>`;
-
-  return `${setupAlert}<section>
-    <h2>${esc(t('Worlds'))}</h2>
-    ${list}
-    <div class="acts">
-      ${button(t('Link Play'), { variant: 'sm', icon: 'link', attrs: { 'data-subpage': 'link-play' } })}
-    </div>
-  </section>`;
-}
-
 function runningBanner(s) {
   const phase = gamePhase(s.game);
   if (!['starting', 'running', 'finishing'].includes(phase)) return '';
@@ -317,8 +282,8 @@ export function render(host, ctx) {
     backups: null,
     achievements: null,
     online: null,
-    coop: { worlds: null, status: null, setup: null },
   };
+  const coopView = mode === 'coop' ? mountCoopOverview(bodyEl, factsEl, ctx) : null;
   let liveKind = '';
   let alive = true;
   let lastPhase = gamePhase(store.state.game);
@@ -362,18 +327,6 @@ export function render(host, ctx) {
       meta.online = onlineOn(d?.pkp);
       drawFacts(store.state);
     }).catch(() => {});
-
-    if (mode === 'coop') {
-      Promise.all([
-        api.worldServerWorlds().catch(() => []),
-        api.worldServerStatus({ tailLines: 0 }).catch(() => null),
-        api.coopSetup().catch(() => null),
-      ]).then(([worlds, status, setup]) => {
-        if (!alive) return;
-        meta.coop = { worlds, status, setup };
-        drawBody(store.state);
-      });
-    }
   }
 
   function maybeLoadPreflight(s) {
@@ -510,8 +463,11 @@ export function render(host, ctx) {
       patchHtml(bodyEl, running + setupOrStatusSection(s, meta.preflight));
       return;
     }
-    const content = mode === 'coop' ? coopSection(meta.coop) : releaseSection(s);
-    patchHtml(bodyEl, running + content);
+    if (coopView) {
+      coopView.draw(s);
+      return;
+    }
+    patchHtml(bodyEl, running + releaseSection(s));
   }
 
   function drawNotices(s) {
@@ -520,6 +476,7 @@ export function render(host, ctx) {
   }
 
   function drawFacts(s) {
+    if (coopView && s.app?.readiness?.kind === 'ready' && s.task?.kind !== 'setup') return;
     const rows = [];
     if (s.app?.version) {
       rows.push(`<div class="facts-row"><dt>${esc(t('Version'))}</dt><dd class="num">
@@ -619,11 +576,6 @@ export function render(host, ctx) {
       ctx?.openTab?.(openTab.dataset.openTab);
       return;
     }
-    const worldBtn = e.target.closest('[data-world-open]');
-    if (worldBtn) {
-      ctx?.openSubpage?.('world', { path: worldBtn.dataset.worldOpen, name: worldBtn.dataset.worldName });
-      return;
-    }
     const fileBtn = e.target.closest('[data-open-file]');
     if (fileBtn) {
       api.openGameFile({ name: fileBtn.dataset.openFile }).catch((err) => toast(errText(err), 'error'));
@@ -651,9 +603,6 @@ export function render(host, ctx) {
         return;
       case 'start-setup':
         store.startSetup();
-        return;
-      case 'setup-coop':
-        store.startSetup({ coop: true });
         return;
       case 'pause-setup':
         store.pauseSetup();
@@ -711,6 +660,7 @@ export function render(host, ctx) {
 
   return () => {
     alive = false;
+    coopView?.dispose();
     host.removeEventListener('click', onClick);
     host.removeEventListener('change', onChange);
     offNotices?.();

@@ -1,0 +1,265 @@
+/* Overview page: notices, alerts, progress, highlights, At a glance facts. */
+
+/* Notices (dismissible inline lines on Overview, never startup popups) */
+.notices {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.notice-icon {
+  color: var(--acc);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.notice-text {
+  flex: 1;
+  font-size: 14px;
+}
+
+.notice-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+/* Alert blocks (crash report, update error, setup error, preflight block/warn, bad files) */
+.alert-block {
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  padding: 16px 18px;
+  margin-top: 18px;
+  display: grid;
+  gap: 10px;
+}
+
+.alert-block.warn {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+}
+
+.alert-block.info {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+.alert-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.alert-head svg {
+  color: var(--danger);
+  flex: none;
+}
+
+.alert-block.warn .alert-head svg {
+  color: var(--warn);
+}
+
+.alert-block.info .alert-head svg {
+  color: var(--ink);
+}
+
+.alert-head h2 {
+  flex: 1;
+  margin: 0 !important;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.alert-detail {
+  font-size: 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.alert-block .acts {
+  margin-top: 4px;
+}
+
+/* Inline preflight list inside setup block */
+.preflight-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.preflight-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.preflight-item.fail {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+
+.preflight-item.fail svg {
+  color: var(--danger);
+}
+
+.preflight-item.warn {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+}
+
+.preflight-item.warn svg {
+  color: var(--warn);
+}
+
+.preflight-item strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.preflight-item span {
+  display: block;
+  font-size: 13px;
+  color: var(--dim);
+  margin-top: 2px;
+}
+
+/* Live task progress block */
+.task-block {
+  display: grid;
+  gap: 10px;
+}
+
+.task-pc {
+  font-weight: 800;
+  font-size: 44px;
+  line-height: 1.05;
+}
+
+.task-msg {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.task-sub {
+  font-size: 14px;
+  color: var(--dim);
+}
+
+/* Release highlights ("What changed" / "New in X.Y.Z") */
+.news-list {
+  display: grid;
+  gap: 6px;
+}
+
+.news-list li {
+  padding: 4px 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.news-meta {
+  font-size: 13px;
+  color: var(--dim);
+  margin-bottom: 6px;
+}
+
+/* At a glance facts sidebar */
+.facts {
+  padding: 18px 0 8px;
+}
+
+.facts dl {
+  margin: 0;
+}
+
+.facts-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  min-height: 40px;
+}
+
+.facts-row:first-child {
+  border-top: 0;
+}
+
+.facts dt {
+  color: var(--dim);
+  flex: none;
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.facts-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  font-weight: 600;
+  min-height: 36px;
+  padding: 2px 4px;
+  margin: -4px -4px;
+  text-align: end;
+}
+
+.facts-link:hover:not(:disabled) {
+  color: var(--acc);
+}
+
+.facts-link svg {
+  color: var(--dim);
+  width: 15px;
+  height: 15px;
+}
+
+.facts-select {
+  min-height: 36px;
+  max-width: 170px;
+}
+
+.facts-select select {
+  padding: 4px 28px 4px 8px;
+  font-size: 14px;
+}
+
+/* Overview setup / status copy */
+.ov-copy {
+  display: grid;
+  gap: 8px;
+  max-width: 64ch;
+}
+
+.ov-copy p {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .two {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}

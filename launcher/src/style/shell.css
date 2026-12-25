@@ -1,0 +1,534 @@
+/* Marquee shell: top bar, game header (stage), game bar (ctl), page body, sub-page header, controller hint bar. */
+
+#app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Top bar */
+.topbar {
+  background: var(--bar);
+  min-height: var(--topbar-h);
+  padding: 0 0 0 20px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+  padding: 6px 0;
+  color: var(--ink);
+}
+
+.ditto {
+  width: 20px;
+  height: 14px;
+  display: block;
+}
+
+.sws {
+  display: flex;
+  align-self: stretch;
+  margin-left: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.sws::-webkit-scrollbar {
+  display: none;
+}
+
+.sws button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 13px;
+  min-height: var(--topbar-h);
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  color: var(--dim);
+  font-weight: 600;
+  white-space: nowrap;
+  position: relative;
+  flex: none;
+  transition: color 0.14s, background-color 0.14s, border-color 0.14s;
+}
+
+.sws button:hover {
+  color: var(--ink);
+  background: var(--hover-subtle);
+}
+
+.sws button[aria-current="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--acc);
+}
+
+.sws button:focus-visible,
+.pad-nav .sws button:focus {
+  outline-offset: -4px;
+}
+
+.sws .q {
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.sws .q img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sws .q-fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 14px;
+  color: #fff;
+}
+
+.sws .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--acc);
+  flex: none;
+}
+
+.sws.many .nm {
+  display: none;
+}
+
+.topbar-drag {
+  align-self: stretch;
+  min-width: 16px;
+}
+
+.topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.topbar-task {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.topbar-settings {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  color: var(--dim);
+}
+
+.topbar-settings:hover,
+.topbar-settings[aria-current="true"] {
+  color: var(--ink);
+}
+
+.topbar-settings[aria-current="true"] {
+  background: var(--hover);
+}
+
+/* Window buttons */
+.win {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  align-items: center;
+  padding-right: 4px;
+}
+
+.win button {
+  width: 40px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.win button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.win button.win-close:hover {
+  background: #c9384a;
+  color: #fff;
+}
+
+.win svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Screen mount inside #app */
+#screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Game header (stage) */
+.stage {
+  position: relative;
+  flex: none;
+  height: clamp(160px, 38vh, 480px);
+  background: var(--c, var(--surface));
+  overflow: hidden;
+}
+
+.stage.slim {
+  height: 76px;
+}
+
+.stage-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.stage-art.off {
+  filter: saturate(0.28);
+}
+
+.stage-art > img.stage-hero {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* No-art finished header backdrop */
+.stage-fallback {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 68% 120% at 84% 48%, color-mix(in srgb, var(--c-soft, #ffffff) 26%, transparent), transparent 68%),
+    linear-gradient(115deg, color-mix(in srgb, var(--c, #2f78c4) 60%, #150912) 0%, var(--c, #2f78c4) 52%, color-mix(in srgb, var(--c, #2f78c4) 76%, #150912) 100%);
+}
+
+.stage-fallback svg.stage-motif {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.16;
+}
+
+.stage-fallback .stage-logo {
+  position: absolute;
+  right: 4%;
+  top: 50%;
+  transform: translateY(-50%);
+  max-height: 76%;
+  max-width: 44%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 24px #00000055);
+  pointer-events: none;
+}
+
+.stage.slim .stage-fallback .stage-logo {
+  max-height: 78%;
+  max-width: 26%;
+  opacity: 0.85;
+}
+
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c, #2f78c4) 45%, #150912) 4%, #0000 62%);
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.stage-tx {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  padding: 20px var(--pad-x);
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  color: #fff;
+}
+
+.stage-tx-inner {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+}
+
+.stage h1 {
+  font-size: clamp(54px, 7vw, 116px);
+  line-height: 0.86;
+}
+
+.stage.slim .stage-tx {
+  align-items: center;
+  padding-block: 10px;
+}
+
+.stage.slim h1 {
+  font-size: 42px;
+}
+
+.stage-meta {
+  font-size: 15px;
+  color: #fbeef4eb;
+}
+
+.stage.slim .stage-meta {
+  display: none;
+}
+
+/* Game bar (tabs left, mode / update / play right) */
+.ctl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bar);
+  flex: none;
+  min-height: var(--ctl-h);
+  padding-right: var(--pad-x);
+}
+
+.nav {
+  display: flex;
+  gap: 24px;
+  padding: 0 var(--pad-x);
+  align-self: stretch;
+  flex: none;
+}
+
+.nav button {
+  padding: 11px 0;
+  font-weight: 600;
+  color: var(--dim);
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  white-space: nowrap;
+  flex: none;
+  transition: color 0.14s, border-color 0.14s;
+}
+
+.nav button:hover {
+  color: var(--ink);
+}
+
+.nav button[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--acc);
+}
+
+.nav button:focus-visible,
+.pad-nav .nav button:focus {
+  outline-offset: -4px;
+}
+
+.ctl-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.ctl .btn.primary {
+  min-width: 150px;
+}
+
+/* Scrollable body */
+.bd {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--pad-x) 24px;
+}
+
+.bd section {
+  padding: 18px 0 8px;
+}
+
+.bd section h2,
+.facts h2 {
+  font-weight: 700;
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(220px, 1fr);
+  gap: 0 clamp(28px, 5vw, 90px);
+}
+
+.one {
+  max-width: 920px;
+}
+
+.one section:nth-child(n+2) {
+  margin-top: 8px;
+}
+
+/* Sub-page header with back button */
+.subpage-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.subpage-head h2 {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+}
+
+/* Stub page */
+.stub-page {
+  padding: 20px 0;
+  display: grid;
+  gap: 8px;
+}
+
+.stub-page h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* Controller hint bar (only shown while pad is in use) */
+.hints {
+  display: none;
+  gap: 18px;
+  font-size: 13px;
+  align-items: center;
+  padding: 7px var(--pad-x);
+  border-top: 1px solid var(--line);
+  background: var(--bar);
+  flex: none;
+  flex-wrap: wrap;
+}
+
+body.pad-nav .hints {
+  display: flex;
+}
+
+.hint-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pad-glyph {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Responsive layout for 900x440 minimum window and longer languages (German, etc.) */
+@media (max-width: 980px) {
+  :root {
+    --pad-x: 18px;
+  }
+
+  .topbar {
+    padding-left: 14px;
+  }
+
+  .sws {
+    margin-left: 10px;
+  }
+
+  .sws button {
+    padding: 0 10px;
+    gap: 7px;
+  }
+
+  .ctl {
+    gap: 8px;
+    padding-right: 16px;
+  }
+
+  .nav {
+    gap: 14px;
+    padding: 0 16px;
+  }
+
+  .ctl-actions {
+    gap: 8px;
+  }
+
+  .ctl .seg button {
+    padding: 7px 11px;
+    font-size: 14px;
+  }
+
+  .ctl .btn.upd {
+    padding: 7px 10px;
+    font-size: 14px;
+  }
+
+  .ctl .btn.primary {
+    min-width: 116px;
+    padding: 8px 16px;
+    font-size: 15px;
+  }
+}
+
+@media (max-height: 500px) {
+  .stage {
+    height: 150px;
+  }
+
+  .stage.slim {
+    height: 70px;
+  }
+
+  .stage h1 {
+    font-size: 52px;
+  }
+
+  .stage.slim h1 {
+    font-size: 36px;
+  }
+
+  .stage-tx {
+    padding: 14px var(--pad-x);
+  }
+}

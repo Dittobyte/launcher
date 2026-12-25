@@ -10,6 +10,7 @@ const SAVED_SHOW_MS = 1400;
 
 export function createSettingsWriter(host, st, draw) {
   const pending = new Map();   // field id -> { timer, run }
+  const inFlight = new Set();  // Set<Promise<boolean>>
   let queue = Promise.resolve();
   let savedTimer = null;
 
@@ -55,20 +56,25 @@ export function createSettingsWriter(host, st, draw) {
       st.src = applyEdits(st.src, edits);
       st.unsaved.push(edits);
       const drop = () => { st.unsaved = st.unsaved.filter((x) => x !== edits); };
-      queue = queue.then(async () => {
+      const task = queue.then(async () => {
         try {
           await persist(edits, f.reloads);
           drop();
           if (f.reloads) await readBack();
           else draw();
+          return true;
         } catch (e) {
           drop();
           const msg = errText(e);
           st.writeError = msg;
           toast(msg, 'error');
           await readBack(true).catch((err) => console.error(err));
+          return false;
         }
       });
+      queue = task.then(() => {});
+      inFlight.add(task);
+      task.finally(() => inFlight.delete(task));
     }
     draw();
     return queue;
@@ -85,13 +91,18 @@ export function createSettingsWriter(host, st, draw) {
     pending.delete(id);
   };
 
-  /** Flushes all debounced edits and resolves once every queued write finishes. */
-  function flush() {
+  /** Flushes all debounced edits and resolves to true iff every pending/in-flight write succeeded. */
+  async function flush() {
     for (const [id, entry] of [...pending]) {
       dropLater(id);
       entry.run();
     }
-    return queue;
+    if (!inFlight.size) {
+      await queue;
+      return true;
+    }
+    const results = await Promise.all([...inFlight]);
+    return results.every(Boolean);
   }
 
   return {

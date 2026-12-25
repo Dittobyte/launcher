@@ -140,6 +140,7 @@ export async function render(host, ctx) {
 
   let alive = true;
   let queue = Promise.resolve();
+  const inFlight = new Set();
   let savedTimer = null;
   const pending = new Map();
 
@@ -286,12 +287,17 @@ export async function render(host, ctx) {
     });
   }
 
-  function flush() {
+  async function flush() {
     for (const [id, item] of [...pending]) {
       dropLater(id);
       item.run();
     }
-    return queue;
+    if (!inFlight.size) {
+      await queue;
+      return true;
+    }
+    const results = await Promise.all([...inFlight]);
+    return results.every(Boolean);
   }
 
   function commitSetting(fieldId, value, { reloadSaves = false } = {}) {
@@ -301,7 +307,7 @@ export async function render(host, ctx) {
     st.src = applyEdits(st.src, edits);
     st.unsaved.push(edits);
     const done = () => { st.unsaved = st.unsaved.filter((x) => x !== edits); };
-    queue = queue.then(async () => {
+    const task = queue.then(async () => {
       try {
         const { ini, config } = splitEdits(edits);
         if (ini.length) await api.writeSettings({ edits: ini });
@@ -311,6 +317,7 @@ export async function render(host, ctx) {
         if (reloadSaves) {
           await Promise.all([refreshProfiles(), refreshBackups(), refreshPlayTimes()]);
         }
+        return true;
       } catch (e) {
         done();
         const msg = errText(e);
@@ -318,8 +325,12 @@ export async function render(host, ctx) {
         else st.backupError = msg;
         toast(msg, 'error');
         await readSettingsBack().catch((err) => console.error(err));
+        return false;
       }
     });
+    queue = task.then(() => {});
+    inFlight.add(task);
+    task.finally(() => inFlight.delete(task));
     draw();
     return queue;
   }
@@ -383,6 +394,7 @@ export async function render(host, ctx) {
   host.addEventListener('click', onClick);
   host.addEventListener('change', onChange);
   host.addEventListener('input', onInput);
+  ctx?.beforePlay?.(flush);
 
   let wasBusy = st.gameBusy;
   ctx?.on?.((s) => {

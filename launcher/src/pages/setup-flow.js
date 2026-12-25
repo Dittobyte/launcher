@@ -159,7 +159,7 @@ export async function loadSaved() {
 }
 
 /** Validates a folder path, and saves it at once when usable. */
-export async function checkPath(path) {
+async function checkPath(path) {
   const id = ++flow.checkId;
   flow.error = null;
   flow.preflight = null;
@@ -213,7 +213,7 @@ async function unpackPackage(path) {
 }
 
 /** Unpacks DLC from a decrypted .nsp next to the game and re-validates the current dump if any. */
-export async function addDlc(path) {
+async function addDlc(path) {
   try {
     const ids = await api.importDlc({ path });
     toast(t('DLC added ({ids}). It shows in the game at its next start.', { ids: ids.join(', ') }), 'ok');

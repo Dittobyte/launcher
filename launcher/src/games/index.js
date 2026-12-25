@@ -9,7 +9,7 @@ import { zonith } from './zonith.js';
 import { crest } from './crest.js';
 
 /** Shared sub-pages registered on every game through one helper (no per-game copies). */
-export function withSharedPages(game) {
+function withSharedPages(game) {
   return {
     ...game,
     pages: {
@@ -54,7 +54,7 @@ function devExtraGames() {
       logo: null,
       colour,
       colourSoft,
-      art: { heroUrl: null, heroPosition: '50% 40%', cardPosition: '50% 50%', motif: i % 6 },
+      art: { hero: null, heroPosition: '50% 40%', cardPosition: '50% 50%', motif: i % 6 },
       kind: 'Demo',
       modes: null,
       installed: () => !isNew,
@@ -73,7 +73,7 @@ function devExtraGames() {
   });
 }
 
-export const GAMES_LIST = [...BASE_GAMES, ...devExtraGames()].map(withSharedPages);
+const GAMES_LIST = [...BASE_GAMES, ...devExtraGames()].map(withSharedPages);
 
 export const getGames = () => GAMES_LIST;
 

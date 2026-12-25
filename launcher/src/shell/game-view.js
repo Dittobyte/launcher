@@ -14,6 +14,7 @@ export function mountGameView(host, router) {
   let mountedView = null;   // 'game' | 'launcher'
   let leaving = [];
   let navToken = 0;
+  let playGuarding = false;
 
   function teardownPage() {
     for (const fn of leaving) {
@@ -45,6 +46,13 @@ export function mountGameView(host, router) {
         leaving.push(off);
         return off;
       },
+      beforePlay(fn) {
+        if (token !== navToken) return () => {};
+        const off = router.addBeforePlay(fn);
+        leaving.push(off);
+        return off;
+      },
+      runBeforePlay: () => router.runBeforePlay(),
       openTab: (tabId, params = {}) => router.openTab(tabId, params),
       openSubpage: (subId, params = {}) => router.openSubpage(subId, params),
       openLauncher: (section = '') => router.openLauncher(section),
@@ -241,15 +249,15 @@ export function mountGameView(host, router) {
     const wrapper = document.createElement('div');
     wrapper.className = 'page-host';
     if (route.view === 'game' && route.subpage) {
-      wrapper.innerHTML = `<div class="one"><div class="subpage-head">
+      wrapper.innerHTML = `<div class="subpage-head">
         ${button(parentTabLabel, { variant: 'quiet sm', icon: 'arrow-left', attrs: { 'data-subpage-back': '', 'data-pad-back': '', 'data-focus-key': 'subpage-back' } })}
         <h2>${esc(subTitle)}</h2>
-      </div></div><div class="subpage-body"></div>`;
+      </div><div class="subpage-body"></div>`;
     } else if (route.view === 'launcher') {
-      wrapper.innerHTML = `<div class="one"><div class="subpage-head">
+      wrapper.innerHTML = `<div class="subpage-head">
         ${button(t('Back'), { variant: 'quiet sm', icon: 'arrow-left', attrs: { 'data-subpage-back': '', 'data-pad-back': '', 'data-focus-key': 'launcher-back' } })}
         <h2>${esc(t('Launcher settings'))}</h2>
-      </div></div><div class="subpage-body"></div>`;
+      </div><div class="subpage-body"></div>`;
     }
 
     const pageRoot = wrapper.querySelector('.subpage-body') || wrapper;
@@ -350,9 +358,27 @@ export function mountGameView(host, router) {
     }
     const priBtn = e.target.closest('[data-ctl-primary]');
     if (priBtn && !priBtn.disabled && mountedGameId) {
-      const game = getGame(mountedGameId);
-      const pri = game?.primary?.(store.state, router.modeOf(mountedGameId));
-      if (pri && !pri.disabled) pri.action(makePageCtx(game, router.route, navToken));
+      const gameId = mountedGameId;
+      const game = getGame(gameId);
+      const mode = router.modeOf(gameId);
+      const pri = game?.primary?.(store.state, mode);
+      if (!pri || pri.disabled) return;
+      if (!pri.play) {
+        pri.action(makePageCtx(game, router.route, navToken));
+        return;
+      }
+      if (playGuarding) return;
+      const token = navToken;
+      playGuarding = true;
+      router.runBeforePlay()
+        .then((ok) => {
+          if (!ok || token !== navToken || mountedGameId !== gameId) return;
+          const fresh = game.primary?.(store.state, router.modeOf(gameId));
+          if (fresh && !fresh.disabled && fresh.play) {
+            fresh.action(makePageCtx(game, router.route, navToken));
+          }
+        })
+        .finally(() => { playGuarding = false; });
     }
   };
 

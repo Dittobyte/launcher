@@ -3,10 +3,6 @@
 // and Launcher settings > Account reads its state about once a second while it waits). Leaving while it waits stops the sign-in.
 import { api } from './api.js';
 import { errText, toast } from './ui/index.js';
-import { welcomeAtStart } from './cloud-signin-model.js';
-
-/** The sign-in state, or null when the launcher cannot say. */
-export const readAccount = () => api.cloudSigninState().catch((e) => { console.warn('cloud_signin_state', e); return null; });
 
 /** Skip, remembered per install (launcher.json signin_skipped), and forgotten at the next sign-in or sign-out. */
 export async function rememberSkip(on) {
@@ -16,24 +12,6 @@ export async function rememberSkip(on) {
   } catch (e) {
     console.warn('signin_skipped', e);
   }
-}
-
-/**
- * Whether an account notice is owed (welcomeAtStart). A device signed in some other way (the gateway's own signin)
- * forgets an old Skip here.
- */
-export async function welcomeOwed() {
-  const st = await readAccount();
-  if (!st) return false;
-  let skipped;
-  try {
-    skipped = !!(await api.getConfig()).signin_skipped;
-  } catch (e) {
-    console.warn('get_config', e);
-    return false;
-  }
-  if (st.state === 'signed_in' && !st.needs_passkey && skipped) rememberSkip(false);   // a Skip of the new-passkey notice stays
-  return welcomeAtStart(st, skipped);
 }
 
 /**

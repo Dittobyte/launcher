@@ -214,14 +214,13 @@ export function clientExitBannersHtml(status, profiles = [], opts = {}) {
   }).join('');
 }
 
-/** Co-op program setup block (missing / old / none / failed / running). */
+/** Co-op program setup block (missing / old / none / failed / paused / running). */
 export function coopSetupBannerHtml(coop, appState) {
   const cs = coop?.setup;
   if (!cs || cs.state === 'ready') return '';
   const [title, line] = coopSetupText(cs);
-  const setupRunning = appState?.setup?.progress?.state === 'running';
-  if (setupRunning) {
-    const p = appState.setup.progress;
+  const p = appState?.setup?.progress;
+  if (p?.state === 'running') {
     const { pct } = setupStepOf(p);
     return `<div class="prob prob-info" role="status">
       ${icon('loader-circle', 'spin')}
@@ -230,22 +229,60 @@ export function coopSetupBannerHtml(coop, appState) {
       ${progress(pct, { label: t('Setup progress') })}
       <div class="acts">
         ${button(t('Pause'), { variant: 'sm', icon: 'pause', attrs: { 'data-world-common': 'pause-setup' } })}
+        ${button(t('Open setup log'), { variant: 'sm', icon: 'file-text', attrs: { 'data-world-common': 'open-setup-log' } })}
       </div>
     </div>`;
   }
-  const hasErr = Boolean(cs.error);
-  return `<div class="prob ${hasErr ? 'prob-danger' : 'prob-warn'}" role="${hasErr ? 'alert' : 'status'}">
-    ${icon(hasErr ? 'circle-x' : 'triangle-alert')}
+  const progressErr = p?.state === 'error' ? (fromBackend(p.message) || t('Setup stopped with an error')) : '';
+  const errMsg = cs.error ? fromBackend(cs.error) : progressErr;
+  const hasErr = Boolean(errMsg);
+  const isPaused = !hasErr && p?.state === 'cancelled';
+
+  if (cs.state === 'none') {
+    return `<div class="prob prob-warn" role="status">
+      ${icon('triangle-alert')}
+      <h2>${esc(title)}</h2>
+      <p>${esc(line)}</p>
+    </div>`;
+  }
+
+  if (hasErr) {
+    return `<div class="prob prob-danger" role="alert">
+      ${icon('circle-x')}
+      <h2>${esc(title)}</h2>
+      <p>${esc(line)}</p>
+      <p class="selectable">${esc(t('The last try failed: {error}', { error: errMsg }))}</p>
+      <div class="acts">
+        ${button(t('Try again'), { variant: 'primary sm', icon: 'rotate-ccw', attrs: { 'data-world-common': 'setup-coop' } })}
+        ${button(t('Open setup log'), { variant: 'sm', icon: 'file-text', attrs: { 'data-world-common': 'open-setup-log' } })}
+      </div>
+    </div>`;
+  }
+
+  if (isPaused) {
+    const pauseLine = fromBackend(p.message) || t('Finished work is kept.');
+    return `<div class="prob prob-warn" role="status">
+      ${icon('triangle-alert')}
+      <h2>${esc(t('Setup paused'))}</h2>
+      <p>${esc(pauseLine)}</p>
+      <div class="acts">
+        ${button(t('Continue setup'), { variant: 'primary sm', icon: 'play', attrs: { 'data-world-common': 'setup-coop' } })}
+        ${button(t('Open setup log'), { variant: 'sm', icon: 'file-text', attrs: { 'data-world-common': 'open-setup-log' } })}
+      </div>
+    </div>`;
+  }
+
+  return `<div class="prob prob-warn" role="status">
+    ${icon('triangle-alert')}
     <h2>${esc(title)}</h2>
     <p>${esc(line)}</p>
-    ${hasErr ? `<p class="selectable">${esc(t('The last try failed: {error}', { error: fromBackend(cs.error) }))}</p>` : ''}
-    ${cs.state === 'none' ? '' : `<div class="acts">
+    <div class="acts">
       ${button(cs.state === 'old' ? t('Update co-op') : t('Set up co-op'), {
         variant: 'primary sm',
         icon: 'wrench',
         attrs: { 'data-world-common': 'setup-coop' },
       })}
-    </div>`}
+    </div>
   </div>`;
 }
 
@@ -278,6 +315,9 @@ export function handleCommonWorldClick(target, ctx, coopStore) {
       return true;
     case 'pause-setup':
       store.pauseSetup();
+      return true;
+    case 'open-setup-log':
+      api.openSetupLog().catch((e) => toast(errText(e), 'error'));
       return true;
     case 'stop-server':
       coopStore.stopServer();

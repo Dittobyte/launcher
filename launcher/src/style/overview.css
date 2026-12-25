@@ -92,53 +92,6 @@
   margin-top: 4px;
 }
 
-/* Inline preflight list inside setup block */
-.preflight-list {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.preflight-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-}
-
-.preflight-item.fail {
-  border-color: var(--danger-border);
-  background: var(--danger-bg);
-}
-
-.preflight-item.fail svg {
-  color: var(--danger);
-}
-
-.preflight-item.warn {
-  border-color: var(--warn-border);
-  background: var(--warn-bg);
-}
-
-.preflight-item.warn svg {
-  color: var(--warn);
-}
-
-.preflight-item strong {
-  display: block;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.preflight-item span {
-  display: block;
-  font-size: 13px;
-  color: var(--dim);
-  margin-top: 2px;
-}
-
 /* Live task progress block */
 .task-block {
   display: grid;

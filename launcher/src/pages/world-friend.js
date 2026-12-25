@@ -11,7 +11,7 @@ import {
   clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, entryErrorText, handleCommonWorldClick, patchHtml,
   saveFailsBannerHtml,
 } from './world-shared.js';
-import { coopStore } from './world-state.js';
+import { coopStore, lastPlayTarget } from './world-state.js';
 
 export function render(host, ctx) {
   const stopPoll = coopStore.acquirePoll();
@@ -187,15 +187,20 @@ export function render(host, ctx) {
 
     const isJoining = Boolean(entry && coop.joiningId === entry.id);
     const setupNotReady = Boolean(coop.setup && coop.setup.state !== 'ready');
+    const barTarget = lastPlayTarget(coop);
+    const barStartsThis = ctx?.mode === 'coop' && !setupNotReady && !coop.status?.running
+      && barTarget?.kind === 'friend' && barTarget.entry?.id === entry?.id;
     patchHtml(quickEl, [
-      button(isJoining ? t('Launching...') : t('Join'), {
-        variant: 'sm',
-        icon: isJoining ? 'loader-circle' : 'users',
-        busy: isJoining,
-        disabled: !entry || coop.busy || isJoining || setupNotReady,
-        reason: setupNotReady ? t('Co-op is not set up yet') : '',
-        attrs: { 'data-wf-act': 'join' },
-      }),
+      !barStartsThis
+        ? button(isJoining ? t('Launching...') : t('Join'), {
+            variant: 'sm',
+            icon: isJoining ? 'loader-circle' : 'users',
+            busy: isJoining,
+            disabled: !entry || coop.busy || isJoining || setupNotReady,
+            reason: setupNotReady ? t('Co-op is not set up yet') : '',
+            attrs: { 'data-wf-act': 'join' },
+          })
+        : '',
       button(t('Copy server info'), {
         variant: 'sm',
         icon: 'copy',
@@ -247,6 +252,7 @@ export function render(host, ctx) {
     if (!actBtn || actBtn.disabled) return;
     switch (actBtn.dataset.wfAct) {
       case 'join': {
+        if ((await ctx?.runBeforePlay?.()) === false) return;
         const entry = findEntry(coopStore.state);
         if (entry) await coopStore.joinFriend(entry);
         return;

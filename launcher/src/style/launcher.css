@@ -10,7 +10,6 @@
   display: grid;
   grid-template-columns: 170px minmax(0, 1fr);
   gap: 0 36px;
-  max-width: 1040px;
   padding-top: 8px;
 }
 
@@ -198,7 +197,6 @@
 
 /* Sign in sub-view (matching design/shots/all/signin-1040.png) */
 .ls-sub {
-  max-width: 920px;
   padding-top: 4px;
 }
 

@@ -36,7 +36,7 @@ function protocolSrc(path, scheme) {
 }
 
 export const griddbSrc = (path) => protocolSrc(path, 'griddb-data');
-export const pictureFileSrc = (path) => protocolSrc(path, 'pictures-data');
+const pictureFileSrc = (path) => protocolSrc(path, 'pictures-data');
 
 function notify(gameId = null) {
   for (const fn of [...listeners]) {
@@ -109,8 +109,8 @@ function fetchGriddbAsset(url, gameId) {
 function defaultSourceFor(game, slot) {
   if (!game) return null;
   switch (slot) {
-    case 'bg': return game.art?.hero ?? game.art?.heroUrl ?? null;
-    case 'card': return game.art?.card ?? game.art?.hero ?? game.art?.heroUrl ?? null;
+    case 'bg': return game.art?.hero ?? null;
+    case 'card': return game.art?.card ?? game.art?.hero ?? null;
     case 'logo': return game.art?.logo ?? game.logo ?? null;
     case 'icon': return game.art?.icon ?? game.icon ?? null;
     default: return null;
@@ -172,15 +172,10 @@ export function heroObjectPosition(game, { slim = false } = {}) {
 }
 
 /** Resolved CSS object-position for `game`'s card cover. */
-export function cardObjectPosition(game) {
+function cardObjectPosition(game) {
   const gp = game ? picturesByGame.get(game.id) : null;
   if (gp?.card) return '50% 50%';
   return game?.art?.cardPosition || '50% 50%';
-}
-
-/** Backwards-compatible hero URL helper. */
-export function resolvedHeroSrc(game) {
-  return resolvePicture(game, 'bg').src;
 }
 
 const motifShape = (game) => SHAPES[(game?.art?.motif ?? 0) % SHAPES.length];

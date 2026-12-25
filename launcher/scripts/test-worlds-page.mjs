@@ -342,11 +342,23 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   check(host.textContent.includes('demo-world-7f3k'), 'World page shows Server ID');
   check(host.textContent.includes('World backups') && host.textContent.includes('2'), 'World page shows backups count');
 
+  // Own world is the bar's Play target -> page omits duplicate Start & Join
+  check(!host.querySelector('[data-w-act="start-join"]'), 'World page omits Start & Join when bar Play already starts this world');
+  check(Boolean(host.querySelector('[data-w-act="start"]')), 'World page still offers Start server');
+
+  // When bar Play targets a different world (friend world), page keeps Start & Join
+  coopStore.rememberLastWorld({ kind: 'friend', id: 'srv-moss' });
+  await tick(20);
+  check(Boolean(host.querySelector('[data-w-act="start-join"]')), 'World page shows Start & Join when bar Play targets another world');
+  coopStore.rememberLastWorld({ kind: 'own', path: 'D:/WorldServers/Demo World' });
+  await tick(20);
+
   // Start server
   host.querySelector('[data-w-act="start"]')?.click();
   await tick(80);
   check(store.state.coop.status.running === true, 'Start server starts world server');
   check(recompia.primary(store.state, 'coop').label === 'Join world', 'Co-op primary switches to Join world while server ready');
+  check(!host.querySelector('[data-w-act="join-local"]'), 'Running world page omits duplicate Join world when bar already shows Join world');
   check(!host.querySelector('#w-console-sec').hidden, 'Server console becomes visible when running');
 
   // Send console command without losing input element
@@ -387,6 +399,12 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   await tick();
   check(host.querySelector('#wf-name').value === 'Moss Hollow', 'Friend page hydrates World name');
   check(host.querySelector('#wf-sid').value === 'moss-hollow-4a9c', 'Friend page hydrates Server ID');
+  check(Boolean(host.querySelector('[data-wf-act="join"]')), 'Friend page shows Join when bar Play targets another world');
+  coopStore.rememberLastWorld({ kind: 'friend', id: 'srv-moss' });
+  await tick(20);
+  check(!host.querySelector('[data-wf-act="join"]'), 'Friend page omits Join when bar Play already targets this friend world');
+  coopStore.rememberLastWorld({ kind: 'own', path: 'D:/WorldServers/Demo World' });
+  await tick(20);
 
   // Paste Copy details into Server ID
   const sidInput = host.querySelector('#wf-sid');
@@ -452,6 +470,59 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   dispose?.();
   cleanup();
   host.remove();
+}
+
+// 8. Failed or paused co-op setup while readiness.kind is 'ready': Solo Overview stays normal, Co-op shows error/pause with Try again & Open setup log
+{
+  const prevSetup = store.state.setup;
+  const prevCoopSetup = store.state.coop.setup;
+  store.patch({
+    setup: { ...prevSetup, progress: { state: 'error', phase: '', done: 0, total: 0, message: 'Co-op compiler failed' } },
+    coop: { ...store.state.coop, setup: { state: 'missing', error: '' } },
+  }, 'setup');
+
+  // Solo Overview must stay normal (not the setup screen)
+  const soloHost = fakeDocument.createElement('div');
+  bodyEl.appendChild(soloHost);
+  const soloCtx = makeCtx({ mode: 'solo' });
+  const disposeSolo = overviewMod.render(soloHost, soloCtx.ctx);
+  await tick();
+  check(soloHost.querySelector('#ov-layout')?.className === 'two', 'Solo Overview stays normal .two layout on co-op setup error');
+  check(!soloHost.textContent.includes('Setup stopped'), 'Solo Overview does not turn into setup error screen');
+  disposeSolo?.();
+  soloCtx.cleanup();
+  soloHost.remove();
+
+  // Co-op Overview shows the error with Try again and Open setup log
+  const coopHost = fakeDocument.createElement('div');
+  bodyEl.appendChild(coopHost);
+  const coopCtx = makeCtx({ mode: 'coop' });
+  const disposeCoop = overviewMod.render(coopHost, coopCtx.ctx);
+  await tick();
+  check(coopHost.textContent.includes('Co-op compiler failed'), 'Co-op Overview shows progress error message');
+  check(coopHost.textContent.includes('Try again') && Boolean(coopHost.querySelector('[data-world-common="setup-coop"]')), 'Co-op error banner offers Try again');
+  check(coopHost.textContent.includes('Open setup log') && Boolean(coopHost.querySelector('[data-world-common="open-setup-log"]')), 'Co-op error banner offers Open setup log');
+
+  // Also covers error saved in build/coop-error.txt when setup.progress ended Done
+  store.patch({
+    setup: { ...prevSetup, progress: { state: 'done', phase: 'finish', done: 0, total: 0, message: 'Setup finished.' } },
+    coop: { ...store.state.coop, setup: { state: 'old', error: 'Zig exited 1' } },
+  }, 'setup');
+  await tick();
+  check(coopHost.textContent.includes('Zig exited 1') && coopHost.textContent.includes('Try again') && coopHost.textContent.includes('Open setup log'), 'Co-op coop-error.txt error shows Try again and Open setup log');
+
+  // Paused co-op setup keeps Solo normal and shows paused banner with Open setup log in Co-op
+  store.patch({
+    setup: { ...prevSetup, progress: { state: 'cancelled', phase: '', done: 0, total: 0, message: 'Setup paused. Set up again continues where it stopped.' } },
+    coop: { ...store.state.coop, setup: { state: 'missing', error: '' } },
+  }, 'setup');
+  await tick();
+  check(coopHost.textContent.includes('Setup paused') && coopHost.textContent.includes('Open setup log'), 'Paused co-op setup shows paused banner and Open setup log');
+
+  disposeCoop?.();
+  coopCtx.cleanup();
+  coopHost.remove();
+  store.patch({ setup: prevSetup, coop: { ...store.state.coop, setup: prevCoopSetup } }, 'setup');
 }
 
 console.log(bad ? `WORLDS PAGE TESTS FAILED (${bad})` : 'worlds page tests passed');

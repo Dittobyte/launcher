@@ -123,29 +123,6 @@
   align-items: center;
 }
 
-.mod-tag-btn {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 4px 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--dim);
-  border: 1px solid var(--line);
-  transition: background-color 0.14s, color 0.14s;
-}
-
-.mod-tag-btn:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-
-.mod-tag-btn.on {
-  background: var(--ink);
-  color: var(--bg);
-  border-color: var(--ink);
-}
-
 /* Installed mods list */
 .mod-item {
   border-top: 1px solid var(--line);

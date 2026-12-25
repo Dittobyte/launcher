@@ -150,6 +150,8 @@ export async function render(host, ctx) {
   let tab = null;
   let renderedKey = '';
   let writing = Promise.resolve();
+  const inFlight = new Set();
+  const dirtyFields = new Set();
   let alive = true;
   let savedTimer = null;
 
@@ -364,6 +366,7 @@ export async function render(host, ctx) {
   }
 
   function commitField(id, overrideValue) {
+    dirtyFields.delete(id);
     const hit = fieldById(id);
     if (!hit) return;
     const val = overrideValue !== undefined ? overrideValue : readControl(hit.f);
@@ -372,20 +375,36 @@ export async function render(host, ctx) {
       draw();
       return;
     }
-    writing = writing.then(async () => {
+    const task = writing.then(async () => {
       try {
         const res = await api.crestWriteSettings({ file: hit.file, edits });
-        if (!alive) return;
+        if (!alive) return true;
         data = res;
         showSaved();
+        draw();
+        return true;
       } catch (err) {
-        if (!alive) return;
+        if (!alive) return false;
         toast(errText(err), 'error');
         await load();
-        return;
+        return false;
       }
-      draw();
     });
+    writing = task.then(() => {});
+    inFlight.add(task);
+    task.finally(() => inFlight.delete(task));
+  }
+
+  async function flush() {
+    for (const fid of [...dirtyFields]) {
+      commitField(fid);
+    }
+    if (!inFlight.size) {
+      await writing;
+      return true;
+    }
+    const results = await Promise.all([...inFlight]);
+    return results.every(Boolean);
   }
 
   const onClick = (e) => {
@@ -437,6 +456,11 @@ export async function render(host, ctx) {
     if (fid) commitField(fid);
   };
 
+  const onInput = (e) => {
+    const fid = e.target?.dataset?.crestField;
+    if (fid) dirtyFields.add(fid);
+  };
+
   const onKeydown = (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     const active = document.activeElement;
@@ -450,7 +474,9 @@ export async function render(host, ctx) {
 
   host.addEventListener('click', onClick);
   host.addEventListener('change', onChange);
+  host.addEventListener('input', onInput);
   host.addEventListener('keydown', onKeydown);
+  ctx?.beforePlay?.(flush);
 
   let wasRunning = !!store.state.crest?.running;
   ctx?.on?.((s, why) => {
@@ -469,6 +495,7 @@ export async function render(host, ctx) {
     clearTimeout(savedTimer);
     host.removeEventListener('click', onClick);
     host.removeEventListener('change', onChange);
+    host.removeEventListener('input', onInput);
     host.removeEventListener('keydown', onKeydown);
   };
 }

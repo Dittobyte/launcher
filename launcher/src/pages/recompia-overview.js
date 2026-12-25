@@ -435,6 +435,7 @@ export function render(host, ctx) {
         drawAlerts(store.state);
         return;
       case 'play-without-mods':
+        if ((await ctx?.runBeforePlay?.()) === false) return;
         store.play({ withoutMods: true });
         return;
       case 'install-update':

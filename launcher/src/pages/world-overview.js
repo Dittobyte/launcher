@@ -254,16 +254,19 @@ export function mountCoopOverview(bodyEl, factsEl, ctx) {
     }
     const playOwn = e.target.closest('[data-world-play]');
     if (playOwn && !playOwn.disabled) {
+      if ((await ctx?.runBeforePlay?.()) === false) return;
       await coopStore.startServer({ worldDir: playOwn.dataset.worldPlay, andJoin: true });
       return;
     }
     const joinLocalBtn = e.target.closest('[data-world-join-local]');
     if (joinLocalBtn && !joinLocalBtn.disabled) {
+      if ((await ctx?.runBeforePlay?.()) === false) return;
       await coopStore.joinLocal();
       return;
     }
     const initBtn = e.target.closest('[data-world-init]');
     if (initBtn && !initBtn.disabled) {
+      if ((await ctx?.runBeforePlay?.()) === false) return;
       await coopStore.initWorld(initBtn.dataset.worldInit);
       return;
     }
@@ -275,6 +278,7 @@ export function mountCoopOverview(bodyEl, factsEl, ctx) {
     }
     const joinFriendBtn = e.target.closest('[data-friend-join]');
     if (joinFriendBtn && !joinFriendBtn.disabled) {
+      if ((await ctx?.runBeforePlay?.()) === false) return;
       const entry = coopStore.state.servers.find((s) => s.id === joinFriendBtn.dataset.friendJoin);
       if (entry) await coopStore.joinFriend(entry);
     }

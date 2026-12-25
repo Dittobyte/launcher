@@ -40,7 +40,8 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
   let autoUpdate = false;
   let busy = false;
   let updatingId = '';
-  let settingTimers = new Map();
+  const inFlight = new Set();
+  const dirtyControls = new Set();
 
   host.innerHTML = `
     <div id="mods-banners"></div>
@@ -463,29 +464,34 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
     drawFooter();
   }
 
-  async function apply(call, doneMsg) {
-    if (busy) return false;
+  function apply(call, doneMsg) {
+    if (busy) return Promise.resolve(false);
     const key = focusKey();
     busy = true;
     drawAll();
-    try {
-      view = await call();
-      if (!coop && scopeOf(kind, view) !== scope) {
-        view = await api.modsList(scopeArgs(kind, scope));
+    const task = (async () => {
+      try {
+        view = await call();
+        if (!coop && scopeOf(kind, view) !== scope) {
+          view = await api.modsList(scopeArgs(kind, scope));
+        }
+        if (doneMsg) toast(doneMsg, 'ok');
+        return true;
+      } catch (e) {
+        toast(errText(e), 'error');
+        return false;
+      } finally {
+        busy = false;
+        if (!disposed) {
+          drawAll();
+          restoreFocus(key);
+          store.refresh();
+        }
       }
-      if (doneMsg) toast(doneMsg, 'ok');
-      return true;
-    } catch (e) {
-      toast(errText(e), 'error');
-      return false;
-    } finally {
-      busy = false;
-      if (!disposed) {
-        drawAll();
-        restoreFocus(key);
-        store.refresh();
-      }
-    }
+    })();
+    inFlight.add(task);
+    task.finally(() => inFlight.delete(task));
+    return task;
   }
 
   async function loadList() {
@@ -597,8 +603,21 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
   function commitSetting(modId, key, control) {
     const m = view?.mods.find((x) => x.id === modId);
     const s = m?.settings.find((x) => x.key === key);
-    if (!s) return;
-    apply(() => api.modsSetSetting({ id: m.id, key: s.key, ...settingValue(s, control), ...scopeArgs(kind, scope) }));
+    if (!s) return Promise.resolve(true);
+    return apply(() => api.modsSetSetting({ id: m.id, key: s.key, ...settingValue(s, control), ...scopeArgs(kind, scope) }));
+  }
+
+  async function flush() {
+    for (const c of [...dirtyControls]) {
+      dirtyControls.delete(c);
+      if (c?.isConnected && c.dataset?.mod && c.dataset?.key) {
+        const ok = await commitSetting(c.dataset.mod, c.dataset.key, c);
+        if (!ok) return false;
+      }
+    }
+    if (!inFlight.size) return true;
+    const results = await Promise.all([...inFlight]);
+    return results.every(Boolean);
   }
 
   const onClick = (e) => {
@@ -689,15 +708,20 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
       return;
     }
     if (c.dataset?.mod && c.dataset?.key) {
-      const k = `${c.dataset.mod}:${c.dataset.key}`;
-      clearTimeout(settingTimers.get(k));
-      settingTimers.delete(k);
+      dirtyControls.delete(c);
       commitSetting(c.dataset.mod, c.dataset.key, c);
     }
   };
 
+  const onInput = (e) => {
+    const c = e.target;
+    if (c?.dataset?.mod && c?.dataset?.key) dirtyControls.add(c);
+  };
+
   host.addEventListener('click', onClick);
   host.addEventListener('change', onChange);
+  host.addEventListener('input', onInput);
+  ctx?.beforePlay?.(flush);
 
   const offStore = ctx?.on?.((_s, why) => {
     if (['app', 'game', 'task', 'setup'].includes(why)) drawAll();
@@ -718,10 +742,10 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
   return {
     dispose() {
       disposed = true;
-      for (const timer of settingTimers.values()) clearTimeout(timer);
-      settingTimers.clear();
+      dirtyControls.clear();
       host.removeEventListener('click', onClick);
       host.removeEventListener('change', onChange);
+      host.removeEventListener('input', onInput);
       offStore?.();
     },
   };

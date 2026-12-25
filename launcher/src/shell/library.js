@@ -194,7 +194,17 @@ export function mountLibrary(host, router, makeCtx) {
       const g = getGames().find((x) => x.id === id);
       if (!g) return;
       const p = g.primary(makeCtx().state, router.modeOf(id));
-      if (!p.disabled && typeof p.action === 'function') p.action(makeCtx(g));
+      if (!p.disabled && typeof p.action === 'function') {
+        if (p.play && typeof router.runBeforePlay === 'function') {
+          router.runBeforePlay().then((ok) => {
+            if (!ok) return;
+            const fresh = g.primary(makeCtx().state, router.modeOf(id));
+            if (!fresh.disabled && typeof fresh.action === 'function') fresh.action(makeCtx(g));
+          });
+        } else {
+          p.action(makeCtx(g));
+        }
+      }
       return;
     }
     const flt = e.target.closest('[data-lib-filter]');

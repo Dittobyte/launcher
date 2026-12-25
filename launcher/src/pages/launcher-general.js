@@ -100,7 +100,7 @@ export function mountGeneral(host, ctx) {
       : '';
 
     const html = [
-      row(t('Updates'), updBtns, { detail: status }),
+      row(t('Launcher updates'), updBtns, { detail: status }),
       row(t('Update channel'), `<div class="ls-picker">${pickerHtml()}</div>`, { detail: note }),
       experimentalRow,
     ].join('');

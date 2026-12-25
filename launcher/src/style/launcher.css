@@ -1,6 +1,11 @@
 /* Launcher settings page (General, Account, Steam, About) and Sign in sub-view. */
 /* Uses only Marquee tokens from tokens.css. */
 
+.ls-layout[hidden],
+#ls-sub-host[hidden] {
+  display: none;
+}
+
 .ls-layout {
   display: grid;
   grid-template-columns: 170px minmax(0, 1fr);

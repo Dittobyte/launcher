@@ -1,4 +1,4 @@
-// Save backups: the question and the actions behind Settings > Saves > Backups (savebackup.rs). The list of copies and the restore are
+// Save backups: the question and the actions behind Saves > Backups (savebackup.rs). The list of copies and the restore are
 // shown here; the on/off setting and the interval are plain pkp.ini keys ([backup] interval_minutes, keep) drawn by the settings schema.
 import { api } from '../api.js';
 import { confirm, errText, esc, toast } from '../ui.js';

@@ -335,9 +335,9 @@ function mount(pageMod, game, params = {}) {
   check(host.textContent.includes('Finish update'), 'Zonith stale shows Finish update card');
   check(zonith.status(store.state).text === 'Finish update', 'Zonith stale status says Finish update');
 
-  // Running
+  // Running (E26: no redundant running block above release notes while the game simply runs)
   store.patch({ zonith: { ...baseZ, running: true } }, 'zonith');
-  check(host.textContent.includes('The game is running.'), 'Zonith running shows banner');
+  check(!host.textContent.includes('The game is running.') && zonith.status(store.state).text === 'Running', 'Zonith running omits Overview banner while status says Running');
 
   // Offline (uninstalled)
   store.patch({ zonith: { ...baseZ, installed: null, game: null, latest: null, releases: [], release_error: 'offline' } }, 'zonith');
@@ -411,9 +411,9 @@ function mount(pageMod, game, params = {}) {
   store.patch({ crest: { ...baseC, prepare: { state: 'error', pct: null, message: 'No exefs', kind: 'input' } } }, 'crest');
   check(host.textContent.includes('Crest could not use your game files.') && host.textContent.includes('No exefs'), 'Crest prepare input error shown');
 
-  // Running
+  // Running (E26: no redundant running block above release notes while the game simply runs)
   store.patch({ crest: { ...baseC, prepare: null, running: true } }, 'crest');
-  check(host.textContent.includes('The game is running.'), 'Crest running shows banner');
+  check(!host.textContent.includes('The game is running.') && crest.status(store.state).text === 'Running', 'Crest running omits Overview banner while status says Running');
 
   // Unsupported
   store.patch({ crest: { ...baseC, supported: false, installed: null, dump: '', host: null, running: false } }, 'crest');

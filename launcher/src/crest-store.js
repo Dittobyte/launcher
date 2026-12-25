@@ -28,7 +28,8 @@ async function onPrepare(p) {
 }
 
 function onGame(p) {
-  set({ crest: { ...crest(), running: p.state === 'running' } });
+  const clearErr = p.state === 'running' && store.state.crestPlayError ? { crestPlayError: null } : {};
+  set({ ...clearErr, crest: { ...crest(), running: p.state === 'running' } });
   if (p.state !== 'exited') return;
   if (p.setup) toast(t('Crest needs Set up again for this processor.'), 'error');
   else if (p.message) toast(p.message, 'error');
@@ -53,6 +54,7 @@ export const crestStore = {
   async start() {
     store.state.crest = null;
     store.state.crestStarting = false;
+    store.state.crestPlayError = null;
     const on = (event, fn) => listen(event, (ev) => fn(ev.payload)).catch((e) => console.error(event, e));
     await Promise.all([on('crest-progress', onProgress), on('crest-prepare', onPrepare), on('crest-game', onGame)]);
     await crestStore.refresh();
@@ -75,10 +77,14 @@ export const crestStore = {
   download: () => click(() => api.crestDownload()),
   cancel: () => api.crestCancel().catch((e) => toast(errText(e), 'error')),
   prepare: () => click(() => api.crestPrepare()),
-  play: () => click(() => api.crestPlay().catch((e) => {
-    crestStore.refresh({ check: true });   // the game's files changed since the last look
-    throw e;
-  })),
+  play: () => click(() => {
+    set({ crestPlayError: null });
+    return api.crestPlay().catch((e) => {
+      set({ crestPlayError: errText(e) });
+      crestStore.refresh({ check: true });   // the game's files changed since the last look
+      throw e;
+    });
+  }),
 
   /** Asks for the game files (`kind`: 'folder' or 'package'), records them and asks Crest's launcher about them. */
   chooseDump: (kind) => click(async () => {

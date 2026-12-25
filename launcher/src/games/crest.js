@@ -32,10 +32,12 @@ export const crest = {
   colour: '#5a3f94',
   colourSoft: '#f1e2ff',
   art: {
-    heroUrl: HERO?.url ?? null,
+    hero: HERO?.url ?? null,
     heroArtist: HERO?.artist ?? '',
     heroPosition: '50% 22%',
     cardPosition: '33% 50%',
+    griddbGame: LOOKS.crest.griddbGame,
+    curated: { bg: LOOKS.crest.arts },
     motif: 2,
   },
   kind: t('Tactical role-playing'),

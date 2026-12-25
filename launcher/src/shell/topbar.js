@@ -3,14 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { t } from '../i18n.js';
 import { activeTasks, getGames } from '../games/index.js';
 import { dittoMark, esc, icon } from '../ui/index.js';
-
-function gameTile(g) {
-  if (g.icon) {
-    return `<span class="q"><img src="${esc(g.icon)}" alt="" /></span>`;
-  }
-  const initial = esc(g.name.slice(0, 1).toUpperCase());
-  return `<span class="q"><span class="q-fallback" style="background:${esc(g.colour)}">${initial}</span></span>`;
-}
+import { renderTopbarIcon } from './art.js';
 
 export function mountTopbar(host, router) {
   host.innerHTML = `
@@ -36,7 +29,7 @@ export function mountTopbar(host, router) {
   function buildSwitcher(games, many) {
     sws.classList.toggle('many', many);
     const items = games.map((g) => `<button type="button" data-top-game="${esc(g.id)}" data-focus-key="top-game:${esc(g.id)}" title="${esc(g.name)}">
-      ${gameTile(g)}
+      <span class="q-slot" data-top-icon="${esc(g.id)}">${renderTopbarIcon(g)}</span>
       <span class="nm">${esc(g.name)}</span>
       <span class="num up" data-top-pct hidden></span>
       <i class="dot" data-top-dot hidden aria-hidden="true"></i>
@@ -146,5 +139,12 @@ export function mountTopbar(host, router) {
     syncMax();
   }
 
-  return { update };
+  function refreshArt() {
+    for (const g of getGames()) {
+      const slot = sws.querySelector(`[data-top-icon="${CSS.escape(g.id)}"]`);
+      if (slot) slot.innerHTML = renderTopbarIcon(g);
+    }
+  }
+
+  return { update, refreshArt };
 }

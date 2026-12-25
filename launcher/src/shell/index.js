@@ -4,7 +4,7 @@ import { defaultGame, getGame } from '../games/index.js';
 import { store } from '../store.js';
 import { crestStore } from '../crest-store.js';
 import { startGamepadNav } from '../gamepad-nav.js';
-import { onArtLoaded } from './art.js';
+import { loadPictures, onArtLoaded } from './art.js';
 import { mountGameView } from './game-view.js';
 import { mountHints } from './hints.js';
 import { mountLibrary } from './library.js';
@@ -67,7 +67,10 @@ export async function startShell() {
 
   router.subscribe((_route, meta) => renderAll(meta));
   store.subscribe(() => renderAll({}));
-  onArtLoaded(() => screenCtrl?.refreshArt?.(store.state));
+  onArtLoaded(() => {
+    topbar.refreshArt();
+    screenCtrl?.refreshArt?.(store.state);
+  });
 
   // Global keyboard shortcuts (Escape goes back; arrow keys move across tab/segment/library rows)
   document.addEventListener('keydown', (e) => {
@@ -113,8 +116,11 @@ export async function startShell() {
     play: () => document.querySelector('[data-hero-play="play"]:not(:disabled)')?.click(),
   });
 
-  // Load saved last game (non-blocking if backend fails)
-  const saved = await api.getConfig().then((c) => c?.game, () => '');
+  // Load saved last game and player pictures (non-blocking if backend fails)
+  const [saved] = await Promise.all([
+    api.getConfig().then((c) => c?.game, () => ''),
+    loadPictures(),
+  ]);
   if (saved && getGame(saved)) router.setLastGameId(saved);
 
   // Dev URL query routing (?g=recompia&v=overview&m=coop&sub=versions&pad=1)

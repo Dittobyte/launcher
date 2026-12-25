@@ -4,7 +4,7 @@ import { t } from '../i18n.js';
 import { getGame } from '../games/index.js';
 import * as launcherSettings from '../pages/launcher-settings.js';
 import { button, errText, esc, icon, segmented } from '../ui/index.js';
-import { renderStageArt } from './art.js';
+import { heroObjectPosition, renderStageArt, renderStageTitle } from './art.js';
 import { dismissNotice, raiseNotice } from './notices.js';
 import { store } from '../store.js';
 
@@ -71,9 +71,10 @@ export function mountGameView(host, router) {
     host.innerHTML = `
       <header class="stage" id="stage" style="--c:${esc(game.colour)};view-transition-name:v-${esc(game.id)}">
         <div id="stage-art-slot">${renderStageArt(game, { off: !game.installed(state) && !game.task(state) })}</div>
+        <button type="button" class="btn stage-pics-btn" id="stage-pics-btn" data-open-pictures data-focus-key="stage-pictures" aria-label="${esc(t('Change pictures'))}" title="${esc(t('Change pictures'))}">${icon('image')}</button>
         <div class="stage-tx">
           <div class="stage-tx-inner">
-            <h1>${esc(game.name)}</h1>
+            <div id="stage-title-slot">${renderStageTitle(game)}</div>
             <span class="stage-meta num" id="stage-meta"></span>
           </div>
         </div>
@@ -113,6 +114,13 @@ export function mountGameView(host, router) {
 
     const artEl = host.querySelector('#stage-art-slot .stage-art');
     if (artEl) artEl.classList.toggle('off', !game.installed(state) && !game.task(state));
+    const heroImg = host.querySelector('#stage-art-slot .stage-hero');
+    if (heroImg) heroImg.style.objectPosition = heroObjectPosition(game, { slim });
+
+    const picsBtn = host.querySelector('#stage-pics-btn');
+    if (picsBtn) picsBtn.hidden = slim || !game.installed(state) || !game.pages?.pictures;
+
+    patchHtml(host.querySelector('#stage-title-slot'), renderStageTitle(game));
 
     const metaEl = host.querySelector('#stage-meta');
     if (metaEl) {
@@ -217,7 +225,7 @@ export function mountGameView(host, router) {
         mod = entry?.mod ?? null;
         subTitle = route.subpage.params?.title || route.subpage.params?.name || entry?.title || route.subpage.id;
         const parentTab = game.tabs(store.state, mode).find((tb) => tb.id === route.tab);
-        parentTabLabel = parentTab?.label || t('Back');
+        parentTabLabel = route.subpage.params?.backLabel || parentTab?.label || t('Back');
         mountedKey = `game:${game.id}:${route.tab}:${route.subpage.id}:${mode ?? ''}:${JSON.stringify(route.subpage.params || {})}`;
       } else if (route.tab === 'overview') {
         mod = game.overview;
@@ -301,14 +309,23 @@ export function mountGameView(host, router) {
   function refreshArt(state) {
     if (mountedView !== 'game' || !mountedGameId) return;
     const game = getGame(mountedGameId);
+    const stage = host.querySelector('#stage');
+    const slim = !!stage?.classList.contains('slim');
     const slot = host.querySelector('#stage-art-slot');
     if (game && slot) {
-      slot.innerHTML = renderStageArt(game, { off: !game.installed(state) && !game.task(state) });
+      slot.innerHTML = renderStageArt(game, { off: !game.installed(state) && !game.task(state), slim });
+    }
+    if (game) {
+      patchHtml(host.querySelector('#stage-title-slot'), renderStageTitle(game));
     }
   }
 
   // Click delegation for game bar and sub-page back button
   const onClick = (e) => {
+    if (e.target.closest('[data-open-pictures]')) {
+      router.openSubpage('pictures');
+      return;
+    }
     const backBtn = e.target.closest('[data-subpage-back]');
     if (backBtn) {
       router.back();

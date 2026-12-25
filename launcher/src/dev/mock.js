@@ -146,6 +146,94 @@ let mockDiscordPresence = false;
 let mockChannel = 'stable';
 let mockPicked = '';
 let mockTheme = params.get('usertheme') || '';   // &usertheme=<pack>/<id> starts with one of the mock packs chosen
+let mockGriddbKey = params.get('key') === '1';
+const mockPictures = { games: {} };
+let mockPicSeq = 0;
+
+function mockArtDataUrl(label, bgA, bgB, wide = true) {
+  const w = wide ? 640 : 300;
+  const h = wide ? 300 : 450;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bgA}"/><stop offset="100%" stop-color="${bgB}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/><circle cx="${Math.round(w * 0.74)}" cy="${Math.round(h * 0.56)}" r="${Math.round(Math.min(w, h) * 0.28)}" fill="#ffffff28"/><text x="24" y="${h - 24}" fill="#ffffffcc" font-family="sans-serif" font-size="22" font-weight="700">${label}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+const MOCK_PALETTES = [
+  ['#255e99', '#12294a'], ['#2a7f86', '#10353a'], ['#6b2d5c', '#2a1026'],
+  ['#9c3a26', '#3d150e'], ['#3f5e94', '#162442'], ['#4d7c4f', '#1c3322'],
+];
+
+function mockGriddbUrlToSrc(url) {
+  const hash = String(url || '').match(/[0-9a-f]{32}/)?.[0] || '00000000000000000000000000000000';
+  const idx = Number.parseInt(hash.slice(0, 2), 16) % MOCK_PALETTES.length;
+  const [a, b] = MOCK_PALETTES[idx];
+  const isCard = /\/(grid|thumb|grid_thumb)\//.test(url);
+  return mockArtDataUrl(`SteamGridDB #${idx + 1}`, a, b, !isCard);
+}
+
+function mockGriddbAssets(_game, kind, page) {
+  if (!mockGriddbKey) throw 'Add your SteamGridDB API key first.';
+  const dir = { hero: 'hero', grid: 'grid', logo: 'logo', icon: 'icon' }[kind] || 'hero';
+  const thumbDir = { hero: 'hero_thumb', grid: 'thumb', logo: 'logo_thumb', icon: 'icon_thumb' }[kind] || 'hero_thumb';
+  const base = page * 6;
+  const items = Array.from({ length: 6 }, (_, i) => {
+    const n = base + i + 1;
+    const hex = n.toString(16).padStart(2, '0').repeat(16);
+    return {
+      url: `https://cdn2.steamgriddb.com/${dir}/${hex}.png`,
+      thumb: `https://cdn2.steamgriddb.com/${thumbDir}/${hex}.jpg`,
+      artist: `Artist ${n}`,
+    };
+  });
+  return { items, more: page < 1 };
+}
+
+function mockGriddbSearch(query) {
+  if (!mockGriddbKey) throw 'Add your SteamGridDB API key first.';
+  const q = String(query || '').trim();
+  if (!q) throw 'Enter a game name to search SteamGridDB.';
+  return [
+    { id: 5303117, name: `${q}` },
+    { id: 5501959, name: `${q} (Special Edition)` },
+  ];
+}
+
+function mockGamePics(gameId) {
+  return (mockPictures.games[gameId] ??= { bg: null, card: null, logo: null, icon: null, header: 'name', bg_position: '' });
+}
+
+function mockPicturesSetFile(gameId, slot, _path) {
+  const gp = mockGamePics(gameId);
+  const [a, b] = MOCK_PALETTES[mockPicSeq++ % MOCK_PALETTES.length];
+  gp[slot] = { source: 'file', path: mockArtDataUrl(`Custom ${slot}`, a, b, slot !== 'card') };
+  return structuredClone(gp);
+}
+
+function mockPicturesSetGriddb(gameId, slot, url, artist) {
+  const gp = mockGamePics(gameId);
+  gp[slot] = { source: 'griddb', path: mockGriddbUrlToSrc(url), url, artist: artist || undefined };
+  return structuredClone(gp);
+}
+
+function mockPicturesSetLayout(gameId, header, bgPos) {
+  const gp = mockGamePics(gameId);
+  if (header) gp.header = header;
+  if (bgPos !== undefined && bgPos !== null) gp.bg_position = bgPos;
+  return structuredClone(gp);
+}
+
+function mockPicturesReset(gameId, slot) {
+  if (!slot) {
+    delete mockPictures.games[gameId];
+    return { bg: null, card: null, logo: null, icon: null, header: 'name', bg_position: '' };
+  }
+  const gp = mockGamePics(gameId);
+  gp[slot] = null;
+  return structuredClone(gp);
+}
+
+if (params.get('pics') === 'custom') {
+  mockPicturesSetGriddb('recompia', 'bg', 'https://cdn2.steamgriddb.com/hero/01010101010101010101010101010101.png', 'Artist 1');
+}
 // the theme packs (themes.rs): the two community packs the launcher carries (themes_bundled.rs; their pictures do not load here), then
 // the player's: one good pack with two themes, and one that cannot be used
 const mockPacks = [
@@ -587,7 +675,26 @@ function handle(cmd, args) {
       if (Array.isArray(args.config.world_servers)) mockWorldServers = structuredClone(args.config.world_servers);
       return null;
     case 'apply_branding': return null;
-    case 'griddb_hero': return args.url.split('/').pop();   // the window cannot load it here: the look shows its colours only
+    case 'griddb_hero': return args.url.split('/').pop();   // browser dev mode shows the finished colour + motif + logo fallback
+    case 'griddb_asset': return mockGriddbUrlToSrc(args.url);
+    case 'griddb_thumb': return mockGriddbUrlToSrc(args.url);
+    case 'griddb_has_key': return mockGriddbKey;
+    case 'griddb_set_key': {
+      const k = String(args?.key || '').trim();
+      if (!k) { mockGriddbKey = false; return null; }
+      if (!/^[A-Za-z0-9]{16,64}$/.test(k)) throw 'That is not a SteamGridDB API key: it has only letters and digits.';
+      mockGriddbKey = true;
+      return null;
+    }
+    case 'griddb_heroes': return { heroes: mockGriddbAssets(args?.game, 'hero', args?.page || 0).items, more: (args?.page || 0) < 1 };
+    case 'griddb_assets': return mockGriddbAssets(args?.game, args?.kind || 'hero', args?.page || 0);
+    case 'griddb_search': return mockGriddbSearch(args?.query || '');
+    case 'pictures_list': return structuredClone(mockPictures);
+    case 'pictures_pick_file': return 'D:/Pictures/custom-art.png';
+    case 'pictures_set_file': return mockPicturesSetFile(args?.game, args?.slot, args?.path);
+    case 'pictures_set_griddb': return mockPicturesSetGriddb(args?.game, args?.slot, args?.url, args?.artist);
+    case 'pictures_set_layout': return mockPicturesSetLayout(args?.game, args?.header, args?.bg_position);
+    case 'pictures_reset': return mockPicturesReset(args?.game, args?.slot ?? null);
     case 'list_themes': return { packs: mockPacks };
     case 'add_theme': mockPacks.push({ folder: 'added-pack', name: 'Added Pack', version: 2, error: null, community: false, themes: [{ key: 'added-pack/one', name: 'One', background: null, background_position: null, colors: { accent: '#ff8fd0', base: '#240a1c' }, logo: null, mark: null }] }); return { name: 'Added Pack', themes: 1 };
     case 'remove_theme_pack': { const i = mockPacks.findIndex((p) => p.folder === args.pack); if (mockPacks[i]?.community) throw 'A community theme comes with the launcher and cannot be removed.'; if (i >= 0) mockPacks.splice(i, 1); if (mockTheme.startsWith(`${args.pack}/`)) mockTheme = ''; return null; }

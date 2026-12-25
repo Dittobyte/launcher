@@ -2,9 +2,23 @@
 // Adding a game is adding one file in src/games/<id>.js and listing it in GAMES_LIST below.
 import { t } from '../i18n.js';
 import { mountStub } from '../pages/_stub.js';
+import * as gamePictures from '../pages/game-pictures.js';
+import * as gamePicturesBrowse from '../pages/game-pictures-browse.js';
 import { recompia } from './recompia.js';
 import { zonith } from './zonith.js';
 import { crest } from './crest.js';
+
+/** Shared sub-pages registered on every game through one helper (no per-game copies). */
+export function withSharedPages(game) {
+  return {
+    ...game,
+    pages: {
+      pictures: { title: t('Pictures'), parentTab: 'settings', mod: gamePictures },
+      'pictures-browse': { title: t('SteamGridDB'), parentTab: 'settings', mod: gamePicturesBrowse },
+      ...game.pages,
+    },
+  };
+}
 
 const BASE_GAMES = [recompia, zonith, crest];
 
@@ -59,7 +73,7 @@ function devExtraGames() {
   });
 }
 
-export const GAMES_LIST = [...BASE_GAMES, ...devExtraGames()];
+export const GAMES_LIST = [...BASE_GAMES, ...devExtraGames()].map(withSharedPages);
 
 export const getGames = () => GAMES_LIST;
 

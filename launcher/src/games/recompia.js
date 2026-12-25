@@ -1,6 +1,7 @@
 // Recompia game description for the Marquee shell.
 import markUrl from '../art/mark.png';
 import logoUrl from '../art/logo.png';
+import heroUrl from '../art/recompia-hero.webp';
 import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
 import { canUpdate, gamePhase, primaryAction } from '../action.js';
@@ -57,8 +58,9 @@ export const recompia = {
   colour: '#2f78c4',
   colourSoft: '#d9f0ff',
   art: {
-    heroUrl: null,
+    hero: heroUrl,
     heroPosition: '50% 58%',
+    slimPosition: '50% 67%',
     cardPosition: '81% 50%',
     motif: 0,
   },

@@ -29,10 +29,12 @@ export const zonith = {
   colour: '#9c3a26',
   colourSoft: '#ffe0c2',
   art: {
-    heroUrl: HERO?.url ?? null,
+    hero: HERO?.url ?? null,
     heroArtist: HERO?.artist ?? '',
     heroPosition: '50% 26%',
     cardPosition: '32% 40%',
+    griddbGame: LOOKS.zonith.griddbGame,
+    curated: { bg: LOOKS.zonith.arts },
     motif: 1,
   },
   kind: t('Open-world adventure'),

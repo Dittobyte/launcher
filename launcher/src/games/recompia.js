@@ -2,10 +2,14 @@
 import markUrl from '../art/mark.png';
 import logoUrl from '../art/logo.png';
 import heroUrl from '../art/recompia-hero.webp';
+import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
 import { canUpdate, gamePhase, primaryAction } from '../action.js';
 import { parseReleaseName } from '../markdown.js';
+import { englishFor } from '../find-model.js';
+import { builtInExtras, recompiaGroups, savesLinks } from '../settings-places.js';
+import { errText, toast } from '../ui/index.js';
 import { askCompact, compactNoticeDismissed, compactOffer, rememberCompactDismiss, store } from '../store.js';
 import { noticeOwed, remember300Keep, remembered300, select300Files } from '../update-300.js';
 import { needsPasskey, welcomeAtStart } from '../cloud-signin-model.js';
@@ -439,6 +443,217 @@ export const recompia = {
         onDismiss: () => rememberSkip(true),
       });
     }
+    return out;
+  },
+
+  checkUpdates() {
+    return store.refreshNews(true);
+  },
+
+  async loadFindData(s) {
+    if (!this.installed(s)) return { mods: [] };
+    try {
+      const view = await api.modsList({});
+      return { mods: Array.isArray(view?.mods) ? view.mods : [] };
+    } catch {
+      return { mods: [] };
+    }
+  },
+
+  findEntries(s, data = {}) {
+    const installed = this.installed(s);
+    const out = [];
+    const name = this.name;
+    const addPage = (id, title, enTitle, icon, keywords, run) => out.push({
+      id: `recompia:page:${id}`,
+      kind: 'page',
+      gameId: 'recompia',
+      title,
+      enTitle,
+      subtitle: name,
+      enSubtitle: name,
+      keywords,
+      icon,
+      harmless: false,
+      run,
+    });
+    const addAction = (id, title, enTitle, icon, keywords, run) => out.push({
+      id: `recompia:action:${id}`,
+      kind: 'action',
+      gameId: 'recompia',
+      title,
+      enTitle,
+      subtitle: `${name} · ${t('Action')}`,
+      enSubtitle: `${name} Action`,
+      keywords,
+      icon,
+      badge: t('Action'),
+      harmless: true,
+      run,
+    });
+
+    // Pages & sub-pages
+    if (installed) {
+      addPage('mods', t('Mods'), 'Mods', 'puzzle', 'modtopia installed extras', (ctx) => ctx.openGame('recompia', { tab: 'mods' }));
+      addPage('mods-browse', t('Browse mods'), 'Browse mods', 'puzzle', 'modtopia hub catalog download', (ctx) => ctx.openGame('recompia', { subpage: 'mods-browse' }));
+      addPage('saves', t('Saves'), 'Saves', 'save', 'profiles backups import', (ctx) => { ctx.setMode?.('recompia', 'solo'); ctx.openGame('recompia', { tab: 'saves' }); });
+      addPage('save-editor', t('Save Editor'), 'Save Editor', 'pencil', 'edit save inventory items', (ctx) => { ctx.setMode?.('recompia', 'solo'); ctx.openGame('recompia', { subpage: 'save-editor' }); });
+      addPage('achievements', t('Achievements'), 'Achievements', 'trophy', 'trophies community', (ctx) => ctx.openGame('recompia', { subpage: 'achievements' }));
+      addPage('repair', t('Repair and reset'), 'Repair and reset', 'wrench', 'fix troubleshoot cache reset', (ctx) => ctx.openGame('recompia', { subpage: 'repair' }));
+      addPage('pictures', t('Pictures'), 'Pictures', 'image', 'art background hero logo icon steamgriddb', (ctx) => ctx.openGame('recompia', { subpage: 'pictures' }));
+      addPage('worlds', t('Worlds'), 'Worlds', 'globe', 'co-op coop multiplayer host server', (ctx) => { ctx.setMode?.('recompia', 'coop'); ctx.openGame('recompia', { tab: 'overview' }); });
+      addPage('link-play', t('Link Play'), 'Link Play', 'link', 'co-op coop lan relay multiplayer', (ctx) => { ctx.setMode?.('recompia', 'coop'); ctx.openGame('recompia', { subpage: 'link-play' }); });
+      addPage('world-new', t('New world'), 'New world', 'plus', 'co-op coop create server', (ctx) => { ctx.setMode?.('recompia', 'coop'); ctx.openGame('recompia', { subpage: 'world-new' }); });
+      addPage('world-join', t('Join a world'), 'Join a world', 'users', 'co-op coop friend invite server id', (ctx) => { ctx.setMode?.('recompia', 'coop'); ctx.openGame('recompia', { subpage: 'world-join' }); });
+    }
+    addPage('settings', t('Settings'), 'Settings', 'sliders-horizontal', 'display graphics audio controls files', (ctx) => ctx.openGame('recompia', { tab: 'settings' }));
+    addPage('versions', t('Versions'), 'Versions', 'clock', 'builds releases rollback channel changelog', (ctx) => ctx.openGame('recompia', { subpage: 'versions' }));
+    addPage('setup', t('Choose your game files'), 'Choose your game files', 'folder-open', 'dump nsp nup setup files', (ctx) => ctx.openGame('recompia', { subpage: 'setup' }));
+
+    // Every Recompia Settings row across all 5 groups (settings-places.js)
+    const settingsWord = t('Settings');
+    for (const g of recompiaGroups()) {
+      const enGrp = englishFor(g.label) || g.label;
+      for (const sg of g.subgroups) {
+        const enSub = sg.title ? (englishFor(sg.title) || sg.title) : '';
+        for (let i = 0; i < sg.rows.length; i++) {
+          const r = sg.rows[i];
+          if (r.type === 'note' || !r.label) continue;
+          const notes = [];
+          for (let j = i + 1; j < sg.rows.length && sg.rows[j].type === 'note'; j++) {
+            try {
+              const txt = sg.rows[j].note?.({})?.text;
+              if (txt) notes.push(txt, englishFor(txt));
+            } catch { /* ignore env-dependent note */ }
+          }
+          out.push({
+            id: `recompia:setting:${r.id}`,
+            kind: 'setting',
+            gameId: 'recompia',
+            title: r.label,
+            enTitle: englishFor(r.label) || r.label,
+            subtitle: `${name} · ${settingsWord} · ${g.label}`,
+            enSubtitle: `${name} Settings ${enGrp} ${enSub}`.trim(),
+            keywords: [sg.title, r.id.replace(/_/g, ' '), ...notes].filter(Boolean).join(' '),
+            icon: 'sliders-horizontal',
+            harmless: false,
+            run: (ctx) => ctx.openGame('recompia', { tab: 'settings', params: { row: r.id } }),
+          });
+        }
+      }
+    }
+
+    // Built-in extras (Mods > Built in)
+    if (installed) {
+      for (const { row: r, notes } of builtInExtras()) {
+        if (!r.label) continue;
+        const noteText = notes.map((n) => {
+          try { const tx = n.note?.({})?.text || ''; return `${tx} ${englishFor(tx)}`.trim(); } catch { return ''; }
+        }).filter(Boolean).join(' ');
+        out.push({
+          id: `recompia:extra:${r.id}`,
+          kind: 'setting',
+          gameId: 'recompia',
+          title: r.label,
+          enTitle: englishFor(r.label) || r.label,
+          subtitle: `${name} · ${t('Mods')} · ${t('Built in')}`,
+          enSubtitle: `${name} Mods Built in Gameplay`,
+          keywords: `${r.id.replace(/_/g, ' ')} ${noteText}`.trim(),
+          icon: 'puzzle',
+          harmless: false,
+          run: (ctx) => ctx.openGame('recompia', { tab: 'mods', params: { row: r.id } }),
+        });
+      }
+
+      // Saves rows (open Saves tab and focus the section/row; never run destructive actions directly)
+      for (const item of savesLinks()) {
+        out.push({
+          id: `recompia:saves:${item.id}`,
+          kind: 'setting',
+          gameId: 'recompia',
+          title: item.label,
+          enTitle: englishFor(item.label) || item.label,
+          subtitle: `${name} · ${t('Saves')}`,
+          enSubtitle: `${name} Saves`,
+          keywords: `${item.keywords({})} ${item.detail({})}`,
+          icon: 'save',
+          harmless: false,
+          run: (ctx) => {
+            ctx.setMode?.('recompia', 'solo');
+            ctx.openGame('recompia', { tab: 'saves', params: { section: item.section, row: item.id } });
+          },
+        });
+      }
+      out.push({
+        id: 'recompia:saves:restore',
+        kind: 'page',
+        gameId: 'recompia',
+        title: t('Restore a backup'),
+        enTitle: 'Restore a backup',
+        subtitle: `${name} · ${t('Saves')}`,
+        enSubtitle: `${name} Saves Backups`,
+        keywords: 'backup restore rollback save',
+        icon: 'rotate-ccw',
+        harmless: false,
+        run: (ctx) => {
+          ctx.setMode?.('recompia', 'solo');
+          ctx.openGame('recompia', { tab: 'saves', params: { section: 'backups' } });
+        },
+      });
+
+      // Harmless Saves & Recompia actions (safe to run directly)
+      addAction('backup-now', t('Back up now'), 'Back up now', 'save', 'backup save copy snapshot', async () => {
+        try {
+          const r = await api.backupNow();
+          if (r.result === 'made') {
+            toast(t('Backup made'), 'ok');
+            store.notifyActivity({ kind: 'backup', gameId: 'recompia', tone: 'ok', title: t('Backup made') });
+          } else if (r.result === 'unchanged') {
+            toast(t('Nothing has changed since the last backup'), 'ok');
+          } else {
+            toast(t('There is no save to back up yet'), 'ok');
+          }
+        } catch (e) {
+          toast(errText(e), 'error');
+        }
+      });
+      addAction('open-mods-dir', t('Open mods folder'), 'Open mods folder', 'folder-open', 'mods directory explorer', () => {
+        api.openModsDir().catch((e) => toast(errText(e), 'error'));
+      });
+      addAction('open-save-dir', t('Open save folder'), 'Open save folder', 'folder-open', 'saves directory explorer', () => {
+        api.openSaveDir().catch((e) => toast(errText(e), 'error'));
+      });
+      addAction('open-backup-dir', t('Open backups folder'), 'Open backups folder', 'folder-open', 'backups directory explorer', () => {
+        api.openBackupDir().catch((e) => toast(errText(e), 'error'));
+      });
+      addAction('open-game-dir', t('Open game folder'), 'Open game folder', 'folder-open', 'install directory pkp.exe', () => {
+        api.openGameDir().catch((e) => toast(errText(e), 'error'));
+      });
+
+      // Installed mods
+      for (const m of data.mods ?? []) {
+        const modName = m.name || m.id;
+        out.push({
+          id: `recompia:mod:${m.id}`,
+          kind: 'mod',
+          gameId: 'recompia',
+          title: modName,
+          enTitle: modName,
+          subtitle: `${name} · ${t('Mods')}`,
+          enSubtitle: `${name} Mods`,
+          keywords: [m.id, m.author || '', m.description || '', m.version || ''].filter(Boolean).join(' '),
+          icon: 'puzzle',
+          badge: m.enabled ? t('On') : t('Off'),
+          harmless: false,
+          run: (ctx) => ctx.openGame('recompia', { tab: 'mods', params: { mod: m.id } }),
+        });
+      }
+    }
+
+    addAction('open-setup-log', t('Open setup log'), 'Open setup log', 'file-text', 'setup.log diagnostics log', () => {
+      api.openSetupLog().catch((e) => toast(errText(e), 'error'));
+    });
+
     return out;
   },
 

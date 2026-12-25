@@ -430,7 +430,8 @@ export function buildFindEntries(games, state, { extras = {}, shellActions = {} 
     });
 
     if (typeof g.findEntries === 'function') {
-      const gameItems = g.findEntries(state, extras) || [];
+      const gameData = extras && typeof extras === 'object' && g.id in extras ? extras[g.id] : extras;
+      const gameItems = g.findEntries(state, gameData) || [];
       for (const item of gameItems) entries.push(item);
     } else if (typeof g.tabs === 'function') {
       for (const tb of g.tabs(state)) {

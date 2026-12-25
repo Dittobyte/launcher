@@ -1,11 +1,13 @@
 // Crest game description for the Marquee shell.
 import markUrl from '../art/crest-mark.png';
 import logoUrl from '../art/crest-logo.png';
-import { t } from '../i18n.js';
+import { api } from '../api.js';
+import { language, t } from '../i18n.js';
 import { LOOKS } from '../games.js';
 import { crestStore } from '../crest-store.js';
-import { busy, crestTask, heroAction, playable, updateAction } from '../crest-model.js';
+import { busy, crestTask, fieldsOf, heroAction, playable, textOf, updateAction } from '../crest-model.js';
 import { sizeLine, versionOf } from '../release-model.js';
+import { errText, toast } from '../ui/index.js';
 import * as overview from '../pages/crest-overview.js';
 import * as notes from '../pages/crest-notes.js';
 import * as settings from '../pages/crest-settings.js';
@@ -148,6 +150,127 @@ export const crest = {
 
   notices() {
     return [];
+  },
+
+  checkUpdates() {
+    return crestStore.refresh({ refresh: true });
+  },
+
+  async loadFindData(s) {
+    if (!this.installed(s)) return { settings: null };
+    try {
+      const settings = await api.crestSettings();
+      return { settings };
+    } catch {
+      return { settings: null };
+    }
+  },
+
+  findEntries(s, data = {}) {
+    const installed = this.installed(s);
+    const out = [];
+    const name = this.name;
+    out.push({
+      id: 'crest:page:notes',
+      kind: 'page',
+      gameId: 'crest',
+      title: `${name}: ${t('Releases')}`,
+      enTitle: `${name} Releases`,
+      subtitle: name,
+      enSubtitle: name,
+      keywords: 'changelog what changed versions',
+      icon: 'newspaper',
+      harmless: false,
+      run: (ctx) => ctx.openGame('crest', { subpage: 'notes' }),
+    });
+    if (!installed) return out;
+
+    out.push(
+      {
+        id: 'crest:page:settings',
+        kind: 'page',
+        gameId: 'crest',
+        title: `${name}: ${t('Settings')}`,
+        enTitle: `${name} Settings`,
+        subtitle: name,
+        enSubtitle: name,
+        keywords: 'options config files',
+        icon: 'sliders-horizontal',
+        harmless: false,
+        run: (ctx) => ctx.openGame('crest', { tab: 'settings' }),
+      },
+      {
+        id: 'crest:page:pictures',
+        kind: 'page',
+        gameId: 'crest',
+        title: `${name}: ${t('Pictures')}`,
+        enTitle: `${name} Pictures`,
+        subtitle: name,
+        enSubtitle: name,
+        keywords: 'art background logo icon steamgriddb',
+        icon: 'image',
+        harmless: false,
+        run: (ctx) => ctx.openGame('crest', { subpage: 'pictures' }),
+      },
+      {
+        id: 'crest:setting:files',
+        kind: 'setting',
+        gameId: 'crest',
+        title: `${name}: ${t('Game files')}`,
+        enTitle: `${name} Game files`,
+        subtitle: `${name} · ${t('Settings')} · ${t('Files')}`,
+        enSubtitle: `${name} Settings Files`,
+        keywords: 'dump nup setup again install folder',
+        icon: 'folder',
+        harmless: false,
+        run: (ctx) => ctx.openGame('crest', { tab: 'settings', params: { tab: '__files__' } }),
+      },
+      {
+        id: 'crest:action:open-dir',
+        kind: 'action',
+        gameId: 'crest',
+        title: `${name}: ${t('Open folder')}`,
+        enTitle: `${name} Open folder`,
+        subtitle: `${name} · ${t('Action')}`,
+        enSubtitle: `${name} Action`,
+        keywords: 'install folder directory',
+        icon: 'folder-open',
+        badge: t('Action'),
+        harmless: true,
+        run: () => api.crestOpenDir().catch((e) => toast(errText(e), 'error')),
+      },
+    );
+
+    // Every Crest setting described by Crest's --describe-settings document (when available)
+    const desc = data?.settings?.description;
+    if (desc?.sections?.length) {
+      const exe = s.crest?.host?.paths?.exe ?? '';
+      const native = !!exe && !/\.exe$/i.test(exe);
+      for (const sec of desc.sections) {
+        const tabLabel = textOf(sec.tab ?? sec.title, language);
+        const enTab = textOf(sec.tab ?? sec.title, 'en');
+        for (const f of fieldsOf(sec, { native })) {
+          const label = textOf(f.label, language);
+          const enLabel = textOf(f.label, 'en');
+          const help = textOf(f.help, language);
+          const enHelp = textOf(f.help, 'en');
+          out.push({
+            id: `crest:setting:${f.id}`,
+            kind: 'setting',
+            gameId: 'crest',
+            title: label || enLabel || f.id,
+            enTitle: enLabel || label || f.id,
+            subtitle: `${name} · ${t('Settings')} · ${tabLabel}`,
+            enSubtitle: `${name} Settings ${enTab}`,
+            keywords: [help, enHelp, f.id.replace(/[._-]/g, ' ')].filter(Boolean).join(' '),
+            icon: 'sliders-horizontal',
+            harmless: false,
+            run: (ctx) => ctx.openGame('crest', { tab: 'settings', params: { tab: tabLabel, field: f.id } }),
+          });
+        }
+      }
+    }
+    return out;
   },
 
   overview,

@@ -101,7 +101,7 @@ function setupOrStatusSection(s, preflight) {
         <div class="alert-block" role="alert">
           <div class="alert-head">${icon('circle-x')}<h2>${esc(t('The launcher is not answering'))}</h2></div>
           <p class="alert-detail selectable">${esc(s.loadError)}</p>
-          <div class="acts">${button(t('Try again'), { variant: 'primary', icon: 'refresh-cw', attrs: { 'data-ov': 'refresh' } })}</div>
+          <div class="acts">${button(t('Try again'), { icon: 'refresh-cw', attrs: { 'data-ov': 'refresh' } })}</div>
         </div>
       </section>`;
     }
@@ -227,7 +227,7 @@ function releaseSection(s) {
   const { version, build } = parseReleaseName(target.name, target.tag);
   const dateStr = formatDate(target.date);
   const heading = upd ? t('New in {version}', { version: version || upd.tag }) : t('What changed');
-  const lines = highlights(target.body, 5);
+  const lines = highlights(target.body, 3);
   const metaParts = [version && !upd ? version : '', build, dateStr].filter(Boolean);
 
   return `<section>
@@ -288,6 +288,17 @@ function runningBanner(s) {
   </div>`;
 }
 
+// Module-level cache of async facts so returning from a sub-page renders synchronously and restores focus at once.
+const cachedMeta = {
+  profiles: null,
+  playTimes: null,
+  mods: null,
+  backups: null,
+  achievements: null,
+  online: null,
+  coop: { worlds: null, status: null, setup: null },
+};
+
 export function render(host, ctx) {
   const mode = ctx?.mode || 'solo';
 
@@ -311,13 +322,8 @@ export function render(host, ctx) {
   const meta = {
     preflight: null,
     preflightKind: '',
-    profiles: null,
-    playTimes: null,
-    mods: null,
-    backups: null,
-    achievements: null,
-    online: null,
-    coop: { worlds: null, status: null, setup: null },
+    ...cachedMeta,
+    coop: { ...cachedMeta.coop },
   };
   let liveKind = '';
   let alive = true;
@@ -329,8 +335,8 @@ export function render(host, ctx) {
       api.profilesPlayTime().catch(() => null),
     ]).then(([profiles, times]) => {
       if (!alive) return;
-      meta.profiles = profiles;
-      meta.playTimes = times;
+      meta.profiles = cachedMeta.profiles = profiles;
+      meta.playTimes = cachedMeta.playTimes = times;
       if (profiles && times && times[profiles.active] != null) {
         if (store.state.recompiaPlayTime !== times[profiles.active]) {
           store.patch({ recompiaPlayTime: times[profiles.active] }, 'playtime');
@@ -341,25 +347,25 @@ export function render(host, ctx) {
 
     api.modsList({ active: true }).then((m) => {
       if (!alive) return;
-      meta.mods = m;
+      meta.mods = cachedMeta.mods = m;
       drawFacts(store.state);
     }).catch(() => {});
 
     api.backupStatus().then((b) => {
       if (!alive) return;
-      meta.backups = b;
+      meta.backups = cachedMeta.backups = b;
       drawFacts(store.state);
     }).catch(() => {});
 
     api.achievementsView({ refresh: false }).then((a) => {
       if (!alive) return;
-      meta.achievements = a;
+      meta.achievements = cachedMeta.achievements = a;
       drawFacts(store.state);
     }).catch(() => {});
 
     api.readSettings().then((d) => {
       if (!alive) return;
-      meta.online = onlineOn(d?.pkp);
+      meta.online = cachedMeta.online = onlineOn(d?.pkp);
       drawFacts(store.state);
     }).catch(() => {});
 
@@ -370,7 +376,7 @@ export function render(host, ctx) {
         api.coopSetup().catch(() => null),
       ]).then(([worlds, status, setup]) => {
         if (!alive) return;
-        meta.coop = { worlds, status, setup };
+        meta.coop = cachedMeta.coop = { worlds, status, setup };
         drawBody(store.state);
       });
     }
@@ -532,7 +538,8 @@ export function render(host, ctx) {
       rows.push(`<div class="facts-row"><dt>${esc(t('Status'))}</dt><dd>${esc(ctx.game.status(s).text)}</dd></div>`);
     }
 
-    if (meta.profiles && meta.playTimes) {
+    const installed = !!kind && !['no_files', 'bad_files'].includes(kind);
+    if (installed && meta.profiles && meta.playTimes) {
       const secs = meta.playTimes[meta.profiles.active];
       if (secs != null) {
         rows.push(`<div class="facts-row"><dt>${esc(t('Time played'))}</dt><dd class="num">${esc(playTimeText(secs))}</dd></div>`);

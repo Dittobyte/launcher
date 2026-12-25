@@ -116,22 +116,37 @@ export function mountGameView(host, router) {
       metaEl.hidden = !txt;
     }
 
-    // Tabs
+    // Tabs: rebuild only when the tab list itself changes; update aria-current in place so keyboard focus stays intact.
     const tabs = game.tabs(state, mode);
     const navEl = host.querySelector('#game-nav');
-    const tabsHtml = tabs.map((tb) => {
-      const active = route.tab === tb.id;
-      return `<button type="button" data-tab="${esc(tb.id)}" data-focus-key="tab:${esc(tb.id)}"${tb.id === 'overview' ? ' data-home' : ''}${active ? ' aria-current="page"' : ''}>${esc(tb.label)}</button>`;
-    }).join('');
-    patchHtml(navEl, tabsHtml);
+    const tabSig = tabs.map((tb) => `${tb.id}:${tb.label}`).join('|');
+    if (navEl && navEl.dataset.sig !== tabSig) {
+      navEl.dataset.sig = tabSig;
+      navEl.innerHTML = tabs.map((tb) =>
+        `<button type="button" data-tab="${esc(tb.id)}" data-focus-key="tab:${esc(tb.id)}"${tb.id === 'overview' ? ' data-home' : ''}>${esc(tb.label)}</button>`,
+      ).join('');
+    }
+    if (navEl) {
+      for (const b of navEl.querySelectorAll('[data-tab]')) {
+        if (b.dataset.tab === route.tab) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      }
+    }
 
-    // Optional mode segmented switch (e.g. Solo / Co-op)
+    // Optional mode segmented switch (e.g. Solo / Co-op): shown when installed, patched in place to preserve focus.
     const modesEl = host.querySelector('#ctl-modes');
-    if (game.modes?.length) {
-      const modeHtml = segmented('game-mode', game.modes.map((m) => ({ value: m.id, label: m.label })), mode, { label: t('Mode') });
-      patchHtml(modesEl, modeHtml);
-    } else {
-      patchHtml(modesEl, '');
+    const showModes = !!(game.modes?.length && game.installed(state));
+    const modeSig = showModes ? game.modes.map((m) => `${m.id}:${m.label}`).join('|') : '';
+    if (modesEl && modesEl.dataset.sig !== modeSig) {
+      modesEl.dataset.sig = modeSig;
+      modesEl.innerHTML = showModes
+        ? segmented('game-mode', game.modes.map((m) => ({ value: m.id, label: m.label })), mode, { label: t('Mode') })
+        : '';
+    }
+    if (modesEl && showModes) {
+      for (const b of modesEl.querySelectorAll('[data-seg="game-mode"]')) {
+        b.setAttribute('aria-pressed', b.dataset.value === mode ? 'true' : 'false');
+      }
     }
 
     // Optional secondary button (e.g. Update · 0.7.1)

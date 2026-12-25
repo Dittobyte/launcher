@@ -20,9 +20,9 @@ New UI strings added in the Marquee interface that do not yet exist in `launcher
 - `Time played`
 - `Mods on`
 - `Last backup`
-- `Online`
 - `{on} of {total}`
 - `Worlds`
+- `Needs one-time setup`
 - `No worlds yet.`
 - `Co-op needs its programs set up once before hosting or joining.`
 - `Release notes are unavailable while offline.`

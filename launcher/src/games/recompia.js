@@ -88,7 +88,7 @@ export const recompia = {
   meta(s) {
     const parts = [];
     if (s.app?.version) parts.push(s.app.version);
-    if (typeof s.recompiaPlayTime === 'number' && s.recompiaPlayTime >= 0) {
+    if (this.installed(s) && typeof s.recompiaPlayTime === 'number' && s.recompiaPlayTime >= 0) {
       parts.push(playTimeText(s.recompiaPlayTime));
     }
     const kind = s.app?.readiness?.kind;

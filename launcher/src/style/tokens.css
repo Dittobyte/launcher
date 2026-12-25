@@ -91,6 +91,10 @@ img {
   display: block;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 :focus {
   outline: none;
 }

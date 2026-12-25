@@ -8,7 +8,7 @@ import { loadPictures, onArtLoaded } from './art.js';
 import { mountGameView } from './game-view.js';
 import { mountHints } from './hints.js';
 import { mountLibrary } from './library.js';
-import { createRouter } from './router.js';
+import { createRouter, takeReopenRoute } from './router.js';
 import { mountTopbar } from './topbar.js';
 
 export async function startShell() {
@@ -130,6 +130,9 @@ export async function startShell() {
   ]);
   if (saved && getGame(saved)) router.setLastGameId(saved);
 
+  const reopen = takeReopenRoute();
+  let devRouted = false;
+
   // Dev URL query routing (?g=recompia&v=overview&m=coop&sub=versions&pad=1)
   if (import.meta.env.DEV) {
     const q = new URLSearchParams(location.search);
@@ -138,14 +141,21 @@ export async function startShell() {
     const v = q.get('v') || q.get('page');
     const m = q.get('m');
     const sub = q.get('sub');
-    if (m && getGame(g || defaultGame().id)) router.setMode(g || defaultGame().id, m);
+    if (m && getGame(g || defaultGame().id)) router.setMode(g || defaultGame().id, m, { persist: false });
     if (v === 'launcher') {
       router.openLauncher(q.get('section') || '');
+      devRouted = true;
     } else if (g && getGame(g)) {
       router.openGame(g, { tab: v && v !== 'lib' ? v : 'overview', subpage: sub || null });
+      devRouted = true;
     } else if (v && v !== 'lib') {
       router.openGame(defaultGame().id, { tab: v, subpage: sub || null });
+      devRouted = true;
     }
+  }
+
+  if (!devRouted && reopen?.view === 'launcher') {
+    router.openLauncher(reopen.section || '');
   }
 
   renderAll({});

@@ -19,19 +19,54 @@ export function mountLibrary(host, router, makeCtx) {
   let cardOrderKey = '';
   let gridItemsKey = '';
 
-  function patchActionButton(btn, p, isSoft) {
-    const html = `${icon(p.icon, p.busy ? 'spin' : '')}<span>${esc(p.label)}</span>`;
+  function cardActionOf(g, state, gameMode) {
+    if (g.hasCrash?.(state)) {
+      return {
+        label: t('Open'),
+        icon: 'circle-alert',
+        disabled: false,
+        busy: false,
+        play: false,
+        action: (ctx) => ctx.openGame(g.id, { tab: 'overview', remember: true }),
+      };
+    }
+    return g.primary(state, gameMode);
+  }
+
+  function statusToneClass(tone) {
+    if (tone === 'update' || tone === 'busy') return ' up';
+    if (tone === 'error') return ' err';
+    return '';
+  }
+
+  function patchActionButton(btn, p, isSoft, { iconOnly = false, gameName = '' } = {}) {
+    const ic = icon(p.icon, p.busy ? 'spin' : '');
+    const html = iconOnly
+      ? ic
+      : p.sublabel
+        ? `${ic}<span class="btn-stack"><span class="btn-lbl">${esc(p.label)}</span><span class="btn-sub cut">${esc(p.sublabel)}</span></span>`
+        : `${ic}<span>${esc(p.label)}</span>`;
     if (btn.dataset.html !== html) {
       btn.innerHTML = html;
       btn.dataset.html = html;
     }
-    btn.classList.toggle('soft', isSoft);
+    if (!iconOnly) {
+      btn.classList.toggle('soft', isSoft);
+      btn.classList.toggle('has-sub', !!p.sublabel);
+    }
     btn.disabled = !!p.disabled;
     if (p.busy) btn.setAttribute('aria-busy', 'true');
     else btn.removeAttribute('aria-busy');
+    if (iconOnly && gameName) btn.setAttribute('aria-label', `${p.label} ${gameName}`);
     if (p.disabled && p.reason) {
       btn.title = p.reason;
       btn.setAttribute('aria-description', p.reason);
+    } else if (iconOnly) {
+      btn.title = p.label;
+      btn.removeAttribute('aria-description');
+    } else if (p.reason) {
+      btn.title = p.reason;
+      btn.removeAttribute('aria-description');
     } else {
       btn.removeAttribute('title');
       btn.removeAttribute('aria-description');
@@ -45,8 +80,9 @@ export function mountLibrary(host, router, makeCtx) {
       mode = 'cards';
       cardOrderKey = key;
       host.innerHTML = `<div class="cards" id="lib-cards">${games.map((g, i) => {
-        const st = g.status(state);
-        const p = g.primary(state, router.modeOf(g.id));
+        const gMode = router.modeOf(g.id);
+        const st = g.status(state, gMode);
+        const p = cardActionOf(g, state, gMode);
         const soft = i > 0;
         return `<article class="card" data-card="${esc(g.id)}" style="--c:${esc(g.colour)}">
           <button type="button" class="card-open" data-open-game="${esc(g.id)}" data-focus-key="lib-open:${esc(g.id)}" aria-label="${esc(t('Open {name}', { name: g.name }))}">
@@ -54,10 +90,11 @@ export function mountLibrary(host, router, makeCtx) {
           </button>
           <div class="card-ft">
             <span class="cd">${esc(g.name)}</span>
-            <span class="card-status num${st.tone === 'update' || st.tone === 'busy' ? ' up' : ''}" data-card-status>${esc(st.text)}</span>
+            <span class="card-status num${statusToneClass(st.tone)}" data-card-status>${esc(st.text)}</span>
             ${button(p.label, {
               variant: soft ? 'primary soft' : 'primary',
               icon: p.icon,
+              sublabel: p.sublabel || '',
               busy: p.busy,
               disabled: p.disabled,
               reason: p.reason,
@@ -74,13 +111,15 @@ export function mountLibrary(host, router, makeCtx) {
       const g = games[i];
       const card = host.querySelector(`[data-card="${CSS.escape(g.id)}"]`);
       if (!card) continue;
-      const st = g.status(state);
+      const gMode = router.modeOf(g.id);
+      const st = g.status(state, gMode);
       const stEl = card.querySelector('[data-card-status]');
       if (stEl) {
         stEl.textContent = st.text;
         stEl.classList.toggle('up', st.tone === 'update' || st.tone === 'busy');
+        stEl.classList.toggle('err', st.tone === 'error');
       }
-      const p = g.primary(state, router.modeOf(g.id));
+      const p = cardActionOf(g, state, gMode);
       const playBtn = card.querySelector('[data-card-play]');
       if (playBtn) patchActionButton(playBtn, p, i > 0);
       const cv = card.querySelector('.cv');
@@ -113,16 +152,18 @@ export function mountLibrary(host, router, makeCtx) {
         return;
       }
       wrap.innerHTML = `<div class="lib-grid">${filtered.map((g) => {
-        const st = g.status(state);
-        const p = g.primary(state, router.modeOf(g.id));
+        const gMode = router.modeOf(g.id);
+        const st = g.status(state, gMode);
+        const p = cardActionOf(g, state, gMode);
         return `<article class="lib-item" data-item="${esc(g.id)}">
           <button type="button" class="lib-item-open" data-open-game="${esc(g.id)}" data-focus-key="lib-open:${esc(g.id)}" aria-label="${esc(t('Open {name}', { name: g.name }))}">
             <div class="cbox" style="view-transition-name:v-${esc(g.id)}">${renderCover(g, { off: !g.installed(state) && !g.task(state) })}</div>
           </button>
           <b class="lib-item-name cut" title="${esc(g.name)}">${esc(g.name)}</b>
-          <small class="lib-item-status num cut${st.tone === 'update' || st.tone === 'busy' ? ' up' : ''}" data-item-status title="${esc(st.text)}">${esc(st.text)}</small>
+          <small class="lib-item-status num cut${statusToneClass(st.tone)}" data-item-status title="${esc(st.text)}">${esc(st.text)}</small>
           ${iconButton(p.icon, `${p.label} ${g.name}`, {
             round: true,
+            busy: p.busy,
             disabled: p.disabled,
             reason: p.reason,
             attrs: { 'data-card-play': g.id, 'data-focus-key': `lib-play:${g.id}` },
@@ -135,20 +176,20 @@ export function mountLibrary(host, router, makeCtx) {
     for (const g of filtered) {
       const item = wrap.querySelector(`[data-item="${CSS.escape(g.id)}"]`);
       if (!item) continue;
-      const st = g.status(state);
+      const gMode = router.modeOf(g.id);
+      const st = g.status(state, gMode);
       const stEl = item.querySelector('[data-item-status]');
       if (stEl) {
         stEl.textContent = st.text;
         stEl.title = st.text;
         stEl.classList.toggle('up', st.tone === 'update' || st.tone === 'busy');
+        stEl.classList.toggle('err', st.tone === 'error');
       }
-      const p = g.primary(state, router.modeOf(g.id));
+      const p = cardActionOf(g, state, gMode);
       const playBtn = item.querySelector('[data-card-play]');
-      if (playBtn) {
-        playBtn.disabled = !!p.disabled;
-        playBtn.setAttribute('aria-label', `${p.label} ${g.name}`);
-        playBtn.title = p.disabled && p.reason ? p.reason : p.label;
-      }
+      if (playBtn) patchActionButton(playBtn, p, false, { iconOnly: true, gameName: g.name });
+      const cv = item.querySelector('.cv');
+      if (cv) cv.classList.toggle('off', !g.installed(state) && !g.task(state));
     }
   }
 
@@ -193,15 +234,19 @@ export function mountLibrary(host, router, makeCtx) {
       const id = play.dataset.cardPlay;
       const g = getGames().find((x) => x.id === id);
       if (!g) return;
-      const p = g.primary(makeCtx().state, router.modeOf(id));
+      const p = cardActionOf(g, makeCtx().state, router.modeOf(id));
       if (!p.disabled && typeof p.action === 'function') {
         if (p.play && typeof router.runBeforePlay === 'function') {
           router.runBeforePlay().then((ok) => {
             if (!ok) return;
-            const fresh = g.primary(makeCtx().state, router.modeOf(id));
-            if (!fresh.disabled && typeof fresh.action === 'function') fresh.action(makeCtx(g));
+            const fresh = cardActionOf(g, makeCtx().state, router.modeOf(id));
+            if (!fresh.disabled && typeof fresh.action === 'function') {
+              if (fresh.play) router.rememberLastGame?.(id);
+              fresh.action(makeCtx(g));
+            }
           });
         } else {
+          if (p.play) router.rememberLastGame?.(id);
           p.action(makeCtx(g));
         }
       }

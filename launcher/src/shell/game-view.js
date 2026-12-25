@@ -3,7 +3,7 @@
 import { t } from '../i18n.js';
 import { getGame } from '../games/index.js';
 import * as launcherSettings from '../pages/launcher-settings.js';
-import { button, errText, esc, icon, segmented } from '../ui/index.js';
+import { button, errText, esc, icon, patchHtml, segmented } from '../ui/index.js';
 import { heroObjectPosition, renderStageArt, renderStageTitle } from './art.js';
 import { dismissNotice, raiseNotice } from './notices.js';
 import { store } from '../store.js';
@@ -106,12 +106,14 @@ export function mountGameView(host, router) {
     host.innerHTML = `<main class="bd scroll" id="view" tabindex="-1"></main>`;
   }
 
-  function patchHtml(node, html) {
-    if (!node) return;
-    if (node.dataset.html !== html) {
-      node.innerHTML = html;
-      node.dataset.html = html;
+  function barFocusFallback(preferPrimary = false) {
+    if (preferPrimary) {
+      const priBtn = host.querySelector('#ctl-primary button:not(:disabled)');
+      if (priBtn) return priBtn;
     }
+    return host.querySelector('#game-nav [aria-current="page"]')
+      || host.querySelector('#ctl-modes button[aria-pressed="true"]')
+      || host.querySelector('#view');
   }
 
   function patchGameBar(game, state, route) {
@@ -133,9 +135,9 @@ export function mountGameView(host, router) {
     const metaEl = host.querySelector('#stage-meta');
     if (metaEl) {
       const parts = game.meta(state, mode).filter(Boolean);
-      const txt = parts.join(' · ');
-      if (metaEl.textContent !== txt) metaEl.textContent = txt;
-      metaEl.hidden = !txt;
+      const html = parts.map((p) => `<span>${esc(p)}</span>`).join('<span class="meta-dot" aria-hidden="true">·</span>');
+      patchHtml(metaEl, html);
+      metaEl.hidden = !parts.length;
     }
 
     // Tabs: rebuild only when the tab list itself changes; update aria-current in place so keyboard focus stays intact.
@@ -182,9 +184,9 @@ export function mountGameView(host, router) {
         reason: sec.reason || sec.title || '',
         attrs: { 'data-ctl-secondary': '', 'data-focus-key': 'ctl-secondary' },
       });
-      patchHtml(secEl, secHtml);
+      patchHtml(secEl, secHtml, { fallback: () => barFocusFallback(true) });
     } else {
-      patchHtml(secEl, '');
+      patchHtml(secEl, '', { fallback: () => barFocusFallback(true) });
     }
 
     // Primary button
@@ -194,11 +196,12 @@ export function mountGameView(host, router) {
       && route.tab === 'overview'
       && (!route.subpage || route.subpage.id === pri.hideOnSubpage);
     if (hidePrimary) {
-      patchHtml(priEl, '');
+      patchHtml(priEl, '', { fallback: () => barFocusFallback(false) });
     } else {
       const priHtml = button(pri.label, {
         variant: 'primary',
         icon: pri.icon,
+        sublabel: pri.sublabel || '',
         busy: pri.busy,
         disabled: pri.disabled,
         reason: pri.reason,
@@ -208,7 +211,7 @@ export function mountGameView(host, router) {
           'data-hero-play': pri.play ? 'play' : '',
         },
       });
-      patchHtml(priEl, priHtml);
+      patchHtml(priEl, priHtml, { fallback: () => barFocusFallback(false) });
     }
   }
 
@@ -375,6 +378,7 @@ export function mountGameView(host, router) {
           if (!ok || token !== navToken || mountedGameId !== gameId) return;
           const fresh = game.primary?.(store.state, router.modeOf(gameId));
           if (fresh && !fresh.disabled && fresh.play) {
+            router.rememberLastGame?.(gameId);
             fresh.action(makePageCtx(game, router.route, navToken));
           }
         })

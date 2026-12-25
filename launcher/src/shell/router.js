@@ -5,6 +5,57 @@ import { store } from '../store.js';
 
 const scrollMemory = new Map();   // routeKey -> scrollTop
 const focusMemory = new Map();    // routeKey -> CSS selector to restore focus
+const MODE_STORAGE_KEY = 'dittobyte.gameModes';
+const REOPEN_STORAGE_KEY = 'dittobyte.reopenRoute';
+
+function readSavedModes() {
+  try {
+    const raw = globalThis.localStorage?.getItem(MODE_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object') return parsed;
+  } catch { /* ignore storage errors */ }
+  return {};
+}
+
+function writeSavedMode(gameId, modeId) {
+  try {
+    const all = readSavedModes();
+    all[gameId] = modeId;
+    globalThis.localStorage?.setItem(MODE_STORAGE_KEY, JSON.stringify(all));
+  } catch { /* ignore storage errors */ }
+}
+
+function reopenStorage() {
+  try {
+    return globalThis.sessionStorage ?? globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remembers a one-shot route to reopen after a page reload (e.g. changing language in Launcher settings). */
+export function setReopenRoute(spec) {
+  try {
+    const st = reopenStorage();
+    if (!st) return;
+    if (!spec) st.removeItem(REOPEN_STORAGE_KEY);
+    else st.setItem(REOPEN_STORAGE_KEY, JSON.stringify(spec));
+  } catch { /* ignore */ }
+}
+
+/** Reads and clears the one-shot reopen route, if any. */
+export function takeReopenRoute() {
+  try {
+    const st = reopenStorage();
+    const raw = st?.getItem(REOPEN_STORAGE_KEY);
+    if (!raw) return null;
+    st.removeItem(REOPEN_STORAGE_KEY);
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
 function routeKey(r) {
   if (r.view === 'library') return 'library';
@@ -110,7 +161,11 @@ export function createRouter() {
 
   function ensureMode(game) {
     if (!game?.modes?.length) return null;
-    if (!modes.has(game.id)) modes.set(game.id, game.modes[0].id);
+    if (!modes.has(game.id)) {
+      const saved = readSavedModes()[game.id];
+      const match = game.modes.some((m) => m.id === saved) ? saved : game.modes[0].id;
+      modes.set(game.id, match);
+    }
     return modes.get(game.id);
   }
 
@@ -127,6 +182,10 @@ export function createRouter() {
 
     setLastGameId(id) {
       if (getGame(id)) lastGameId = id;
+    },
+
+    rememberLastGame(id) {
+      if (getGame(id)) rememberLastGame(id);
     },
 
     modeOf(gameId) {
@@ -162,12 +221,14 @@ export function createRouter() {
       return true;
     },
 
-    setMode(gameId, modeId) {
+    setMode(gameId, modeId, { persist = true } = {}) {
       const g = getGame(gameId);
       if (!g?.modes?.some((m) => m.id === modeId)) return;
+      ensureMode(g);
       if (modes.get(gameId) === modeId) return;
       runGuarded(() => {
         modes.set(gameId, modeId);
+        if (persist) writeSavedMode(gameId, modeId);
         notify({ modeChanged: true });
       });
     },

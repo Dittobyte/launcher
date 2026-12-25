@@ -6,7 +6,7 @@ import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
 import { canUpdate, gamePhase, primaryAction } from '../action.js';
 import { parseReleaseName } from '../markdown.js';
-import { compactOffer, store } from '../store.js';
+import { askCompact, compactNoticeDismissed, compactOffer, rememberCompactDismiss, store } from '../store.js';
 import { noticeOwed, remember300Keep, remembered300, select300Files } from '../update-300.js';
 import { needsPasskey, welcomeAtStart } from '../cloud-signin-model.js';
 import { rememberSkip } from '../cloud-signin.js';
@@ -28,6 +28,18 @@ import * as worldFriend from '../pages/world-friend.js';
 import * as worldNew from '../pages/world-new.js';
 import * as worldJoin from '../pages/world-join.js';
 import { coopStore, isStopping, lastPlayTarget } from '../pages/world-state.js';
+import { allOwnWorlds, folderName } from '../pages/world-shared.js';
+
+function coopTargetName(c) {
+  if (!c?.loaded) return '';
+  const target = lastPlayTarget(c);
+  if (!target) return '';
+  if (target.kind === 'running') {
+    const match = allOwnWorlds(c).find((w) => w.path === target.path);
+    return match?.name || folderName(target.path);
+  }
+  return target.kind === 'friend' ? target.entry.name : target.world.name;
+}
 
 const GB = 2 ** 30;
 const formatGb = (bytes) => `${(bytes / GB).toFixed(bytes >= 10 * GB ? 0 : 1)} GB`;
@@ -83,6 +95,10 @@ export const recompia = {
     return ['starting', 'running', 'finishing'].includes(gamePhase(s.game));
   },
 
+  hasCrash(s) {
+    return !!(s.game?.state === 'exited' && s.game.crashed && !s.crashDismissed);
+  },
+
   slimHeader(s) {
     return isSetupFlowSlim(s);
   },
@@ -93,6 +109,9 @@ export const recompia = {
       kind: s.task.kind,
       label: s.task.label,
       pct: s.task.pct,
+      step: s.task.step,
+      steps: s.task.steps,
+      short: s.task.short,
       tab: s.task.kind === 'dlss' ? 'settings' : 'overview',
     };
   },
@@ -128,8 +147,9 @@ export const recompia = {
     ];
   },
 
-  status(s) {
+  status(s, mode) {
     if (s.task) {
+      if (s.task.short) return { text: `${s.task.label} · ${s.task.short}`, tone: 'busy' };
       const pct = s.task.pct == null ? '' : ` ${s.task.pct}%`;
       return { text: `${s.task.label}${pct}`, tone: 'busy' };
     }
@@ -138,13 +158,21 @@ export const recompia = {
     if (phase === 'starting') return { text: t('Starting'), tone: 'busy' };
     if (phase === 'finishing') return { text: t('Finishing up'), tone: 'busy' };
     if (!s.app) return { text: s.loadError ? t('Not ready') : t('Loading'), tone: s.loadError ? 'error' : 'normal' };
+    if (this.hasCrash(s)) return { text: t('Stopped unexpectedly'), tone: 'error' };
     if (s.news?.update) {
       const ver = parseReleaseName(s.news.update.name, s.news.update.tag).version;
       return { text: `${t('Update')} ${ver}`, tone: 'update' };
     }
     const kind = s.app.readiness?.kind;
     const pState = s.setup?.progress?.state;
-    if (kind === 'ready') return { text: t('Ready to play'), tone: 'normal' };
+    if (kind === 'ready') {
+      if (mode === 'coop') {
+        if (!s.coop?.loaded) coopStore.ensureLoaded();
+        const world = coopTargetName(s.coop);
+        return { text: world ? t('Co-op: {world}', { world }) : t('Co-op'), tone: 'normal' };
+      }
+      return { text: t('Ready to play'), tone: 'normal' };
+    }
     if (kind === 'no_files') return { text: t('Not set up yet'), tone: 'new' };
     if (kind === 'bad_files') return { text: t('These game files will not work'), tone: 'error' };
     if (kind === 'setup') return { text: t('Set up'), tone: 'normal' };
@@ -265,24 +293,22 @@ export const recompia = {
             action: () => {},
           };
         }
+        const runningName = coopTargetName(c);
         return {
           label: t('Join world'),
           icon: 'play',
+          sublabel: runningName,
           disabled: false,
           busy: false,
           play: true,
           action: () => coopStore.joinLocal(),
         };
       }
-      const target = lastPlayTarget(c);
-      const tip = !target
-        ? t('New world')
-        : target.kind === 'friend'
-          ? target.entry.name
-          : target.world.name;
+      const tip = coopTargetName(c) || t('New world');
       return {
         label: t('Play'),
         icon: 'play',
+        sublabel: tip,
         disabled: false,
         busy: false,
         reason: tip,
@@ -374,17 +400,18 @@ export const recompia = {
 
   notices(s, ctx) {
     const out = [];
+    const version = s.app?.version ?? '';
     const compact = compactOffer(s);
-    if (compact) {
+    if (compact && !compactNoticeDismissed(version)) {
       out.push({
         id: 'shader-compact',
         icon: 'hard-drive',
         text: t('Shader files can be packed to free {size}. Nothing is translated again.', { size: formatGb(compact.free) }),
         actionLabel: t('Free up space'),
-        action: () => store.compactShaders(),
+        action: () => askCompact(),
+        onDismiss: () => rememberCompactDismiss(version),
       });
     }
-    const version = s.app?.version ?? '';
     if (noticeOwed(s.savedBuild, remembered300(), version)) {
       out.push({
         id: 'update-300',

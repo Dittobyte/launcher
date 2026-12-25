@@ -7,15 +7,7 @@ import { LOOKS } from '../games.js';
 import { saveLogs } from '../log-bundle.js';
 import { formatDate, parseReleaseName, render as renderMarkdown } from '../markdown.js';
 import { BUG_CHOOSE_URL, DISCORD_URL, PRIVACY_URL, SOURCE_URL, pictureCredits } from '../launcher-settings-model.js';
-import { button, errText, esc, row, toast } from '../ui/index.js';
-
-function patchHtml(node, html) {
-  if (!node) return;
-  if (node.dataset.html !== html) {
-    node.innerHTML = html;
-    node.dataset.html = html;
-  }
-}
+import { button, errText, esc, patchHtml, row, toast } from '../ui/index.js';
 
 export function mountAbout(host, ctx) {
   let showNotes = false;

@@ -1,0 +1,458 @@
+// Behaviour tests for the Marquee Co-op Worlds pages (Overview, Own world, Friend's world, New world, Join a world)
+// and recompia.primary(state, 'coop'). Runs against the dev mock in plain Node.
+// Run: node scripts/test-worlds-page.mjs   (from launcher/)
+import { register } from 'node:module';
+import { webcrypto } from 'node:crypto';
+
+const LOADER_SRC = `
+const ASSET_RE = /\\.(css|png|webp|svg|jpe?g|gif|ico|woff2?)(\\?.*)?$/i;
+export async function resolve(specifier, context, nextResolve) {
+  if (ASSET_RE.test(specifier)) return { url: 'stub-asset:///' + encodeURIComponent(specifier), shortCircuit: true };
+  return nextResolve(specifier, context);
+}
+export async function load(url, context, nextLoad) {
+  if (url.startsWith('stub-asset:///') || ASSET_RE.test(url)) return { format: 'module', shortCircuit: true, source: 'export default "";' };
+  return nextLoad(url, context);
+}
+`;
+register(`data:text/javascript,${encodeURIComponent(LOADER_SRC)}`);
+
+// ---- Minimal DOM shim (same shape as test-pages-render.mjs) ----
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+const decodeHtml = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+
+function splitTopLevel(str, sep) {
+  const out = []; let depth = 0, quote = '', start = 0;
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i];
+    if (quote) { if (c === quote) quote = ''; continue; }
+    if (c === '"' || c === "'") { quote = c; continue; }
+    if (c === '[' || c === '(') depth++; else if (c === ']' || c === ')') depth--;
+    else if (depth === 0 && c === sep) { out.push(str.slice(start, i)); start = i + 1; }
+  }
+  out.push(str.slice(start));
+  return out;
+}
+
+function matchSimple(el, sel) {
+  if (!el || el.nodeType !== 1) return false;
+  let s = sel.trim();
+  if (!s || s === '*') return true;
+  for (const m of s.matchAll(/:not\(([^)]+)\)/g)) if (matchSimple(el, m[1])) return false;
+  s = s.replace(/:not\([^)]+\)/g, '');
+  if (s.includes(':disabled')) { if (!el.disabled) return false; s = s.replace(/:disabled/g, ''); }
+  if (s.includes(':enabled')) { if (el.disabled) return false; s = s.replace(/:enabled/g, ''); }
+  s = s.replace(/:(first|last|nth)-child(\([^)]*\))?/g, '').replace(/:(hover|active|visible|empty|root|checked|focus)/g, '');
+  const attrRe = /\[\s*([^\s=~|^$*\]]+)(?:\s*([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\s*\]/g;
+  for (const m of s.matchAll(attrRe)) {
+    const [, name, op, dq, sq, bare] = m;
+    const val = dq ?? sq ?? bare ?? '';
+    if (!op) { if (!el.hasAttribute(name)) return false; continue; }
+    if (!el.hasAttribute(name)) return false;
+    const got = el.getAttribute(name) ?? '';
+    if (op === '=' && got !== val) return false;
+    if (op === '^=' && !got.startsWith(val)) return false;
+    if (op === '*=' && !got.includes(val)) return false;
+  }
+  s = s.replace(attrRe, '');
+  for (const p of (s.match(/^[a-zA-Z0-9_-]+|[#.][a-zA-Z0-9_-]+/g) || [])) {
+    if (p[0] === '#') { if (el.id !== p.slice(1)) return false; }
+    else if (p[0] === '.') { if (!el.classList.contains(p.slice(1))) return false; }
+    else if (el.tagName.toLowerCase() !== p.toLowerCase()) return false;
+  }
+  return true;
+}
+
+function matchSelector(el, selector) {
+  for (const raw of splitTopLevel(selector, ',')) {
+    const s = raw.trim();
+    if (!s) continue;
+    const tokens = []; let buf = '', depth = 0, quote = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (quote) { buf += c; if (c === quote) quote = ''; continue; }
+      if (c === '"' || c === "'") { quote = c; buf += c; continue; }
+      if (c === '[' || c === '(') { depth++; buf += c; continue; }
+      if (c === ']' || c === ')') { depth--; buf += c; continue; }
+      if (depth === 0 && (c === '>' || /\s/.test(c))) { if (buf) { tokens.push(buf); buf = ''; } if (c === '>') tokens.push('>'); }
+      else buf += c;
+    }
+    if (buf) tokens.push(buf);
+    if (!tokens.length) continue;
+    let idx = tokens.length - 1;
+    if (!matchSimple(el, tokens[idx--])) continue;
+    let cur = el, ok = true;
+    while (idx >= 0) {
+      const direct = tokens[idx] === '>';
+      if (direct) idx--;
+      const target = tokens[idx--];
+      if (direct) { cur = cur.parentNode; if (!cur || !matchSimple(cur, target)) { ok = false; break; } }
+      else { let p = cur.parentNode; while (p && !matchSimple(p, target)) p = p.parentNode; if (!p) { ok = false; break; } cur = p; }
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+
+class FakeNode {
+  constructor(nodeType) { this.nodeType = nodeType; this.parentNode = null; this.childNodes = []; this._listeners = new Map(); }
+  get parentElement() { return this.parentNode?.nodeType === 1 ? this.parentNode : null; }
+  get firstChild() { return this.childNodes[0] ?? null; }
+  get isConnected() { let n = this; while (n) { if (n === globalThis.document) return true; n = n.parentNode; } return false; }
+  appendChild(c) { if (!c) return c; if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; this.childNodes.push(c); return c; }
+  removeChild(c) { const i = this.childNodes.indexOf(c); if (i >= 0) { this.childNodes.splice(i, 1); c.parentNode = null; } return c; }
+  remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+  replaceChildren(...ns) { for (const c of [...this.childNodes]) this.removeChild(c); for (const n of ns) this.appendChild(typeof n === 'string' ? new FakeText(n) : n); }
+  contains(other) { let n = other; while (n) { if (n === this) return true; n = n.parentNode; } return false; }
+  addEventListener(t, fn) { if (!this._listeners.has(t)) this._listeners.set(t, new Set()); this._listeners.get(t).add(fn); }
+  removeEventListener(t, fn) { this._listeners.get(t)?.delete(fn); }
+  dispatchEvent(ev) {
+    if (!ev.target) ev.target = this;
+    let cur = this;
+    while (cur) {
+      ev.currentTarget = cur;
+      const fns = cur._listeners.get(ev.type);
+      if (fns) for (const fn of [...fns]) fn.call(cur, ev);
+      if (!ev.bubbles || ev._stop) break;
+      cur = cur.parentNode;
+    }
+    return !ev.defaultPrevented;
+  }
+}
+class FakeText extends FakeNode {
+  constructor(t) { super(3); this.data = String(t ?? ''); }
+  get textContent() { return this.data; }
+  set textContent(v) { this.data = String(v ?? ''); }
+}
+function parseHtmlInto(parent, html) {
+  const s = String(html ?? ''), stack = [parent]; let i = 0;
+  const tagRe = /<!--[\s\S]*?-->|<\/([a-zA-Z0-9:-]+)\s*>|<([a-zA-Z0-9:-]+)((?:\s+[^<>'"=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*(\/?)>/g;
+  let m;
+  while ((m = tagRe.exec(s)) !== null) {
+    if (m.index > i) { const tx = decodeHtml(s.slice(i, m.index)); if (tx) stack[stack.length - 1].appendChild(new FakeText(tx)); }
+    i = tagRe.lastIndex;
+    if (m[0].startsWith('<!--')) continue;
+    if (m[1]) { for (let k = stack.length - 1; k > 0; k--) if (stack[k].tagName.toLowerCase() === m[1].toLowerCase()) { stack.length = k; break; } continue; }
+    const el = new FakeElement(m[2]);
+    const attrRe = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+    let am;
+    while ((am = attrRe.exec(m[3] || '')) !== null) el.setAttribute(am[1], decodeHtml(am[2] ?? am[3] ?? am[4] ?? ''));
+    stack[stack.length - 1].appendChild(el);
+    if (!m[4] && !VOID_TAGS.has(m[2].toLowerCase())) stack.push(el);
+  }
+  if (i < s.length) { const tx = decodeHtml(s.slice(i)); if (tx) stack[stack.length - 1].appendChild(new FakeText(tx)); }
+}
+class FakeElement extends FakeNode {
+  constructor(tag) {
+    super(1); this.tagName = String(tag).toUpperCase(); this._attrs = new Map(); this._style = new Map(); this._value = undefined;
+    this.scrollTop = 0; this.scrollHeight = 0; this.clientHeight = 0; this.open = false; this.returnValue = '';
+    this.style = new Proxy(this._style, { get: (t, k) => k === 'setProperty' ? (p, v) => t.set(p, String(v)) : (t.get(String(k)) ?? ''), set: (t, k, v) => { t.set(String(k), String(v)); return true; } });
+    this.dataset = new Proxy({}, {
+      get: (_t, k) => { const a = 'data-' + String(k).replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`); return this.hasAttribute(a) ? this.getAttribute(a) : undefined; },
+      set: (_t, k, v) => { const a = 'data-' + String(k).replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`); this.setAttribute(a, String(v)); return true; },
+    });
+    this.classList = {
+      _list: () => (this.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean),
+      _set: (arr) => this.setAttribute('class', arr.join(' ')),
+      contains: (c) => this.classList._list().includes(c),
+      add: (...cs) => { const set = new Set(this.classList._list()); cs.forEach((c) => c && set.add(c)); this.classList._set([...set]); },
+      remove: (...cs) => { const drop = new Set(cs); this.classList._set(this.classList._list().filter((c) => !drop.has(c))); },
+      toggle: (c, f) => { const on = f === undefined ? !this.classList.contains(c) : !!f; if (on) this.classList.add(c); else this.classList.remove(c); return on; },
+    };
+  }
+  get children() { return this.childNodes.filter((c) => c.nodeType === 1); }
+  get firstElementChild() { return this.children[0] ?? null; }
+  get id() { return this.getAttribute('id') ?? ''; }
+  set id(v) { this.setAttribute('id', v); }
+  get className() { return this.getAttribute('class') ?? ''; }
+  set className(v) { this.setAttribute('class', v); }
+  get title() { return this.getAttribute('title') ?? ''; }
+  set title(v) { this.setAttribute('title', v); }
+  get hidden() { return this.hasAttribute('hidden'); }
+  set hidden(v) { if (v) this.setAttribute('hidden', ''); else this.removeAttribute('hidden'); }
+  get disabled() { return this.hasAttribute('disabled'); }
+  set disabled(v) { if (v) this.setAttribute('disabled', ''); else this.removeAttribute('disabled'); }
+  get value() {
+    if (this._value !== undefined) return this._value;
+    if (this.tagName === 'SELECT') { const o = this.querySelector('option[selected]') || this.querySelector('option'); return o ? (o.getAttribute('value') ?? o.textContent) : ''; }
+    return this.getAttribute('value') ?? '';
+  }
+  set value(v) { this._value = String(v ?? ''); }
+  getAttribute(k) { const v = this._attrs.get(k.toLowerCase()); return v === undefined ? null : v; }
+  setAttribute(k, v) { this._attrs.set(k.toLowerCase(), String(v ?? '')); }
+  removeAttribute(k) { this._attrs.delete(k.toLowerCase()); }
+  hasAttribute(k) { return this._attrs.has(k.toLowerCase()); }
+  get textContent() { return this.childNodes.map((c) => c.textContent).join(''); }
+  set textContent(v) { this.childNodes = []; const s = String(v ?? ''); if (s) this.appendChild(new FakeText(s)); }
+  get innerHTML() { return this.childNodes.map((c) => c.nodeType === 3 ? c.data : `<${c.tagName.toLowerCase()}>${c.innerHTML}</${c.tagName.toLowerCase()}>`).join(''); }
+  set innerHTML(html) { this.childNodes = []; parseHtmlInto(this, html); }
+  matches(sel) { return matchSelector(this, sel); }
+  closest(sel) { let c = this; while (c && c.nodeType === 1) { if (c.matches(sel)) return c; c = c.parentNode; } return null; }
+  querySelectorAll(sel) { const out = []; const w = (n) => { for (const c of n.childNodes) if (c.nodeType === 1) { if (c.matches(sel)) out.push(c); w(c); } }; w(this); return out; }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
+  focus() { globalThis.document.activeElement = this; }
+  blur() { if (globalThis.document.activeElement === this) globalThis.document.activeElement = null; }
+  click() { this.dispatchEvent(new FakeEvent('click', { bubbles: true })); }
+  scrollIntoView() {}
+  showModal() { this.open = true; this.setAttribute('open', ''); }
+  close(v = '') { this.returnValue = v; this.open = false; this.removeAttribute('open'); this.dispatchEvent(new FakeEvent('close')); }
+}
+class FakeEvent {
+  constructor(type, init = {}) {
+    this.type = type; this.bubbles = !!init.bubbles; this.key = init.key || ''; this.clipboardData = init.clipboardData || null;
+    this.defaultPrevented = false; this._stop = false; this.target = null; this.currentTarget = null;
+  }
+  preventDefault() { this.defaultPrevented = true; }
+  stopPropagation() { this._stop = true; }
+}
+
+const docEl = new FakeElement('html'), bodyEl = new FakeElement('body');
+docEl.appendChild(bodyEl);
+const storageMap = new Map();
+const fakeStorage = {
+  getItem: (k) => (storageMap.has(String(k)) ? storageMap.get(String(k)) : null),
+  setItem: (k, v) => { storageMap.set(String(k), String(v)); },
+  removeItem: (k) => { storageMap.delete(String(k)); },
+  clear: () => { storageMap.clear(); },
+};
+const fakeDocument = Object.assign(new FakeNode(9), {
+  documentElement: docEl, body: bodyEl, activeElement: null,
+  createElement: (t) => new FakeElement(t),
+  getElementById: (id) => docEl.querySelector(`#${id}`),
+  querySelector: (s) => docEl.querySelector(s),
+  querySelectorAll: (s) => docEl.querySelectorAll(s),
+});
+docEl.parentNode = fakeDocument;
+fakeDocument.childNodes.push(docEl);
+const fakeWindow = {
+  document: fakeDocument,
+  location: { href: 'http://localhost:5315/', search: '', pathname: '/', hash: '', origin: 'http://localhost:5315' },
+  localStorage: fakeStorage, sessionStorage: fakeStorage,
+  navigator: { language: 'en-US', languages: ['en-US'], clipboard: { writeText: async () => {} } },
+  crypto: webcrypto,
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  HTMLElement: FakeElement, Node: FakeNode, Event: FakeEvent,
+};
+for (const [k, v] of Object.entries(fakeWindow)) Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+globalThis.window = fakeWindow;
+
+// ---- Boot mock & modules ----
+await import('../src/dev/mock.js');
+const { store } = await import('../src/store.js');
+const { recompia } = await import('../src/games/recompia.js');
+const { coopStore } = await import('../src/pages/world-state.js');
+const overviewMod = await import('../src/pages/recompia-overview.js');
+const worldMod = await import('../src/pages/recompia-world.js');
+const friendMod = await import('../src/pages/world-friend.js');
+const newMod = await import('../src/pages/world-new.js');
+const joinMod = await import('../src/pages/world-join.js');
+const shared = await import('../src/pages/world-shared.js');
+
+await store.start();
+await coopStore.ensureLoaded();
+
+let bad = 0;
+const check = (ok, what) => {
+  if (!ok) { console.error(`FAIL ${what}`); bad++; }
+};
+const tick = (ms = 40) => new Promise((r) => setTimeout(r, ms));
+
+const makeCtx = (overrides = {}) => {
+  const nav = [];
+  const subs = [];
+  return {
+    nav,
+    ctx: {
+      game: recompia,
+      tab: 'overview',
+      subpage: null,
+      params: {},
+      mode: 'coop',
+      get state() { return store.state; },
+      on(fn) { const off = store.subscribe(fn); subs.push(off); return off; },
+      openTab: (tab) => nav.push(['tab', tab]),
+      openSubpage: (id, params = {}) => nav.push(['sub', id, params]),
+      back: () => nav.push(['back']),
+      ...overrides,
+    },
+    cleanup() { for (const off of subs) off(); },
+  };
+};
+
+// 1. Shared text/warning coverage
+for (const r of ['no_answer', 'password', 'full', 'other_package', 'server_newer_game', 'server_older_game', 'starting', 'server_stopped', 'lost', 'kicked', 'device_lost', 'house_not_loaded', 'house_memory_full']) {
+  check(shared.exitReasonText(r).length > 0, `exitReasonText covers ${r}`);
+}
+check(shared.relayFaultText('unreachable').length > 0 && shared.relayFaultText('id_in_use').length > 0, 'relayFaultText covers both faults');
+check(shared.saveFailsBannerHtml({ running: true, saveFails: true }).includes('The world is not being saved.'), 'saveFails warning text present');
+check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes('The server stopped by itself.'), 'EXIT_STUCK warning text present');
+
+// 2. Co-op Overview (worlds list, Link Play, beta notice, navigation)
+{
+  const host = fakeDocument.createElement('div');
+  bodyEl.appendChild(host);
+  const { ctx, nav, cleanup } = makeCtx();
+  const dispose = overviewMod.render(host, ctx);
+  await tick();
+  check(host.textContent.includes('Demo World'), 'Co-op Overview lists own world');
+  check(host.textContent.includes('Yours'), 'Co-op Overview marks own world with Yours');
+  check(host.textContent.includes('Moss Hollow') && host.textContent.includes('Old Harbor'), 'Co-op Overview lists saved friends worlds');
+  check(host.textContent.includes('Co-op is still in beta.'), 'Co-op Overview shows beta notice');
+  check(Boolean(host.querySelector('[data-subpage="link-play"]')), 'Co-op Overview links to Link Play sub-page');
+  host.querySelector('[data-world-open]')?.click();
+  check(nav.some((n) => n[0] === 'sub' && n[1] === 'world' && n[2].path === 'D:/WorldServers/Demo World'), 'Open on own world opens world sub-page');
+  host.querySelector('[data-friend-open]')?.click();
+  check(nav.some((n) => n[0] === 'sub' && n[1] === 'world-friend' && n[2].id === 'srv-moss'), 'Open on friend world opens world-friend sub-page');
+  dispose?.();
+  cleanup();
+  host.remove();
+}
+
+// 3. Co-op primary(state, 'coop')
+{
+  const pReady = recompia.primary(store.state, 'coop');
+  check(pReady.label === 'Play' && !pReady.disabled && pReady.play, 'Co-op primary is Play when ready with worlds');
+
+  // Empty worlds -> leads to New world
+  const prevWorlds = store.state.coop.worlds;
+  const prevServers = store.state.coop.servers;
+  const prevHost = store.state.coop.host;
+  store.patch({ coop: { ...store.state.coop, worlds: [], servers: [], host: { ...prevHost, world_dir: '' } } }, 'coop');
+  const { ctx, nav, cleanup } = makeCtx();
+  await recompia.primary(store.state, 'coop').action(ctx);
+  check(nav.some((n) => n[0] === 'sub' && n[1] === 'world-new'), 'Co-op primary with no worlds leads to world-new');
+  cleanup();
+  store.patch({ coop: { ...store.state.coop, worlds: prevWorlds, servers: prevServers, host: prevHost } }, 'coop');
+
+  // Setup old / missing / none
+  store.patch({ coop: { ...store.state.coop, setup: { state: 'old', error: '' } } }, 'coop');
+  check(recompia.primary(store.state, 'coop').label === 'Update co-op', 'Co-op primary offers Update co-op when old');
+  store.patch({ coop: { ...store.state.coop, setup: { state: 'none', error: '' } } }, 'coop');
+  check(recompia.primary(store.state, 'coop').disabled === true, 'Co-op primary disabled when co-op not in download');
+  store.patch({ coop: { ...store.state.coop, setup: { state: 'ready', error: '' } } }, 'coop');
+}
+
+// 4. Own world detail: start, console command, saveFails warning, backup, stop
+{
+  const host = fakeDocument.createElement('div');
+  bodyEl.appendChild(host);
+  const { ctx, cleanup } = makeCtx({ subpage: 'world', params: { path: 'D:/WorldServers/Demo World', name: 'Demo World' } });
+  const dispose = worldMod.render(host, ctx);
+  await tick();
+  check(host.textContent.includes('demo-world-7f3k'), 'World page shows Server ID');
+  check(host.textContent.includes('World backups') && host.textContent.includes('2'), 'World page shows backups count');
+
+  // Start server
+  host.querySelector('[data-w-act="start"]')?.click();
+  await tick(80);
+  check(store.state.coop.status.running === true, 'Start server starts world server');
+  check(recompia.primary(store.state, 'coop').label === 'Join world', 'Co-op primary switches to Join world while server ready');
+  check(!host.querySelector('#w-console-sec').hidden, 'Server console becomes visible when running');
+
+  // Send console command without losing input element
+  const cmdInput = host.querySelector('#ws-cmd-input');
+  cmdInput.value = 'list';
+  host.querySelector('[data-w-act="send-cmd"]')?.click();
+  await tick(60);
+  check(host.querySelector('#ws-cmd-input') === cmdInput, 'Console input element preserved across updates');
+
+  // saveFails warning must be impossible to miss
+  store.patch({ coop: { ...store.state.coop, status: { ...store.state.coop.status, saveFails: true } } }, 'coop');
+  await tick(20);
+  check(host.textContent.includes('The world is not being saved.'), 'World page displays impossible-to-miss saveFails alert');
+
+  // Stop server
+  host.querySelector('[data-w-act="stop"]')?.click();
+  await tick(80);
+  check(store.state.coop.status.running === false, 'Stop server stops world server');
+
+  // Back up now (stopped)
+  const beforeBackups = (store.state.coop.backupsByWorld['D:/WorldServers/Demo World'] || []).length;
+  host.querySelector('[data-w-act="backup-now"]')?.click();
+  await tick(60);
+  const afterBackups = (store.state.coop.backupsByWorld['D:/WorldServers/Demo World'] || []).length;
+  check(afterBackups === beforeBackups + 1, 'Back up now creates a world backup');
+
+  dispose?.();
+  cleanup();
+  host.remove();
+}
+
+// 5. Friend's world: hydrate, paste Copy details, validate, save
+{
+  const host = fakeDocument.createElement('div');
+  bodyEl.appendChild(host);
+  const { ctx, cleanup } = makeCtx({ subpage: 'world-friend', params: { id: 'srv-moss', name: 'Moss Hollow' } });
+  const dispose = friendMod.render(host, ctx);
+  await tick();
+  check(host.querySelector('#wf-name').value === 'Moss Hollow', 'Friend page hydrates World name');
+  check(host.querySelector('#wf-sid').value === 'moss-hollow-4a9c', 'Friend page hydrates Server ID');
+
+  // Paste Copy details into Server ID
+  const sidInput = host.querySelector('#wf-sid');
+  sidInput.dispatchEvent(new FakeEvent('paste', {
+    bubbles: true,
+    clipboardData: { getData: () => 'Server ID: pine-cove-99\nRelay: relay.example:47621\nPassword: birch' },
+  }));
+  check(host.querySelector('#wf-sid').value === 'pine-cove-99', 'Pasting Copy details fills Server ID');
+  check(host.querySelector('#wf-relay').value === 'relay.example:47621', 'Pasting Copy details fills Relay');
+  check(host.querySelector('#wf-pass').value === 'birch', 'Pasting Copy details fills Password');
+
+  // Save changes
+  host.querySelector('[data-wf-act="save"]')?.click();
+  await tick(50);
+  check(store.state.coop.servers.find((s) => s.id === 'srv-moss')?.server_id === 'pine-cove-99', 'Friend page saves updated Server ID');
+
+  dispose?.();
+  cleanup();
+  host.remove();
+}
+
+// 6. New world: lists v2 saves & creates fresh world
+{
+  const host = fakeDocument.createElement('div');
+  bodyEl.appendChild(host);
+  const { ctx, nav, cleanup } = makeCtx({ subpage: 'world-new' });
+  const dispose = newMod.render(host, ctx);
+  await tick();
+  check(host.textContent.includes('Saves from the first online co-op'), 'New world offers v2 online co-op saves');
+  host.querySelector('#wn-name').value = 'Coral Bay';
+  host.querySelector('[data-wn-act="create"]')?.click();
+  await tick(60);
+  check(store.state.coop.worlds.some((w) => w.name === 'Coral Bay'), 'New world creates fresh world');
+  check(nav.some((n) => n[0] === 'sub' && n[1] === 'world' && n[2].name === 'Coral Bay'), 'New world opens newly created world page');
+  dispose?.();
+  cleanup();
+  host.remove();
+}
+
+// 7. Join a world: validation, mode switch, add saved world
+{
+  const host = fakeDocument.createElement('div');
+  bodyEl.appendChild(host);
+  const { ctx, nav, cleanup } = makeCtx({ subpage: 'world-join' });
+  const dispose = joinMod.render(host, ctx);
+  await tick();
+
+  // Empty Server ID -> inline error
+  host.querySelector('[data-wj-act="save"]')?.click();
+  check(!host.querySelector('#wj-err').hidden, 'Join page rejects empty Server ID with inline error');
+
+  // Direct mode
+  host.querySelector('[data-seg="wj-mode"][data-value="direct"]')?.click();
+  check(Boolean(host.querySelector('#wj-addr') && host.querySelector('#wj-port')), 'Join page switches to Direct connect fields');
+  host.querySelector('#wj-addr').value = '192.0.2.50';
+  host.querySelector('#wj-port').value = '47620';
+  host.querySelector('#wj-name').value = 'LAN Island';
+  host.querySelector('[data-wj-act="save"]')?.click();
+  await tick(60);
+  check(store.state.coop.servers.some((s) => s.name === 'LAN Island' && s.address === '192.0.2.50'), 'Join page adds Direct world to saved servers');
+  check(nav.some((n) => n[0] === 'back'), 'Add world returns to Worlds overview');
+
+  dispose?.();
+  cleanup();
+  host.remove();
+}
+
+console.log(bad ? `WORLDS PAGE TESTS FAILED (${bad})` : 'worlds page tests passed');
+process.exit(bad ? 1 : 0);

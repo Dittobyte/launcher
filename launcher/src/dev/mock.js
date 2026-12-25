@@ -152,10 +152,52 @@ const mockPacks = [
 let mockGame = params.get('game') || 'recompia';   // &game=<recompia|coop|zonith|crest> opens that game
 let mockOnline = { online_asked: false, online_name: '', online_salt: 'mock-salt' };   // the switch itself is pkp.online_presence
 let mockRepair = null;
-let mockWorldFolders = [{ name: 'Demo World', path: 'D:/WorldServers/Demo World', has_save: true }];
+let mockWorldFolders = params.get('worlds') === 'empty'
+  ? []
+  : [
+      { name: 'Demo World', path: 'D:/WorldServers/Demo World', has_save: params.get('ws') !== 'needsinit', game: params.get('ws') === 'old' ? '2.0.1a' : '3.0.0' },
+    ];
+let mockWorldHost = {
+  world_dir: mockWorldFolders[0]?.path || '',
+  port: 47620,
+  password: '',
+  max_players: 3,
+  mode: 'relay',
+  relay: '',
+  server_id: 'demo-world-7f3k',
+};
+let mockWorldServers = params.get('worlds') === 'empty'
+  ? []
+  : [
+      { id: 'srv-moss', name: 'Moss Hollow', address: '', port: 47620, password: '', relay: '', server_id: 'moss-hollow-4a9c' },
+      { id: 'srv-harbor', name: 'Old Harbor', address: '', port: 47620, password: 'secret', relay: '', server_id: 'old-harbor-22' },
+    ];
+let mockWorldBackups = new Map([
+  ['D:/WorldServers/Demo World', [
+    { name: '20261108-143000', path: 'D:/WorldServers/Demo World/world-server/backups/20261108-143000', bytes: 17 * 1024 * 1024 },
+    { name: '20261108-120000', path: 'D:/WorldServers/Demo World/world-server/backups/20261108-120000', bytes: 16 * 1024 * 1024 },
+  ]],
+]);
 // the co-op programs: &coop=<ready|old|missing|none|failed>
 let mockCoop = params.get('coop') === 'failed' ? { state: 'missing', error: 'Setting up co-op failed.' } : { state: params.get('coop') || 'ready', error: '' };
-let mockWorldServer = { running: false, ready: false, port: 47620, worldDir: '', logPath: '', exitCode: null, logTail: [] };
+const wsMode = params.get('ws') || '';
+let mockWorldServer = {
+  running: wsMode === 'running' || wsMode === 'savefails',
+  ready: wsMode === 'running' || wsMode === 'savefails',
+  stopping: false,
+  port: 47620,
+  worldDir: wsMode === 'running' || wsMode === 'savefails' ? (mockWorldFolders[0]?.path || '') : '',
+  logPath: 'D:/WorldServers/Demo World/world-server/server.log',
+  exitCode: wsMode === 'stuck' ? 75 : null,
+  saveFails: wsMode === 'savefails',
+  relayState: wsMode === 'running' || wsMode === 'savefails' ? 'ok' : '',
+  logTail: wsMode === 'running' || wsMode === 'savefails'
+    ? ['[0.10 I] world: server starting', '[1.20 I] world: bodies: stage up', '[2.10 I] world: relay connected']
+    : [],
+  clientExits: wsMode === 'clientfail'
+    ? [{ seq: 1, profileId: 'default', profileName: 'Player', code: 1, runSecs: 4, reason: 'no_answer', logPath: 'C:/Users/Player/AppData/Local/Recompia/client/client.log', logTail: [] }]
+    : [],
+};
 // the online account (cloud_signin.rs): &account=off|signed_out|signed_in|expired (default signed_out). A sign-in approves itself after a
 // few seconds (5 browser, 12 phone; &hold=1: never, to look at the waiting steps). The QR code is a made-up pattern in the shape and size
 // signin.rs draws (4 px a module), so safeQr takes it; it does not scan. Signed out or expired, the launcher starts on the sign-in screen
@@ -524,10 +566,12 @@ function handle(cmd, args) {
       console.info('[mock] open', cmd, args);
       return null;
     case 'save_log_bundle': return { path: 'C:/Users/Player/Downloads/recompia-logs-20260101-120000.zip' };
-    case 'get_config': return { dump_dir: dumpDir, game_dir: '', minimize_on_play: false, discord_presence: false, gentle_build: false, loose_shaders: looseShaders, channel: mockChannel, picked_version: mockPicked, mods_auto_update: modsAutoUpdate, achievements_unlocked: !mockLocks.kept, achievements_sharing_unlocked: !mockLocks.sharing, ...mockOnline, cloud_islands: mockCloud, signin_skipped: mockSkipped, game: mockGame, theme: mockTheme };
+    case 'get_config': return { dump_dir: dumpDir, game_dir: '', minimize_on_play: false, discord_presence: false, gentle_build: false, loose_shaders: looseShaders, channel: mockChannel, picked_version: mockPicked, mods_auto_update: modsAutoUpdate, achievements_unlocked: !mockLocks.kept, achievements_sharing_unlocked: !mockLocks.sharing, ...mockOnline, cloud_islands: mockCloud, signin_skipped: mockSkipped, game: mockGame, theme: mockTheme, world_host: structuredClone(mockWorldHost), world_servers: structuredClone(mockWorldServers) };
     case 'save_config': modsAutoUpdate = !!args.config.mods_auto_update; looseShaders = !!args.config.loose_shaders; mockChannel = args.config.channel || 'stable'; mockPicked = args.config.picked_version ?? ''; mockGame = args.config.game ?? mockGame;
       mockSkipped = !!args.config.signin_skipped; mockCloud = !!args.config.cloud_islands;
       mockOnline = { online_asked: !!args.config.online_asked, online_name: args.config.online_name ?? '', online_salt: args.config.online_salt ?? '' };
+      if (args.config.world_host) mockWorldHost = structuredClone(args.config.world_host);
+      if (Array.isArray(args.config.world_servers)) mockWorldServers = structuredClone(args.config.world_servers);
       return null;
     case 'apply_branding': return null;
     case 'griddb_hero': return args.url.split('/').pop();   // the window cannot load it here: the look shows its colours only
@@ -712,39 +756,49 @@ function handle(cmd, args) {
       return null;
     case 'zonith_open_dir': return null;
     case 'pad_poll': return { connected: false, buttons: Array(17).fill(false), axes: [0, 0, 0, 0] };
-    case 'world_server_status': return mockWorldServer;
-    case 'world_server_worlds': return mockWorldFolders;
+    case 'world_server_status': return structuredClone(mockWorldServer);
+    case 'world_server_worlds': return structuredClone(mockWorldFolders);
+    case 'world_server_game': return mockCoop.state === 'none' || mockCoop.state === 'missing' ? null : '3.0.0';
+    case 'world_server_copy_for_newer_game': {
+      const src = mockWorldFolders.find((f) => f.path === args?.worldDir);
+      const name = `${src?.name || 'World'} 3-0-0`;
+      const folder = { name, path: `D:/WorldServers/${name}`, has_save: true, game: '3.0.0' };
+      mockWorldFolders.push(folder);
+      return structuredClone(folder);
+    }
     case 'world_server_has_starter': return true;
     case 'world_server_create_new': {
       const name = (args?.name || 'My World').trim();
-      const folder = { name, path: `D:/WorldServers/${name}`, has_save: false };
+      const folder = { name, path: `D:/WorldServers/${name}`, has_save: false, game: null };
       mockWorldFolders.push(folder);
-      return folder;
+      return structuredClone(folder);
     }
     case 'world_server_init_world': {
       const w = mockWorldFolders.find((f) => f.path === args?.worldDir);
-      if (w) w.has_save = true;
+      if (w) { w.has_save = true; w.game = '3.0.0'; }
       return null;
     }
     case 'world_server_v2_saves':
       return args?.dir ? [] : [{ path: 'D:/Recompia/coop-saves/0011223344556677', name: 'Our Island', players: ['Ann', 'Ben'], me: 'Ann', newer: 'Ben', saved_at: 1764547200 }];
     case 'world_server_create_from_save': {
       const name = (args?.name || 'My World').trim();
-      const folder = { name, path: `D:/WorldServers/${name}`, has_save: true };
+      const folder = { name, path: `D:/WorldServers/${name}`, has_save: true, game: '3.0.0' };
       mockWorldFolders.push(folder);
-      return folder;
+      return structuredClone(folder);
     }
     case 'world_server_start': {
       const o = args?.opts || {};
       mockWorldServer = {
-        running: true, ready: true, port: o.port || 47620, worldDir: o.worldDir || '', logPath: `${o.worldDir || ''}/world-server/server.log`,
-        exitCode: null, logTail: ['[0.10 I] world: server starting', '[1.20 I] world: bodies: stage up'],
+        running: true, ready: true, stopping: false, port: o.port || 47620, worldDir: o.worldDir || '', logPath: `${o.worldDir || ''}/world-server/server.log`,
+        exitCode: null, saveFails: false, relayState: o.mode === 'direct' ? '' : 'ok',
+        logTail: ['[0.10 I] world: server starting', '[1.20 I] world: bodies: stage up', ...(o.mode === 'direct' ? [] : ['[1.40 I] world: relay connected'])],
+        clientExits: [],
       };
-      return mockWorldServer;
+      return structuredClone(mockWorldServer);
     }
     case 'world_server_stop': {
-      mockWorldServer = { ...mockWorldServer, running: false, ready: false, exitCode: 0, logTail: [...mockWorldServer.logTail, '[9.00 I] world: server stopped'] };
-      return mockWorldServer;
+      mockWorldServer = { ...mockWorldServer, running: false, ready: false, stopping: false, exitCode: 0, saveFails: false, relayState: '', logTail: [...mockWorldServer.logTail, '[9.00 I] world: server stopped'] };
+      return structuredClone(mockWorldServer);
     }
     case 'world_server_send': {
       mockWorldServer.logTail.push(`> ${args?.command || ''}`);
@@ -752,10 +806,14 @@ function handle(cmd, args) {
     }
     case 'world_server_join': return null;
     case 'world_server_open_dir': return null;
-    case 'world_server_backups': return [];
+    case 'world_server_backups': return structuredClone(mockWorldBackups.get(args?.worldDir) || []);
     case 'world_server_backup_now': {
       const name = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 15).replace(/^(\d{8})(\d{6})/, '$1-$2');
-      return { name, path: `${args?.worldDir || ''}/world-server/backups/${name}`, bytes: 1024 * 512 };
+      const entry = { name, path: `${args?.worldDir || ''}/world-server/backups/${name}`, bytes: 1024 * 512 };
+      const list = mockWorldBackups.get(args?.worldDir) || [];
+      list.unshift(entry);
+      mockWorldBackups.set(args?.worldDir, list);
+      return structuredClone(entry);
     }
     default: {
       const crest = crestMock(cmd, args);   // Crest's commands (mock-crest.js, &c=<state>)

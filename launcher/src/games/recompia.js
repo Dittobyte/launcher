@@ -22,6 +22,10 @@ import * as saveEditor from '../pages/recompia-save-editor.js';
 import * as repair from '../pages/recompia-repair.js';
 import * as linkPlay from '../pages/recompia-link-play.js';
 import * as world from '../pages/recompia-world.js';
+import * as worldFriend from '../pages/world-friend.js';
+import * as worldNew from '../pages/world-new.js';
+import * as worldJoin from '../pages/world-join.js';
+import { coopStore, isStopping, lastPlayTarget } from '../pages/world-state.js';
 
 const GB = 2 ** 30;
 const formatGb = (bytes) => `${(bytes / GB).toFixed(bytes >= 10 * GB ? 0 : 1)} GB`;
@@ -147,7 +151,7 @@ export const recompia = {
     return { text: t('Not ready'), tone: 'error' };
   },
 
-  primary(s) {
+  primary(s, mode) {
     if (s.setup?.progress?.state === 'running') {
       return {
         label: t('Pause'),
@@ -168,6 +172,110 @@ export const recompia = {
         reason: disabledReason(s, a),
         play: false,
         action: () => {},
+      };
+    }
+    if (a.run === 'play' && mode === 'coop') {
+      const c = s.coop;
+      if (!c?.loaded) {
+        coopStore.ensureLoaded();
+        return {
+          label: t('Play'),
+          icon: 'play',
+          disabled: false,
+          busy: false,
+          play: true,
+          action: (ctx) => coopStore.playPrimary(ctx),
+        };
+      }
+      if (c.setup && c.setup.state !== 'ready') {
+        if (c.setup.state === 'none') {
+          return {
+            label: t('Co-op is not in this download'),
+            icon: 'circle-x',
+            disabled: true,
+            busy: false,
+            reason: t('This version of Recompia comes without the co-op programs, so you cannot host or join a world with it.'),
+            play: false,
+            action: () => {},
+          };
+        }
+        return {
+          label: c.setup.state === 'old' ? t('Update co-op') : t('Set up co-op'),
+          icon: 'wrench',
+          disabled: false,
+          busy: false,
+          play: false,
+          action: (ctx) => coopStore.startCoopSetup(ctx),
+        };
+      }
+      if (isStopping(c)) {
+        return {
+          label: t('Stopping...'),
+          icon: 'loader-circle',
+          disabled: true,
+          busy: true,
+          reason: t('Stopping...'),
+          play: false,
+          action: () => {},
+        };
+      }
+      if (c.joiningWhenReady) {
+        return {
+          label: t('Joining...'),
+          icon: 'loader-circle',
+          disabled: true,
+          busy: true,
+          reason: t('Waiting for the world server to finish starting before joining...'),
+          play: false,
+          action: () => {},
+        };
+      }
+      if (c.busy || c.joiningId) {
+        return {
+          label: c.joiningId ? t('Launching...') : t('Starting...'),
+          icon: 'loader-circle',
+          disabled: true,
+          busy: true,
+          reason: t('One moment'),
+          play: false,
+          action: () => {},
+        };
+      }
+      if (c.status?.running) {
+        if (!c.status.ready) {
+          return {
+            label: t('Server starting'),
+            icon: 'loader-circle',
+            disabled: true,
+            busy: true,
+            reason: t('Waiting for the world server to finish starting before joining...'),
+            play: false,
+            action: () => {},
+          };
+        }
+        return {
+          label: t('Join world'),
+          icon: 'play',
+          disabled: false,
+          busy: false,
+          play: true,
+          action: () => coopStore.joinLocal(),
+        };
+      }
+      const target = lastPlayTarget(c);
+      const tip = !target
+        ? t('New world')
+        : target.kind === 'friend'
+          ? target.entry.name
+          : target.world.name;
+      return {
+        label: t('Play'),
+        icon: 'play',
+        disabled: false,
+        busy: false,
+        reason: tip,
+        play: true,
+        action: (ctx) => coopStore.playPrimary(ctx),
       };
     }
     switch (a.run) {
@@ -299,5 +407,8 @@ export const recompia = {
     repair: { title: t('Repair and reset'), parentTab: 'settings', mod: repair },
     'link-play': { title: t('Link Play'), parentTab: 'overview', mod: linkPlay },
     world: { title: t('Worlds'), parentTab: 'overview', mod: world },
+    'world-friend': { title: t('Worlds'), parentTab: 'overview', mod: worldFriend },
+    'world-new': { title: t('New world'), parentTab: 'overview', mod: worldNew },
+    'world-join': { title: t('Join a world'), parentTab: 'overview', mod: worldJoin },
   },
 };

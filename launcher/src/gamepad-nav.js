@@ -16,7 +16,7 @@ import { BTN, readPad, newlyDown, repeatStep, pickNext, cycle, nativePad, padFam
 import { t } from './i18n.js';
 import { esc, icon } from './ui/icons.js';
 
-const FOCUSABLE = 'button, a[href], input, select, textarea, [tabindex], iframe[data-pad-frame]';
+const FOCUSABLE = 'button, a[href], summary, input, select, textarea, [tabindex], iframe[data-pad-frame]';
 let started = false;
 let native = null;   // the last pad-state from pad.rs, as a Gamepad-like object (null: none)
 let hooks = { switchGame: () => {}, play: () => {} };
@@ -97,7 +97,9 @@ function leave(frame, dir) {
   const { list } = candidates(document);
   const others = list.filter((el) => el !== frame);
   const i = dir ? pickNext(rectOf(frame), others.map(rectOf), dir) : -1;
-  const to = i >= 0 ? others[i] : document.querySelector('#nav [aria-current]');
+  const to = i >= 0
+    ? others[i]
+    : document.querySelector('#game-nav [aria-current], #screen [data-pad-back], #nav [aria-current]') || others[0];
   if (to) focusEl(to);
 }
 

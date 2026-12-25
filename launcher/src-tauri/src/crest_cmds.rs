@@ -49,6 +49,30 @@ pub fn job_running() -> bool {
     CREST.running()
 }
 
+/// Crest's game executable is currently running.
+pub fn game_running() -> bool {
+    GAME.load(SeqCst)
+}
+
+/// Why the launcher must not restart now (update or disk-newer restart).
+pub fn busy_reason() -> Option<&'static str> {
+    if job_running() {
+        Some("Crest is downloading or setting up. Let it finish or cancel it first.")
+    } else if game_running() {
+        Some("Crest is running. Close it first, then update.")
+    } else {
+        None
+    }
+}
+
+/// Cheap zero-quota probe for periodic background checks: hits the API only when Crest's latest tag actually changed.
+pub fn check_background(app: &AppHandle) -> bool {
+    if !crest::SUPPORTED {
+        return false;
+    }
+    CREST.check_background("Dittobyte/Crest", &version(app))
+}
+
 /// Crest's Set up (`crest_prepare`) is currently running.
 pub fn preparing() -> bool {
     CREST.running() && lock(&PREPARE).as_ref().is_some_and(PrepareProgress::running)
@@ -321,6 +345,7 @@ pub fn crest_play(app: AppHandle) -> Result<(), String> {
             forget_status();
         }
         let _ = app.emit("crest-game", GameEvent { state: "exited", code, message, setup });
+        crate::update_schedule::on_game_closed(&app);
     });
     Ok(())
 }

@@ -320,7 +320,7 @@ export const recompia = {
           hideOnOverview: true,
           hideOnSubpage: 'setup',
           play: false,
-          action: (ctx) => ctx.openGame('recompia', { tab: 'settings' }),
+          action: (ctx) => ctx.openGame('recompia', { tab: 'settings', params: { row: 'game_dir' } }),
         };
       case 'setup':
         return {

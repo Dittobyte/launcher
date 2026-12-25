@@ -653,4 +653,152 @@ store.patch({
   store.patch({ app: prevApp, setup: prevSetup }, 'setup');
 }
 
+// ==== #14: New profile and Rename stay open when empty; confirm disabled until there is a name ====
+{
+  const { createProfileHandlers } = await import('../src/pages/saves-profiles.js');
+  let addedName = null;
+  let renamedTo = null;
+  const origInvoke = globalThis.__TAURI_INTERNALS__.invoke;
+  globalThis.__TAURI_INTERNALS__.invoke = async (cmd, args = {}) => {
+    if (cmd === 'profile_add') {
+      addedName = args.name;
+      return { active: 'default', profiles: [{ id: 'default', name: 'Player' }, { id: 'p2', name: args.name }] };
+    }
+    if (cmd === 'profile_rename') {
+      renamedTo = args.name;
+      return { active: 'default', profiles: [{ id: 'default', name: args.name }] };
+    }
+    return origInvoke(cmd, args);
+  };
+
+  const h = {
+    st: { profileBusy: false, profileError: '', profiles: { active: 'default', profiles: [{ id: 'default', name: 'Player' }] } },
+    draw() {},
+    flush: async () => true,
+    reloadAfterProfileChange: async () => {},
+  };
+  const handlers = createProfileHandlers(h);
+
+  // New profile: starts empty -> Add disabled, Enter/submit stays open, no toast
+  toastHost.innerHTML = '';
+  const newPromise = handlers['profile-new']();
+  const dlg1 = body.querySelector('dialog[open]');
+  assert.ok(dlg1, '#14: New profile dialog opens');
+  const inp1 = dlg1.querySelector('#ask-text');
+  const ok1 = dlg1.querySelector('[data-answer="ok"]');
+  assert.equal(ok1.disabled, true, '#14: New profile confirm starts disabled when empty');
+  dlg1.querySelector('form').dispatchEvent(new FakeEvent('submit', { bubbles: true }));
+  assert.equal(dlg1.open, true, '#14: submitting empty New profile keeps dialog open');
+  assert.equal(toastHost.textContent, '', '#14: empty New profile does not emit error toast');
+
+  inp1.value = '   ';
+  inp1.dispatchEvent(new FakeEvent('input', { bubbles: true }));
+  assert.equal(ok1.disabled, true, '#14: whitespace-only keeps New profile confirm disabled');
+
+  inp1.value = 'Alex';
+  inp1.dispatchEvent(new FakeEvent('input', { bubbles: true }));
+  assert.equal(ok1.disabled, false, '#14: typing a name enables New profile confirm');
+  ok1.click();
+  await newPromise;
+  assert.equal(addedName, 'Alex', '#14: valid New profile name submits');
+
+  // Rename profile: starts enabled with current name -> clearing disables confirm & stays open
+  toastHost.innerHTML = '';
+  const renPromise = handlers['profile-rename']('default', 'Player');
+  const dlg2 = body.querySelector('dialog[open]');
+  assert.ok(dlg2, '#14: Rename dialog opens');
+  const inp2 = dlg2.querySelector('#ask-text');
+  const ok2 = dlg2.querySelector('[data-answer="ok"]');
+  assert.equal(ok2.disabled, false, '#14: Rename confirm starts enabled with existing name');
+
+  inp2.value = '';
+  inp2.dispatchEvent(new FakeEvent('input', { bubbles: true }));
+  assert.equal(ok2.disabled, true, '#14: clearing Rename input disables confirm');
+  dlg2.querySelector('form').dispatchEvent(new FakeEvent('submit', { bubbles: true }));
+  assert.equal(dlg2.open, true, '#14: submitting empty Rename keeps dialog open');
+  assert.equal(toastHost.textContent, '', '#14: empty Rename does not emit error toast');
+
+  inp2.value = 'Sam';
+  inp2.dispatchEvent(new FakeEvent('input', { bubbles: true }));
+  assert.equal(ok2.disabled, false, '#14: typing new name re-enables Rename confirm');
+  ok2.click();
+  await renPromise;
+  assert.equal(renamedTo, 'Sam', '#14: valid Rename submits');
+
+  globalThis.__TAURI_INTERNALS__.invoke = origInvoke;
+}
+
+// ==== #8, #12, #21: Browse mods above list, Achievements up, focus fallback on dismiss, Games landmarks ====
+{
+  const { mountInstalled } = await import('../src/pages/mods-installed.js');
+  const modsHost = fakeDocument.createElement('div');
+  body.appendChild(modsHost);
+  const inst = mountInstalled(modsHost, { on: () => () => {} }, { coop: false });
+  const browseBtn = modsHost.querySelector('[data-act="browse"]');
+  const listEl = modsHost.querySelector('#mods-list');
+  assert.ok(browseBtn && listEl, '#8: Browse mods and mods list exist');
+  const allNodes = modsHost.querySelectorAll('*');
+  assert.ok(allNodes.indexOf(browseBtn) < allNodes.indexOf(listEl), '#8: Browse mods is above the installed mods list');
+  inst.dispose();
+  modsHost.remove();
+
+  // #12: Dismissing shader notice or crash block moves focus to next notice or Play (not BODY)
+  const { render: renderOverview } = await import('../src/pages/recompia-overview.js');
+  const barWrap = fakeDocument.createElement('div');
+  barWrap.innerHTML = '<div id="ctl-primary"><button type="button" id="mock-play">Play</button></div>';
+  const ovHost = fakeDocument.createElement('div');
+  body.appendChild(barWrap);
+  body.appendChild(ovHost);
+
+  const prevStorage = store.state.storage;
+  const prevGame = store.state.game;
+  const prevDismiss = store.state.crashDismissed;
+  store.patch({
+    storage: { complete: true, running: false, mode: 'loose', loose_bytes: 20e9, loose_files: 100, archive_bytes: 0, free_estimate: 19e9 },
+    game: { state: 'exited', crashed: true, message: 'exit 1', files: [] },
+    crashDismissed: false,
+  }, 'game');
+
+  const subs = [];
+  const disposeOv = renderOverview(ovHost, {
+    game: getGame('recompia'),
+    mode: 'solo',
+    on: (fn) => { const off = store.subscribe(fn); subs.push(off); return off; },
+  });
+
+  // Dismiss shader notice by keyboard -> focus moves to Play (or alert), never BODY
+  const dismissNoticeBtn = ovHost.querySelector('[data-notice-dismiss="shader-compact"]');
+  assert.ok(dismissNoticeBtn, '#12: shader notice dismiss button rendered');
+  dismissNoticeBtn.focus();
+  dismissNoticeBtn.click();
+  assert.notEqual(fakeDocument.activeElement, body, '#12: dismissing shader notice never leaves focus on BODY');
+
+  // Dismiss crash block by keyboard -> focus moves to Play, never BODY
+  const dismissCrashBtn = ovHost.querySelector('[data-ov="dismiss-crash"]');
+  assert.ok(dismissCrashBtn, '#12: crash dismiss button rendered');
+  dismissCrashBtn.focus();
+  dismissCrashBtn.click();
+  assert.equal(fakeDocument.activeElement?.id, 'mock-play', '#12: dismissing crash block moves focus to Play');
+
+  disposeOv();
+  subs.forEach((f) => f());
+  ovHost.remove();
+  barWrap.remove();
+  store.patch({ storage: prevStorage, game: prevGame, crashDismissed: prevDismiss }, 'game');
+
+  // #21: Games has main landmark, hidden h1, and h2 game names
+  const router = createRouter();
+  const libHost = fakeDocument.createElement('div');
+  body.appendChild(libHost);
+  const lib = mountLibrary(libHost, router, () => ({ state: store.state, openGame: () => {} }));
+  lib.update(store.state);
+  assert.ok(libHost.querySelector('main.lib-main'), '#21: Games has <main> landmark');
+  const h1 = libHost.querySelector('h1.sr-only');
+  assert.ok(h1 && h1.textContent.trim() === 'Games', '#21: Games has sr-only <h1>');
+  const h2s = libHost.querySelectorAll('.card h2.cd');
+  assert.ok(h2s.length >= 3, '#21: Games card names are <h2>');
+  lib.dispose();
+  libHost.remove();
+}
+
 console.log('r3 usability tests passed');

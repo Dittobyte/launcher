@@ -227,13 +227,19 @@ export function renderGameOverview(host, ctx, spec) {
     }
   }
 
+  const alertFallback = () =>
+    alertsEl.querySelector('button:not(:disabled)')
+    || document.querySelector('#ctl-primary button:not(:disabled)')
+    || bodyEl.querySelector('button:not(:disabled)')
+    || host.closest?.('#view');
+
   function draw(s) {
     const g = spec.status(s);
     const starting = !!spec.starting(s);
     const alert = spec.alert(g, starting, s);
     const cdHtml = spec.gameId ? countdownBannerHtml(spec.gameId, spec.gameName || ctx?.game?.name || spec.gameId) : '';
-    patchHtml(countdownEl, cdHtml);
-    patchHtml(alertsEl, renderAlert(alert));
+    patchHtml(countdownEl, cdHtml, { fallback: alertFallback });
+    patchHtml(alertsEl, renderAlert(alert), { fallback: alertFallback });
     drawLive(g, starting);
 
     const setupHtml = spec.busy(g) ? '' : renderSetupCard(spec.setupCard(g, starting));

@@ -342,11 +342,23 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   check(host.textContent.includes('demo-world-7f3k'), 'World page shows Server ID');
   check(host.textContent.includes('World backups') && host.textContent.includes('2'), 'World page shows backups count');
 
+  // Own world is the bar's Play target -> page omits duplicate Start & Join
+  check(!host.querySelector('[data-w-act="start-join"]'), 'World page omits Start & Join when bar Play already starts this world');
+  check(Boolean(host.querySelector('[data-w-act="start"]')), 'World page still offers Start server');
+
+  // When bar Play targets a different world (friend world), page keeps Start & Join
+  coopStore.rememberLastWorld({ kind: 'friend', id: 'srv-moss' });
+  await tick(20);
+  check(Boolean(host.querySelector('[data-w-act="start-join"]')), 'World page shows Start & Join when bar Play targets another world');
+  coopStore.rememberLastWorld({ kind: 'own', path: 'D:/WorldServers/Demo World' });
+  await tick(20);
+
   // Start server
   host.querySelector('[data-w-act="start"]')?.click();
   await tick(80);
   check(store.state.coop.status.running === true, 'Start server starts world server');
   check(recompia.primary(store.state, 'coop').label === 'Join world', 'Co-op primary switches to Join world while server ready');
+  check(!host.querySelector('[data-w-act="join-local"]'), 'Running world page omits duplicate Join world when bar already shows Join world');
   check(!host.querySelector('#w-console-sec').hidden, 'Server console becomes visible when running');
 
   // Send console command without losing input element
@@ -387,6 +399,12 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   await tick();
   check(host.querySelector('#wf-name').value === 'Moss Hollow', 'Friend page hydrates World name');
   check(host.querySelector('#wf-sid').value === 'moss-hollow-4a9c', 'Friend page hydrates Server ID');
+  check(Boolean(host.querySelector('[data-wf-act="join"]')), 'Friend page shows Join when bar Play targets another world');
+  coopStore.rememberLastWorld({ kind: 'friend', id: 'srv-moss' });
+  await tick(20);
+  check(!host.querySelector('[data-wf-act="join"]'), 'Friend page omits Join when bar Play already targets this friend world');
+  coopStore.rememberLastWorld({ kind: 'own', path: 'D:/WorldServers/Demo World' });
+  await tick(20);
 
   // Paste Copy details into Server ID
   const sidInput = host.querySelector('#wf-sid');

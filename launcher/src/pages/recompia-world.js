@@ -14,7 +14,7 @@ import {
   allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, folderName, formatBackupStamp,
   formatBytes, handleCommonWorldClick, patchHtml, relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
 } from './world-shared.js';
-import { coopStore, isStopping } from './world-state.js';
+import { coopStore, isStopping, lastPlayTarget } from './world-state.js';
 
 export function render(host, ctx) {
   const stopPoll = coopStore.acquirePoll();
@@ -314,19 +314,27 @@ export function render(host, ctx) {
         </div>`;
     patchHtml(shareEl, shareHtml);
 
-    // Main actions row
+    // Main actions row (one main action per screen: omit page Play/Join when the bar already starts this world)
+    const barInCoop = ctx?.mode === 'coop' && (!coop.setup || coop.setup.state === 'ready');
+    const barTarget = lastPlayTarget(coop);
+    const barStartsThis = barInCoop && (
+      (isLive && barTarget?.kind === 'running')
+      || (!isLive && !otherLive && barTarget?.kind === 'own' && barTarget.world?.path === worldPath)
+    );
     let actsHtml = '';
     if (isLive) {
       const joinDisabled = !st.ready || stopping || coop.busy || coop.joiningWhenReady || setupNotReady;
       actsHtml = [
-        button(coop.joiningWhenReady ? t('Joining...') : t('Join world'), {
-          variant: 'sm',
-          icon: coop.joiningWhenReady ? 'loader-circle' : 'play',
-          busy: coop.joiningWhenReady,
-          disabled: joinDisabled,
-          reason: stopping ? t('Stopping...') : !st.ready ? t('Waiting for the world server to finish starting before joining...') : '',
-          attrs: { 'data-w-act': 'join-local' },
-        }),
+        !barStartsThis
+          ? button(coop.joiningWhenReady ? t('Joining...') : t('Join world'), {
+              variant: 'sm',
+              icon: coop.joiningWhenReady ? 'loader-circle' : 'play',
+              busy: coop.joiningWhenReady,
+              disabled: joinDisabled,
+              reason: stopping ? t('Stopping...') : !st.ready ? t('Waiting for the world server to finish starting before joining...') : '',
+              attrs: { 'data-w-act': 'join-local' },
+            })
+          : '',
         button(stopping ? t('Stopping...') : t('Stop server'), {
           variant: 'danger sm',
           icon: 'square',
@@ -377,14 +385,16 @@ export function render(host, ctx) {
         : setupNotReady ? t('Co-op is not set up yet')
         : '';
       actsHtml = [
-        button(coop.busy ? t('Starting...') : t('Start & Join'), {
-          variant: 'sm',
-          icon: coop.busy ? 'loader-circle' : 'play',
-          busy: coop.busy,
-          disabled: startOff,
-          reason: startReason,
-          attrs: { 'data-w-act': 'start-join' },
-        }),
+        !barStartsThis
+          ? button(coop.busy ? t('Starting...') : t('Start & Join'), {
+              variant: 'sm',
+              icon: coop.busy ? 'loader-circle' : 'play',
+              busy: coop.busy,
+              disabled: startOff,
+              reason: startReason,
+              attrs: { 'data-w-act': 'start-join' },
+            })
+          : '',
         button(t('Start server'), {
           variant: 'sm',
           disabled: startOff,

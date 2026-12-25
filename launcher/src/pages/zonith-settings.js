@@ -17,18 +17,20 @@ function patchHtml(node, html) {
 export function render(host, ctx) {
   host.innerHTML = `<div class="one">
     <section>
-      <h2>${esc(t('Settings'))}</h2>
+      <h2 class="page-title">${esc(t('Settings'))}</h2>
       <div class="set-info-copy">
         <p>${esc(t("Picture, sound and controls are in the game's own menu."))}</p>
         <p>${esc(t("Language and build choices are in Zonith's setup window."))}</p>
       </div>
     </section>
     <section>
-      <h2>${esc(t('Files'))}</h2>
+      <h3 class="set-subhead">${esc(t('Files'))}</h3>
+      <div id="z-set-why"></div>
       <div class="rows game-settings-rows" id="z-set-rows"></div>
     </section>
   </div>`;
 
+  const whyEl = host.querySelector('#z-set-why');
   const rowsEl = host.querySelector('#z-set-rows');
 
   function draw(s) {
@@ -103,6 +105,8 @@ export function render(host, ctx) {
       ),
     ];
 
+    const sectionWhy = setupReason || openReason;
+    patchHtml(whyEl, sectionWhy ? `<p class="disabled-why">${esc(sectionWhy)}</p>` : '');
     patchHtml(rowsEl, rows.join(''));
   }
 

@@ -2,14 +2,11 @@
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { profileDetailLine } from '../saves-model.js';
-import { askText, button, confirm, errText, esc, icon, toast } from '../ui/index.js';
+import { askText, button, confirm, errText, esc, problem, toast } from '../ui/index.js';
 
 function errorHtml(msg) {
   if (!msg) return '';
-  return `<div class="alert-block saves-banner" role="alert">
-    <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Profiles'))}</h2></div>
-    <p class="alert-detail selectable">${esc(msg)}</p>
-  </div>`;
+  return problem({ tone: 'danger', icon: 'circle-x', title: t('Profiles'), body: msg, cls: 'saves-banner' });
 }
 
 /** Renders the profiles rows and New profile action. */
@@ -55,10 +52,12 @@ export function renderProfilesHtml(st) {
             attrs: { 'data-act': 'profile-remove', 'data-arg': p.id, 'data-name': p.name },
           }));
         }
+        const removeWhy = p.id !== 'default' && on ? t('Switch to another profile before removing this one.') : '';
         return `<div class="row" data-profile="${esc(p.id)}">
           <div class="row-text">
             <span class="row-label">${esc(p.name)}</span>
             ${detail ? `<small class="row-detail num">${esc(detail)}</small>` : ''}
+            ${removeWhy ? `<small class="disabled-why">${esc(removeWhy)}</small>` : ''}
           </div>
           <div class="row-control saves-row-actions">${actions.join('')}</div>
         </div>`;
@@ -73,7 +72,11 @@ export function renderProfilesHtml(st) {
     attrs: { 'data-act': 'profile-new' },
   });
 
-  return `${errorHtml(st.profileError)}${rowsHtml}
+  const busyLine = st.gameBusy
+    ? `<p class="disabled-why">${esc(t('Close the game to change profiles.'))}</p>`
+    : '';
+
+  return `${errorHtml(st.profileError)}${busyLine}${rowsHtml}
     <div class="saves-profiles-foot">
       ${addBtn}
       <p class="saves-note">${esc(t('Each profile has its own save, so two people can share one install. They share the game files and the shaders. Switch profiles with the game closed.'))}</p>

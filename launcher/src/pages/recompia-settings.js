@@ -36,7 +36,7 @@ export async function render(host, ctx) {
   host.innerHTML = `<div class="one set-page">
     <section>
       <div class="set-head">
-        <h2>${esc(t('Settings'))}</h2>
+        <h2 class="page-title">${esc(t('Settings'))}</h2>
         <span class="set-saved" id="set-saved" role="status" aria-live="polite"></span>
       </div>
       <div class="set-tools">
@@ -210,12 +210,20 @@ export async function render(host, ctx) {
   draw(true);
   store.refreshStorage();
 
-  // If navigated directly to a specific row, focus and scroll it into view
+  // If navigated directly to a specific row, remember its group, highlight, scroll and focus it
   if (ctx.params?.row) {
+    rememberSettingsGroup(st.group);
     const rowEl = body.querySelector(`[data-row="${cssEsc(ctx.params.row)}"]`);
     if (rowEl) {
+      rowEl.classList.add('set-row-focus');
       rowEl.scrollIntoView({ block: 'nearest' });
-      rowEl.querySelector('button, select, input')?.focus({ preventScroll: true });
+      const target = rowEl.querySelector('input:not(:disabled), select:not(:disabled), button:not(:disabled)');
+      if (target) {
+        target.focus({ preventScroll: true });
+      } else {
+        rowEl.setAttribute('tabindex', '-1');
+        rowEl.focus({ preventScroll: true });
+      }
     }
   }
 

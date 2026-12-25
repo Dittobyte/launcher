@@ -153,6 +153,54 @@ function builtInExtraRows() {
 
 const EXTRAS = builtInExtraRows();
 
+/** Saves tab rows surfaced as direct links in Recompia Settings search (E23). */
+function savesSearchRows() {
+  const rowText = (id) => {
+    const r = ROW_MAP.get(id);
+    return r?.label || '';
+  };
+  const noteOf = (id, env) => noteTextOf(ROW_MAP.get(id), env);
+  return [
+    {
+      id: 'backup_minutes',
+      section: 'backups',
+      label: rowText('backup_minutes') || t('Back up automatically'),
+      keywords: (env) => `${t('Saves')} ${t('Backups')} ${t('Back up now')} ${t('Restore')} ${t('Backups to keep')} ${noteOf('backup_note', env)}`,
+      detail: () => t('Automatic backups, Back up now, and Restore under Saves'),
+    },
+    {
+      id: 'backup_keep',
+      section: 'backups',
+      label: rowText('backup_keep') || t('Backups to keep'),
+      keywords: (env) => `${t('Saves')} ${t('Backups')} ${noteOf('backup_note', env)}`,
+      detail: () => t('Number of automatic backups kept under Saves'),
+    },
+    {
+      id: 'save_dir',
+      section: 'folder',
+      label: rowText('save_dir') || t('Save folder'),
+      keywords: () => `${t('Saves')} ${t('Save folder')} ${t('Choose the save folder')}`,
+      detail: () => t('Choose or open the save folder under Saves'),
+    },
+    {
+      id: 'profile_new',
+      section: 'profiles',
+      label: t('Profiles'),
+      keywords: (env) => `${t('Saves')} ${t('New profile')} ${t('Profile')} ${t('Save Editor')} ${noteOf('profiles_note', env)}`,
+      detail: () => t('Switch, add, rename, or remove profiles under Saves'),
+    },
+    {
+      id: 'import_folder',
+      section: 'import',
+      label: t('Import a save'),
+      keywords: () => `${t('Saves')} ${t('Import a save')} ${t('From a folder')} Eden Ryujinx`,
+      detail: () => t('Import a save from another folder or emulator under Saves'),
+    },
+  ];
+}
+
+const SAVES_LINKS = savesSearchRows();
+
 /** Returns the claiming page id for a schema row id, or null if unclaimed. */
 export function placeOf(rowId) {
   for (const [place, ids] of Object.entries(SETTINGS_PLACES)) {
@@ -193,12 +241,12 @@ function matchesAll(haystack, tokens) {
 }
 
 /**
- * Searches all 5 Recompia Settings groups and built-in extras by label, note text, and group/subgroup name in the shown language.
- * Returns { groups: [{ id, label, subgroups: [{ title, rows }] }], extras: [{ id, label, badge, noteText }] }.
+ * Searches all 5 Recompia Settings groups, built-in extras, and Saves rows by label, note text, and group/subgroup name.
+ * Returns { groups: [{ id, label, subgroups: [{ title, rows }] }], extras: [{ id, label, badge, noteText }], saves: [{ id, section, label, detail }] }.
  */
 export function searchSettings(query, values, env) {
   const tokens = String(query ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (!tokens.length) return { groups: [], extras: [] };
+  if (!tokens.length) return { groups: [], extras: [], saves: [] };
 
   const groups = [];
   for (const g of RESOLVED_GROUPS) {
@@ -256,5 +304,14 @@ export function searchSettings(query, values, env) {
     }
   }
 
-  return { groups, extras };
+  const saves = [];
+  for (const item of SAVES_LINKS) {
+    const detail = item.detail(env);
+    const hay = `${item.label} ${detail} ${item.keywords(env)}`;
+    if (matchesAll(hay, tokens)) {
+      saves.push({ id: item.id, section: item.section, label: item.label, detail });
+    }
+  }
+
+  return { groups, extras, saves };
 }

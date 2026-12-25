@@ -177,6 +177,12 @@ export function createSettingsHandlers(h) {
       h.later(f.id, el.type === 'range' ? SLIDER_WAIT_MS : TEXT_WAIT_MS, () => commitControl(f, el, part, false));
     },
     async onClick(e) {
+      const savesBtn = e.target.closest('[data-open-saves]');
+      if (savesBtn) {
+        await h.flush();
+        ctx.openTab('saves', { section: savesBtn.dataset.openSaves, row: savesBtn.dataset.openSavesRow || '' });
+        return;
+      }
       const extraBtn = e.target.closest('[data-open-extra]');
       if (extraBtn) {
         await h.flush();

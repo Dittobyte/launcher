@@ -11,7 +11,7 @@ import { store } from '../store.js';
 import {
   activeProfileName, isGameBusy, isPokoHexHtml, parseEditorFrameState, preparePercent,
 } from '../saves-model.js';
-import { button, confirm, errText, esc, icon, progress, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, problem, progress, toast } from '../ui/index.js';
 
 const FRAME = 'pokohex/index.html';
 const TOKENS = [...new Set([...frameCss.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))];
@@ -248,10 +248,12 @@ export async function render(el, ctx) {
   if (gone) return cleanup;
   if (!bundled) {
     el.innerHTML = `<div class="one">
-      <div class="alert-block info saves-banner" role="status">
-        <div class="alert-head">${icon('info')}<h2>${esc(t('Save Editor'))}</h2></div>
-        <p class="alert-detail">${esc(t('This launcher was built without the save editor. Build it with scripts/build-pokohex.sh, then build the launcher again.'))}</p>
-      </div>
+      ${problem({
+        tone: 'info',
+        title: t('Save Editor'),
+        body: t('This launcher was built without the save editor. Build it with scripts/build-pokohex.sh, then build the launcher again.'),
+        cls: 'saves-banner',
+      })}
     </div>`;
     return cleanup;
   }
@@ -298,10 +300,14 @@ export async function render(el, ctx) {
     window.pokohexHost = hostBridge;
 
     el.innerHTML = `<div class="ed-root">
-      <div class="alert-block warn" id="ed-busy-warn" role="alert"${gameBusy ? '' : ' hidden'}>
-        <div class="alert-head">${icon('triangle-alert')}<h2>${esc(t('The game must be closed.'))}</h2></div>
-        <p class="alert-detail">${esc(t('The game is running. Close it first, then edit the save.'))}</p>
-      </div>
+      ${problem({
+        tone: 'warn',
+        role: 'alert',
+        id: 'ed-busy-warn',
+        hidden: !gameBusy,
+        title: t('The game must be closed.'),
+        body: t('The game is running. Close it first, then edit the save.'),
+      })}
       <div class="ed-tools">
         <span class="ed-title" id="ed-title">${esc(profileName ? t('Edit save: {name}', { name: profileName }) : t('Save Editor'))}</span>
         <span class="sp"></span>
@@ -404,10 +410,11 @@ export async function render(el, ctx) {
     if (gone) return;
     el.innerHTML = `<div class="one">
       <div class="ed-prep">
-        <div class="alert-block info" role="status">
-          <div class="alert-head">${icon('info')}<h2>${esc(t('Save Editor'))}</h2></div>
-          <p class="alert-detail">${esc(t("Making the editor's names and pictures from your game files. This happens once."))}</p>
-        </div>
+        ${problem({
+          tone: 'info',
+          title: t('Save Editor'),
+          body: t("Making the editor's names and pictures from your game files. This happens once."),
+        })}
         ${progress(null, { label: t('Save Editor'), id: 'saveedit-bar' })}
         <span class="ed-prep-pct num" id="saveedit-pct"></span>
       </div>
@@ -417,13 +424,14 @@ export async function render(el, ctx) {
     } catch (e) {
       if (gone) return;
       el.innerHTML = `<div class="one">
-        <div class="alert-block saves-banner" role="alert">
-          <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Save Editor'))}</h2></div>
-          <p class="alert-detail selectable">${esc(errText(e))}</p>
-          <div class="acts">
-            ${button(t('Try again'), { icon: 'refresh-cw', id: 'saveedit-retry' })}
-          </div>
-        </div>
+        ${problem({
+          tone: 'danger',
+          icon: 'circle-x',
+          title: t('Save Editor'),
+          body: errText(e),
+          cls: 'saves-banner',
+          actions: button(t('Try again'), { icon: 'refresh-cw', id: 'saveedit-retry' }),
+        })}
       </div>`;
       el.querySelector('#saveedit-retry')?.addEventListener('click', prepare);
       return;
@@ -437,10 +445,13 @@ export async function render(el, ctx) {
   } catch (e) {
     if (!gone) {
       el.innerHTML = `<div class="one">
-        <div class="alert-block saves-banner" role="alert">
-          <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Save Editor'))}</h2></div>
-          <p class="alert-detail selectable">${esc(errText(e))}</p>
-        </div>
+        ${problem({
+          tone: 'danger',
+          icon: 'circle-x',
+          title: t('Save Editor'),
+          body: errText(e),
+          cls: 'saves-banner',
+        })}
       </div>`;
     }
   }

@@ -7,7 +7,7 @@ import { fromBackend } from '../backend-text.js';
 import { gamePhase } from '../action.js';
 import { ALL_GROUP_IDS, GAME_GROUPS, canReview, groupLabels, groupsPayload } from '../repair-model.js';
 import { store } from '../store.js';
-import { button, confirm, errText, esc, icon, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, problem, toast } from '../ui/index.js';
 
 const CHOICES = [
   {
@@ -140,10 +140,10 @@ export async function render(host, ctx) {
 
     return `<section>
       <p class="repair-lead">${esc(t('Pick what to fix. Nothing changes until you have seen the list of files on the next step. Your saves, profiles, shaders and game files are never touched.'))}</p>
-      ${busy ? `<div class="set-banner warn" role="status">${icon('triangle-alert')}<span>${esc(reason)}</span></div>` : ''}
-      ${errorMsg ? `<div class="set-banner danger" role="alert">${icon('circle-x')}<span>${esc(errorMsg)}</span></div>` : ''}
-      ${infoMsg ? `<div class="set-banner info" role="status">${icon('info')}<span>${esc(infoMsg)}</span></div>` : ''}
-      ${undoLines ? `<div class="set-banner ok" role="status">${icon('circle-check')}<div><strong>${esc(t('Undo last repair'))}</strong><p>${esc(undoLines.join(' · '))}</p></div></div>` : ''}
+      ${busy ? problem({ tone: 'warn', body: reason }) : ''}
+      ${errorMsg ? problem({ tone: 'danger', icon: 'circle-x', body: errorMsg }) : ''}
+      ${infoMsg ? problem({ tone: 'info', body: infoMsg }) : ''}
+      ${undoLines ? problem({ tone: 'ok', title: t('Undo last repair'), body: undoLines.join(' · ') }) : ''}
       ${choiceListHtml(busy || working)}
       <div class="acts">
         ${button(t('Review'), {
@@ -156,6 +156,7 @@ export async function render(host, ctx) {
         })}
         ${undoButtonHtml(busy, reason)}
       </div>
+      ${reviewWhy && !busy ? `<p class="disabled-why">${esc(reviewWhy)}</p>` : ''}
       ${repairBackup ? `<p class="row-detail repair-backup-note">${esc(t('Puts back {files}', { files: repairBackup.files.join(', ') }))}</p>` : ''}
     </section>`;
   }
@@ -166,8 +167,8 @@ export async function render(host, ctx) {
     return `<section>
       <h3>${esc(t('Check before changing'))}</h3>
       <p class="repair-lead">${esc(t('These files will change:'))}</p>
-      ${busy ? `<div class="set-banner warn" role="status">${icon('triangle-alert')}<span>${esc(reason)}</span></div>` : ''}
-      ${errorMsg ? `<div class="set-banner danger" role="alert">${icon('circle-x')}<span>${esc(errorMsg)}</span></div>` : ''}
+      ${busy ? problem({ tone: 'warn', body: reason }) : ''}
+      ${errorMsg ? problem({ tone: 'danger', icon: 'circle-x', body: errorMsg }) : ''}
       <ul class="rows repair-review">
         ${changes.map((c) => {
           const detail = c.what === 'remove'
@@ -207,15 +208,14 @@ export async function render(host, ctx) {
       ? t('Repaired: {count} changes', { count: done.length })
       : t('Repaired');
     return `<section>
-      <div class="set-banner ok" role="status">
-        ${icon('circle-check')}
-        <div>
-          <h3>${esc(heading)}</h3>
-          ${done.length ? `<ul class="repair-done">${done.map((line) => `<li>${esc(fromBackend(line))}</li>`).join('')}</ul>` : ''}
-        </div>
-      </div>
-      ${launcherReset ? `<div class="set-banner info" role="status">${icon('info')}<span>${esc(t('Reload the launcher (close and open it) to use the restored launcher settings'))}</span></div>` : ''}
-      ${errorMsg ? `<div class="set-banner danger" role="alert">${icon('circle-x')}<span>${esc(errorMsg)}</span></div>` : ''}
+      ${problem({
+        tone: 'ok',
+        title: heading,
+        headingTag: 'h3',
+        bodyHtml: done.length ? `<ul class="repair-done">${done.map((line) => `<li>${esc(fromBackend(line))}</li>`).join('')}</ul>` : '',
+      })}
+      ${launcherReset ? problem({ tone: 'info', body: t('Reload the launcher (close and open it) to use the restored launcher settings') }) : ''}
+      ${errorMsg ? problem({ tone: 'danger', icon: 'circle-x', body: errorMsg }) : ''}
       ${repairBackup ? `<p class="row-detail repair-backup-note">${esc(t('Puts back {files}', { files: repairBackup.files.join(', ') }))}</p>` : ''}
       <div class="acts">
         ${launcherReset ? button(t('Reload'), { variant: 'primary', icon: 'refresh-cw', attrs: { 'data-repair': 'reload' } }) : ''}

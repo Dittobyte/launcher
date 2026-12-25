@@ -224,11 +224,11 @@ export function mountSetupView(host, ctx, opts = {}) {
           ${progress(null, { label: t('Setup progress'), id: 'setup-bar' })}
           <p class="setup-meta-line num"><b id="setup-step-name"></b><span class="dim" id="setup-eta"></span></p>
           <p class="setup-msg dim num" id="setup-msg"></p>
+          ${steps(setupStepLabels(s.setup?.progress?.phase), 0, { id: 'setup-steps' })}
           <details class="tech-details" id="setup-raw-details" hidden>
             <summary>${icon('chevron-right')}<span>${esc(t('Show details'))}</span></summary>
             <pre class="tech-details-pre selectable" id="setup-raw-msg"></pre>
           </details>
-          ${steps(setupStepLabels(s.setup?.progress?.phase), 0, { id: 'setup-steps' })}
           <p class="dim setup-note">${esc(t('You can go back or start another game. This goes on.'))} ${esc(t('Finished work is kept.'))}</p>
         </section>`;
 

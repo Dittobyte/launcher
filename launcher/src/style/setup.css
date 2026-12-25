@@ -154,7 +154,7 @@
 /* Running setup & unpack progress */
 .setup-progress {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .setup-pc-row {

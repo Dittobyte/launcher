@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { formatDate, highlights } from '../markdown.js';
 import { notesOf, versionOf } from '../release-model.js';
 import { store } from '../store.js';
-import { button, esc, icon, iconButton, progress, steps } from '../ui/index.js';
+import { button, esc, icon, problem, progress, steps } from '../ui/index.js';
 
 function patchHtml(node, html) {
   if (!node) return;
@@ -17,25 +17,28 @@ function patchHtml(node, html) {
 
 function renderAlert(alert) {
   if (!alert) return '';
-  const cls = alert.tone === 'warn' ? ' warn' : alert.tone === 'info' ? ' info' : '';
-  const ic = alert.icon || (alert.tone === 'warn' ? 'triangle-alert' : alert.tone === 'info' ? 'info' : 'circle-x');
-  const role = alert.tone === 'info' ? 'status' : 'alert';
-  return `<div class="alert-block${cls}" role="${role}">
-    <div class="alert-head">
-      ${icon(ic)}
-      <h2>${esc(alert.title)}</h2>
-      ${alert.dismissible ? iconButton('x', t('Dismiss'), { variant: 'quiet', attrs: { 'data-game-act': 'dismiss-error' } }) : ''}
-    </div>
-    ${alert.detail ? `<p class="alert-detail selectable">${esc(alert.detail)}</p>` : ''}
-    ${alert.path ? `<p class="game-path" title="${esc(alert.path)}">${esc(alert.path)}</p>` : ''}
-    ${alert.actions?.length ? `<div class="acts">${alert.actions.map((a) => button(a.label, {
+  const tone = alert.tone === 'warn' ? 'warn' : alert.tone === 'info' ? 'info' : 'danger';
+  const bodyHtml = [
+    alert.detail ? `<p class="problem-body selectable">${esc(alert.detail)}</p>` : '',
+    alert.path ? `<p class="game-path" title="${esc(alert.path)}">${esc(alert.path)}</p>` : '',
+  ].join('');
+  const actions = alert.actions?.length
+    ? alert.actions.map((a) => button(a.label, {
       variant: a.variant ?? '',
       icon: a.icon ?? '',
       disabled: !!a.disabled,
       reason: a.reason ?? '',
       attrs: { 'data-game-act': a.act, ...(a.focusKey ? { 'data-focus-key': a.focusKey } : {}) },
-    })).join('')}</div>` : ''}
-  </div>`;
+    })).join('')
+    : '';
+  return problem({
+    tone,
+    icon: alert.icon || '',
+    title: alert.title,
+    bodyHtml,
+    actions,
+    dismiss: alert.dismissible ? { label: t('Dismiss'), attrs: { 'data-game-act': 'dismiss-error' } } : null,
+  });
 }
 
 function renderSetupCard(card) {
@@ -60,10 +63,12 @@ function renderSetupCard(card) {
 
 function renderRunningBanner(g) {
   if (!g?.running) return '';
-  return `<div class="alert-block info" role="status">
-    <div class="alert-head">${icon('gamepad-2')}<h2>${esc(t('Running'))}</h2></div>
-    <p class="alert-detail">${esc(t('The game is running.'))}</p>
-  </div>`;
+  return problem({
+    tone: 'info',
+    icon: 'gamepad-2',
+    title: t('Running'),
+    body: t('The game is running.'),
+  });
 }
 
 function renderReleaseSection(g, spec) {

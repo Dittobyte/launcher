@@ -6,22 +6,29 @@ import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
 import { needsFinish, setupStepOf } from '../action.js';
 import { store } from '../store.js';
-import { button, esc, icon, progress, row, steps, textField, toast, toggleSwitch } from '../ui/index.js';
+import { button, esc, icon, problem, progress, steps, toast } from '../ui/index.js';
 import {
   SETUP_KINDS,
-  candidateVerdict,
-  coopSetupCopy,
   createEtaTracker,
   estimateText,
-  nameOf,
+  firstSetupInfoText,
+  plainSetupError,
+  plainSetupProgress,
   playTestNoteText,
-  preflightFixFor,
   setupActionOf,
   setupHeading,
   setupStepLabels,
-  sortPreflightChecks,
   viewOf,
 } from '../setup-model.js';
+import {
+  coopSectionHtml,
+  detailsHtml,
+  filesListHtml,
+  optionsSectionHtml,
+  pathFormHtml,
+  preflightBlockBannerHtml,
+  preflightChecksHtml,
+} from './setup-sections.js';
 import {
   cancelChange,
   getFlow,
@@ -46,197 +53,12 @@ import {
   takePath,
 } from './setup-flow.js';
 
-const LAYOUT = `Game/
-  base/
-    exefs/    main, sdk, subsdk0, rtld, main.npdm
-    romfs/
-  updates/<version>/
-    exefs/
-    romfs/
-  aoc/<add-on id>/romfs/    optional`;
-
 function patchHtml(node, html) {
   if (!node) return;
   if (node.dataset.html !== html) {
     node.innerHTML = html;
     node.dataset.html = html;
   }
-}
-
-function filesListHtml(s, flow) {
-  const report = flow.report;
-  const rows = [];
-
-  if (report?.candidates?.length) {
-    for (const c of report.candidates) {
-      const v = candidateVerdict(c, report.chosen);
-      const failSummary = !v.ok && v.failedChecks.length
-        ? `${v.label}: ${v.failedChecks.slice(0, 2).map((k) => fromBackend(k.label)).join(', ')}`
-        : v.label;
-      const rightIcon = v.icon
-        ? `<span class="row-icon ${v.ok ? 'ok' : 'bad'}">${icon(v.icon)}</span>`
-        : '';
-      rows.push(`<div class="row">
-        <div class="row-text">
-          <span class="row-label">${esc(nameOf(c.kind, c.version))}</span>
-          <small class="row-detail">${esc(failSummary)}</small>
-        </div>
-        ${rightIcon}
-      </div>`);
-    }
-  } else if (s.app?.dump) {
-    rows.push(`<div class="row">
-      <div class="row-text">
-        <span class="row-label">${esc(nameOf(s.app.dump.kind, s.app.dump.version))}</span>
-        <small class="row-detail">${esc(t('Will be used'))}</small>
-      </div>
-      <span class="row-icon ok">${icon('check')}</span>
-    </div>`);
-  }
-
-  const aoc = report?.aoc ?? [];
-  if (aoc.length) {
-    rows.push(`<div class="row">
-      <div class="row-text">
-        <span class="row-label">${esc(t('Add-on content: {count} found', { count: aoc.length }))}</span>
-        <small class="row-detail selectable">${esc(aoc.join(', '))}</small>
-      </div>
-      <span class="row-icon ok">${icon('check')}</span>
-    </div>`);
-  }
-
-  if (!rows.length) return '';
-  return `<div class="rows files">${rows.join('')}</div>`;
-}
-
-function candidateDetailHtml(c, chosen) {
-  const v = candidateVerdict(c, chosen);
-  const checks = (c.checks ?? []).map((k) => `<li class="${k.ok ? 'ok' : 'bad'}">${icon(k.ok ? 'circle-check' : 'circle-x')}<span>${esc(fromBackend(k.label))}</span></li>`);
-  return `<div class="setup-cand-detail">
-    <div class="setup-cand-head">
-      <strong>${esc(nameOf(c.kind, c.version))}</strong>
-      <span class="tag">${esc(v.label)}</span>
-    </div>
-    <div class="mono dim selectable">${esc(c.path)}</div>
-    ${v.state === 'unneeded' || !checks.length ? '' : `<ul class="setup-cand-checks">${checks.join('')}</ul>`}
-  </div>`;
-}
-
-function detailsHtml(flow) {
-  const r = flow.report;
-  const aoc = r?.aoc ?? [];
-  return `<details class="setup-details" id="setup-details">
-    <summary>${icon('chevron-right')}<span>${esc(t('Show details'))}</span></summary>
-    <div class="setup-details-body">
-      ${(r?.candidates ?? []).map((c) => candidateDetailHtml(c, r.chosen)).join('')}
-      ${aoc.length ? `<p>${esc(t('Add-on content: {count} found', { count: aoc.length }))} (<span class="selectable">${aoc.map(esc).join(', ')}</span>)</p>` : ''}
-      <pre class="setup-tree selectable">${esc(LAYOUT)}</pre>
-      <p>${esc(t('The files must already be decrypted. The highest valid update is used, otherwise the base game.'))}</p>
-      <p>${esc(t('A .nup or .nx is unpacked once into nup_dump next to the game and needs the free space of the full game. Add-ons (DLC) in it are unpacked to nup_dump/aoc and found on their own.'))}</p>
-      <p>${esc(t('The launcher only reads this folder and never writes to it (a .nup or .nx is unpacked into its own copy).'))}</p>
-      <p>${esc(t("DLC comes as a decrypted .nsp: press Add DLC (or drop the file here) and its add-on is unpacked into the folder pkp.ini's aoc_dir names, aoc next to the game when it names none."))}</p>
-    </div>
-  </details>`;
-}
-
-function pathFormHtml(flow) {
-  return `<form class="setup-path-form" data-setup-form="path">
-    ${textField('setup-path-input', flow.saved, 'C:/path/to/Game', { mono: true, label: t('Game files path') })}
-    ${button(t('Use this path'), { type: 'submit' })}
-    ${button(t('Cancel'), { variant: 'quiet', attrs: { 'data-setup-act': 'cancel-type' } })}
-  </form>`;
-}
-
-function preflightChecksHtml(pre, flow, { canOpenSettings }) {
-  if (!pre?.checks?.length) return '';
-  const items = sortPreflightChecks(pre.checks);
-  const rowsHtml = items.map((c) => {
-    const isFail = c.level === 'fail';
-    const isOk = c.level === 'ok';
-    const fix = preflightFixFor(c, { gentle: flow.gentle, canOpenSettings });
-    const title = fromBackend(c.title);
-    const detail = fromBackend(c.detail);
-    return `<div class="row">
-      <span class="setup-check-icon${isOk ? ' ok' : ''}">${icon(isOk ? 'check' : 'triangle-alert')}</span>
-      <div class="row-text">
-        <span class="row-label">${esc(title)}${isFail ? `<span class="tag">${esc(t('Must be fixed'))}</span>` : ''}</span>
-        ${detail ? `<small class="row-detail selectable">${esc(detail)}</small>` : ''}
-      </div>
-      ${fix ? `<div class="row-control">${button(fix.label, { variant: 'sm', icon: fix.icon, attrs: { 'data-setup-act': fix.action } })}</div>` : ''}
-    </div>`;
-  }).join('');
-
-  const heading = pre.blocked ? t('Checks') : t('Check these before you start');
-  return `<section>
-    <h2>${esc(heading)}</h2>
-    <div class="rows setup-checks-list">${rowsHtml}</div>
-    ${!pre.blocked ? `<div class="acts">${button(t('Check again'), { variant: 'sm', icon: 'refresh-cw', busy: flow.checkingPreflight, disabled: flow.checkingPreflight, attrs: { 'data-setup-act': 'recheck-preflight' } })}</div>` : ''}
-  </section>`;
-}
-
-function preflightBlockBannerHtml(pre, flow) {
-  if (!pre?.blocked) return '';
-  return `<div class="prob" role="alert">
-    ${icon('triangle-alert')}
-    <h2>${esc(t('Set up cannot start yet'))}</h2>
-    <p>${esc(t('The game cannot start until the items marked below are fixed. Your saves and game files were not changed.'))}</p>
-    <div class="acts">
-      ${button(t('Check again'), { icon: 'refresh-cw', busy: flow.checkingPreflight, disabled: flow.checkingPreflight, attrs: { 'data-setup-act': 'recheck-preflight' } })}
-    </div>
-  </div>`;
-}
-
-function optionsSectionHtml(s, flow, { showSmall }) {
-  const note = playTestNoteText(flow.playTestNote);
-  const items = [];
-  if (showSmall) {
-    items.push(row(
-      t('Packed shader files (about 20 GB smaller)'),
-      toggleSwitch('setup-opt-small', flow.small, { attrs: { 'data-setup-opt': 'small' } }),
-    ));
-  }
-  items.push(row(
-    t('Slower, keeps the PC usable'),
-    toggleSwitch('setup-opt-gentle', flow.gentle, { attrs: { 'data-setup-opt': 'gentle' } }),
-  ));
-  if (flow.canOptimize) {
-    items.push(row(
-      t('Optimized build (experimental): about 10 % less CPU work per frame. The first build takes about 2.5 times longer: it builds a test version and plays a short automatic session to learn how the game runs.'),
-      toggleSwitch('setup-opt-optimize', flow.optimize, { attrs: { 'data-setup-opt': 'optimize' } }),
-    ));
-  }
-  items.push(row(
-    t('Tune for this CPU: about 3 to 5 % more fps. The game then only runs on this PC. No extra build time.'),
-    toggleSwitch('setup-opt-tune', flow.tune, { attrs: { 'data-setup-opt': 'tune' } }),
-  ));
-  return `<section>
-    <h2>${esc(t('Options'))}</h2>
-    <div class="rows">${items.join('')}</div>
-    ${note ? `<p class="setup-playtest-note">${esc(note)}</p>` : ''}
-  </section>`;
-}
-
-function coopSectionHtml(flow) {
-  const coop = flow.coop;
-  if (!coop) return '';
-  const copy = coopSetupCopy(coop);
-  if (!copy) return '';
-  const errLine = coop.error
-    ? `<p class="setup-playtest-note selectable">${esc(t('The last try failed: {error}', { error: fromBackend(coop.error) }))}</p>`
-    : '';
-  return `<section>
-    <h2>${esc(t('Co-op'))}</h2>
-    <div class="rows">
-      ${row(
-        copy.title,
-        copy.actionLabel
-          ? button(copy.actionLabel, { variant: 'sm', icon: 'wrench', attrs: { 'data-setup-act': 'setup-coop' } })
-          : `<span class="row-icon ok">${icon('check')}</span>`,
-        { detail: copy.detail },
-      )}
-    </div>
-    ${errLine}
-  </section>`;
 }
 
 /**
@@ -284,19 +106,21 @@ export function mountSetupView(host, ctx, opts = {}) {
         return `<section><h2>${esc(t('Loading'))}</h2></section>`;
 
       case 'down':
-        return `<div class="prob" role="alert">
-          ${icon('triangle-alert')}
-          <h2>${esc(t('The launcher is not answering'))}</h2>
-          <p class="selectable">${esc(s.loadError)}</p>
-          <div class="acts">
-            ${button(t('Try again'), { variant: 'primary', icon: 'refresh-cw', attrs: { 'data-setup-act': 'refresh', 'data-focus': '' } })}
-          </div>
-        </div>`;
+        return problem({
+          tone: 'danger',
+          icon: 'triangle-alert',
+          title: t('The launcher is not answering'),
+          body: t('The launcher could not reach its background service. Try again, or restart the launcher.'),
+          details: s.loadError || '',
+          actions: button(t('Try again'), { variant: 'primary', icon: 'refresh-cw', attrs: { 'data-setup-act': 'refresh', 'data-focus': '' } }),
+        });
 
-      case 'choose':
+      case 'choose': {
+        const firstRun = !flow.changing && kind === 'no_files';
         return `<section>
           <h2>${esc(t('Choose your game files'))}</h2>
-          <p class="setup-lead">${esc(t('You need your own copy of the game. None is included.'))}</p>
+          <p class="setup-lead">${esc(t('You need your own copy of the game. None is included.'))} ${esc(t('Pick the folder that contains base/ or updates/ (or exefs/ and romfs/), for example Game_v3.0.0 — or choose a .nup or .nx file.'))}</p>
+          ${firstRun ? `<p class="setup-lead dim num" id="setup-choose-fact">${esc(firstSetupInfoText(flow.preflight?.need_bytes))}</p>` : ''}
           <p class="setup-lead dim">${esc(t('The launcher only reads this folder and never writes to it (a .nup or .nx is unpacked into its own copy).'))}</p>
           <div class="acts">
             ${button(t('Choose a folder'), { variant: 'primary', icon: 'folder-open', attrs: { 'data-setup-act': 'folder', 'data-focus': '' } })}
@@ -307,6 +131,7 @@ export function mountSetupView(host, ctx, opts = {}) {
           ${flow.typing ? pathFormHtml(flow) : ''}
           ${detailsHtml(flow)}
         </section>`;
+      }
 
       case 'checking':
         return `<section>
@@ -324,18 +149,20 @@ export function mountSetupView(host, ctx, opts = {}) {
             ? flow.report.errors.map(fromBackend)
             : [fromBackend(s.app?.readiness?.detail) || t('These files cannot be used.')];
         const foundHtml = filesListHtml(s, flow);
-        return `<div class="prob" role="alert">
-          ${icon('triangle-alert')}
-          <h2>${esc(t('These game files will not work'))}</h2>
-          ${errors.map((m) => `<p class="selectable">${esc(m)}</p>`).join('')}
-          <div class="acts">
-            ${button(t('Choose a folder'), { variant: 'primary', icon: 'folder-open', attrs: { 'data-setup-act': 'folder', 'data-focus': '' } })}
-            ${button(t('Choose a .nup or .nx file'), { icon: 'file-archive', attrs: { 'data-setup-act': 'package' } })}
-            ${flow.typing ? '' : button(t('Enter a path'), { variant: 'quiet', attrs: { 'data-setup-act': 'type' } })}
-            ${s.app?.dump ? button(t('Cancel'), { variant: 'quiet', attrs: { 'data-setup-act': 'cancel-change' } }) : ''}
-          </div>
-          ${flow.typing ? pathFormHtml(flow) : ''}
-        </div>
+        const badBodyHtml = `${errors.map((m) => `<p class="problem-body selectable">${esc(m)}</p>`).join('')}${flow.typing ? pathFormHtml(flow) : ''}`;
+        const badActions = [
+          button(t('Choose a folder'), { variant: 'primary', icon: 'folder-open', attrs: { 'data-setup-act': 'folder', 'data-focus': '' } }),
+          button(t('Choose a .nup or .nx file'), { icon: 'file-archive', attrs: { 'data-setup-act': 'package' } }),
+          flow.typing ? '' : button(t('Enter a path'), { variant: 'quiet', attrs: { 'data-setup-act': 'type' } }),
+          s.app?.dump ? button(t('Cancel'), { variant: 'quiet', attrs: { 'data-setup-act': 'cancel-change' } }) : '',
+        ].join('');
+        return `${problem({
+          tone: 'danger',
+          icon: 'triangle-alert',
+          title: t('These game files will not work'),
+          bodyHtml: badBodyHtml,
+          actions: badActions,
+        })}
         ${flow.report?.path || foundHtml ? `<section>
           <h2>${esc(t('What was found'))}</h2>
           ${flow.report?.path ? `<p class="dim cut selectable setup-path-line" title="${esc(flow.report.path)}">${esc(flow.report.path)}</p>` : ''}
@@ -347,66 +174,82 @@ export function mountSetupView(host, ctx, opts = {}) {
       case 'unpack':
         return `<section class="setup-progress">
           <h2>${esc(t('Unpacking your game files'))}</h2>
-          <p class="setup-pc num" id="setup-pct"></p>
+          <div class="setup-pc-row">
+            <p class="setup-pc num" id="setup-pct"></p>
+            <div class="acts">
+              ${button(t('Cancel'), { icon: 'x', attrs: { 'data-setup-act': 'cancel-unpack', 'data-focus': '' } })}
+            </div>
+          </div>
           ${progress(null, { label: t('Unpacking progress'), id: 'setup-bar' })}
           <p class="mono dim cut setup-msg" id="setup-unpack-file"></p>
-          <div class="acts">
-            ${button(t('Cancel'), { icon: 'x', attrs: { 'data-setup-act': 'cancel-unpack', 'data-focus': '' } })}
-          </div>
         </section>`;
 
       case 'noexe':
-        return `<div class="prob" role="alert">
-          ${icon('triangle-alert')}
-          <h2>${esc(t('The game is missing'))}</h2>
-          <p class="selectable">${esc(fromBackend(s.app?.readiness?.detail))}</p>
-          <div class="acts">
-            ${canOpenSettings() ? button(t('Choose game folder'), { variant: 'primary', icon: 'folder-open', attrs: { 'data-setup-act': 'open-settings', 'data-focus': '' } }) : ''}
-            ${button(t('Open folder'), { variant: canOpenSettings() ? '' : 'primary', icon: 'folder-open', attrs: { 'data-setup-act': 'open-game-dir' } })}
-            ${button(t('Check again'), { variant: 'quiet', icon: 'refresh-cw', attrs: { 'data-setup-act': 'refresh' } })}
-          </div>
-        </div>`;
+        return problem({
+          tone: 'danger',
+          icon: 'triangle-alert',
+          title: t('The game is missing'),
+          body: t('The game program was not found in the current game folder. Choose the folder where the game is installed, or check again.'),
+          details: fromBackend(s.app?.readiness?.detail),
+          actions: [
+            canOpenSettings() ? button(t('Choose game folder'), { variant: 'primary', icon: 'folder-open', attrs: { 'data-setup-act': 'open-settings', 'data-focus': '' } }) : '',
+            button(t('Open folder'), { variant: canOpenSettings() ? '' : 'primary', icon: 'folder-open', attrs: { 'data-setup-act': 'open-game-dir' } }),
+            button(t('Check again'), { variant: 'quiet', icon: 'refresh-cw', attrs: { 'data-setup-act': 'refresh' } }),
+          ].join(''),
+        });
 
       case 'mixed':
-        return `<div class="prob" role="alert">
-          ${icon('triangle-alert')}
-          <h2>${esc(t('Not ready'))}</h2>
-          <p class="selectable">${esc(fromBackend(s.app?.readiness?.detail))}</p>
-          <div class="acts">
-            ${button(t('Check again'), { variant: 'primary', icon: 'refresh-cw', attrs: { 'data-setup-act': 'refresh', 'data-focus': '' } })}
-            ${button(t('Open folder'), { icon: 'folder-open', attrs: { 'data-setup-act': 'open-game-dir' } })}
-          </div>
-        </div>`;
+        return problem({
+          tone: 'danger',
+          icon: 'triangle-alert',
+          title: t('Not ready'),
+          body: t('Only part of an update is installed, so the game files do not match. Extract the full release zip over this folder, then check again.'),
+          details: fromBackend(s.app?.readiness?.detail),
+          actions: [
+            button(t('Check again'), { variant: 'primary', icon: 'refresh-cw', attrs: { 'data-setup-act': 'refresh', 'data-focus': '' } }),
+            button(t('Open folder'), { icon: 'folder-open', attrs: { 'data-setup-act': 'open-game-dir' } }),
+          ].join(''),
+        });
 
       case 'running':
         return `<section class="setup-progress">
           <h2>${esc(t('Setting up'))}</h2>
-          <p class="setup-pc num" id="setup-pct"></p>
+          <div class="setup-pc-row">
+            <p class="setup-pc num" id="setup-pct"></p>
+            <div class="acts">
+              ${button(t('Pause'), { icon: 'pause', id: 'setup-pause-btn', attrs: { 'data-setup-act': 'pause', 'data-focus': '' } })}
+              ${button(t('Open setup log'), { icon: 'file-text', attrs: { 'data-setup-act': 'log' } })}
+            </div>
+          </div>
           ${progress(null, { label: t('Setup progress'), id: 'setup-bar' })}
           <p class="setup-meta-line num"><b id="setup-step-name"></b><span class="dim" id="setup-eta"></span></p>
           <p class="setup-msg dim num" id="setup-msg"></p>
+          <details class="tech-details" id="setup-raw-details" hidden>
+            <summary>${icon('chevron-right')}<span>${esc(t('Show details'))}</span></summary>
+            <pre class="tech-details-pre selectable" id="setup-raw-msg"></pre>
+          </details>
           ${steps(setupStepLabels(s.setup?.progress?.phase), 0, { id: 'setup-steps' })}
-          <div class="acts">
-            ${button(t('Pause'), { icon: 'pause', id: 'setup-pause-btn', attrs: { 'data-setup-act': 'pause', 'data-focus': '' } })}
-            ${button(t('Open setup log'), { icon: 'file-text', attrs: { 'data-setup-act': 'log' } })}
-          </div>
           <p class="dim setup-note">${esc(t('You can go back or start another game. This goes on.'))} ${esc(t('Finished work is kept.'))}</p>
         </section>`;
 
-      case 'error':
-        return `<div class="prob" role="alert">
-          ${icon('triangle-alert')}
-          <h2>${esc(t('Setup stopped'))}</h2>
-          <pre class="setup-error-pre selectable">${esc(fromBackend(s.setup?.progress?.message))}</pre>
-          <p class="dim">${esc(t('Finished work is kept.'))}</p>
-          <div class="acts">
-            <span id="setup-primary-slot">${primaryButtonHtml(s, view, flow)}</span>
-            ${button(t('Change game files'), { icon: 'folder-open', attrs: { 'data-setup-act': 'change' } })}
-            ${button(t('Open setup log'), { icon: 'file-text', attrs: { 'data-setup-act': 'log' } })}
-            ${s.app?.readiness?.kind === 'ready' ? button(t('Play'), { variant: 'quiet', icon: 'play', attrs: { 'data-setup-act': 'home' } }) : ''}
-          </div>
-        </div>
+      case 'error': {
+        const err = plainSetupError(s.setup?.progress?.message);
+        const errActions = [
+          `<span id="setup-primary-slot">${primaryButtonHtml(s, view, flow)}</span>`,
+          button(t('Change game files'), { icon: 'folder-open', attrs: { 'data-setup-act': 'change' } }),
+          button(t('Open setup log'), { icon: 'file-text', attrs: { 'data-setup-act': 'log' } }),
+          s.app?.readiness?.kind === 'ready' ? button(t('Play'), { variant: 'quiet', icon: 'play', attrs: { 'data-setup-act': 'home' } }) : '',
+        ].join('');
+        return `${problem({
+          tone: 'danger',
+          icon: 'triangle-alert',
+          title: t('Setup stopped'),
+          bodyHtml: `<p class="problem-body">${esc(err.summary)}</p><p class="problem-meta">${esc(t('Finished work is kept.'))}</p>`,
+          details: err.raw,
+          actions: errActions,
+        })}
         ${optionsSectionHtml(s, flow, { showSmall: false })}`;
+      }
 
       case 'paused':
         return `<div id="setup-preflight-banner"></div>
@@ -415,7 +258,6 @@ export function mountSetupView(host, ctx, opts = {}) {
           <h2>${esc(t('Setup paused'))}</h2>
           <p class="setup-lead dim">${esc(t('Finished work is kept.'))}</p>
           ${savedPath ? `<p class="dim cut selectable setup-path-line" title="${esc(savedPath)}">${esc(savedPath)}</p>` : ''}
-          ${filesListHtml(s, flow)}
           <div class="acts">
             <span id="setup-primary-slot">${primaryButtonHtml(s, view, flow)}</span>
             ${button(t('Change'), { icon: 'folder-open', attrs: { 'data-setup-act': 'change' } })}
@@ -424,6 +266,7 @@ export function mountSetupView(host, ctx, opts = {}) {
           </div>
           <p class="dim num setup-fact" id="setup-fact"></p>
           <small class="disabled-why" id="setup-disabled-why" hidden></small>
+          ${filesListHtml(s, flow)}
         </section>
         <div id="setup-preflight-warn"></div>
         ${optionsSectionHtml(s, flow, { showSmall: false })}
@@ -438,7 +281,6 @@ export function mountSetupView(host, ctx, opts = {}) {
           <h2>${esc(setupHeading(s, flow))}</h2>
           ${showDetail && s.app?.readiness?.detail ? `<p class="setup-lead selectable">${esc(fromBackend(s.app.readiness.detail))}</p>` : ''}
           ${savedPath ? `<p class="dim cut selectable setup-path-line" title="${esc(savedPath)}">${esc(savedPath)}</p>` : ''}
-          ${filesListHtml(s, flow)}
           <div class="acts">
             <span id="setup-primary-slot">${primaryButtonHtml(s, view, flow)}</span>
             ${button(t('Change'), { icon: 'folder-open', attrs: { 'data-setup-act': 'change' } })}
@@ -447,6 +289,7 @@ export function mountSetupView(host, ctx, opts = {}) {
           </div>
           <p class="dim num setup-fact" id="setup-fact"></p>
           <small class="disabled-why" id="setup-disabled-why" hidden></small>
+          ${filesListHtml(s, flow)}
         </section>
         <div id="setup-preflight-warn"></div>
         ${optionsSectionHtml(s, flow, { showSmall: kind === 'setup' })}
@@ -458,7 +301,6 @@ export function mountSetupView(host, ctx, opts = {}) {
         return `<section>
           <h2>${esc(s.setup?.progress?.state === 'done' ? t('Setup finished') : t('Ready to play'))}</h2>
           ${savedPath ? `<p class="dim cut selectable setup-path-line" title="${esc(savedPath)}">${esc(savedPath)}</p>` : ''}
-          ${filesListHtml(s, flow)}
           ${note ? `<p class="setup-playtest-note">${esc(note)}</p>` : ''}
           <div class="acts">
             ${button(t('Set up again'), { icon: 'wrench', attrs: { 'data-setup-act': 'again', 'data-focus': '' } })}
@@ -466,6 +308,7 @@ export function mountSetupView(host, ctx, opts = {}) {
             ${button(t('Add DLC'), { icon: 'plus', attrs: { 'data-setup-act': 'dlc' } })}
             ${button(t('Open setup log'), { variant: 'quiet', icon: 'file-text', attrs: { 'data-setup-act': 'log' } })}
           </div>
+          ${filesListHtml(s, flow)}
           ${detailsHtml(flow)}
         </section>
         ${coopSectionHtml(flow)}`;
@@ -494,6 +337,14 @@ export function mountSetupView(host, ctx, opts = {}) {
 
   function patchLive(s, view, flow) {
     root.classList.toggle('setup-dropping', !!s.dragging && !['running', 'unpack', 'checking'].includes(view));
+
+    if (view === 'choose') {
+      const chooseFact = root.querySelector('#setup-choose-fact');
+      if (chooseFact) {
+        const txt = firstSetupInfoText(flow.preflight?.need_bytes);
+        if (chooseFact.textContent !== txt) chooseFact.textContent = txt;
+      }
+    }
 
     // Patch build option switches in place
     for (const [id, on] of [
@@ -592,11 +443,17 @@ export function mountSetupView(host, ctx, opts = {}) {
         etaEl.textContent = etaTxt ? `· ${etaTxt}` : '';
       }
 
+      const prog = plainSetupProgress(p);
       const msgEl = root.querySelector('#setup-msg');
       if (msgEl) {
-        const msg = fromBackend(p.message);
-        msgEl.textContent = msg;
-        msgEl.title = msg;
+        msgEl.textContent = prog.text;
+        msgEl.title = prog.text;
+      }
+      const rawDetails = root.querySelector('#setup-raw-details');
+      const rawMsgEl = root.querySelector('#setup-raw-msg');
+      if (rawDetails && rawMsgEl) {
+        rawDetails.hidden = !prog.raw;
+        if (rawMsgEl.textContent !== prog.raw) rawMsgEl.textContent = prog.raw;
       }
 
       const stepList = root.querySelectorAll('#setup-steps li');
@@ -660,7 +517,7 @@ export function mountSetupView(host, ctx, opts = {}) {
       eta.reset();
     }
 
-    if (view === 'setup' || view === 'paused') {
+    if (view === 'setup' || view === 'paused' || view === 'choose') {
       refreshPreflight(false);
     }
     if (view === 'done' && shownView && shownView !== 'done') {
@@ -736,7 +593,7 @@ export function mountSetupView(host, ctx, opts = {}) {
         ctx?.openTab?.('overview');
         return;
       case 'open-settings':
-        ctx?.openTab?.('settings');
+        ctx?.openTab?.('settings', { row: 'game_dir' });
         return;
       case 'open-game-dir':
         runOpenGameDir();
@@ -768,7 +625,7 @@ export function mountSetupView(host, ctx, opts = {}) {
         if (a.disabled) return;
         if (a.run === 'setup') runStartSetup();
         else if (a.run === 'refresh') store.refresh();
-        else if (a.run === 'game-folder') ctx?.openTab?.('settings');
+        else if (a.run === 'game-folder') ctx?.openTab?.('settings', { row: 'game_dir' });
         else if (a.run === 'choose') setFlowFlags({ changing: true });
       }
     }

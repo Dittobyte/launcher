@@ -10,7 +10,7 @@ import { playTimeText } from '../play-time-model.js';
 import { isNotReadyOverview, isSetupRunning } from '../setup-model.js';
 import { store } from '../store.js';
 import { dismissNotice, getNotices, onNoticesChange, renderNoticesHtml } from '../shell/notices.js';
-import { button, errText, esc, icon, iconButton, progress, select, toast } from '../ui/index.js';
+import { button, errText, esc, icon, problem, progress, select, toast } from '../ui/index.js';
 import { mountSetupView } from './setup-view.js';
 import { mountCoopOverview } from './world-overview.js';
 
@@ -40,41 +40,48 @@ function repackLine(r) {
   return r.total ? t('{what}: {done} of {total}', { what, done: num(r.done), total: num(r.total) }) : `${what}...`;
 }
 
-function crashBlock(game, s) {
+function crashBlock(game, s, meta) {
   const files = (game.files ?? []).filter((f) => f.fresh || f.name === 'pkp.log');
   const canPlay = s.app?.readiness?.kind === 'ready' && !s.starting;
-  return `<div class="alert-block" role="alert">
-    <div class="alert-head">
-      ${icon('circle-alert')}
-      <h2>${esc(t('The game stopped unexpectedly'))}</h2>
-      ${iconButton('x', t('Dismiss'), { variant: 'quiet', attrs: { 'data-ov': 'dismiss-crash' } })}
-    </div>
-    <p class="alert-detail selectable">${esc(fromBackend(game.message))}</p>
-    <div class="acts">
-      ${files.map((f) => button(REPORT_LABEL[f.name]?.() ?? f.name, { variant: 'sm', icon: 'file-text', attrs: { 'data-open-file': f.name, title: f.name } })).join('')}
-      ${button(t('Start without mods'), {
-        variant: 'sm',
-        icon: 'play',
-        disabled: !canPlay,
-        reason: canPlay ? t('Starts the game once without mods. Your mods and their settings stay as they are.') : t('Not ready'),
-        attrs: { 'data-ov': 'play-without-mods' },
-      })}
-    </div>
-  </div>`;
+  const lastBackup = meta?.backups?.last?.created ? formatDate(meta.backups.last.created) : '';
+  const backupLine = lastBackup
+    ? t('Your last backup is from {when}.', { when: lastBackup })
+    : meta?.backups
+      ? t('Automatic backups are off. You can turn them on under Saves.')
+      : '';
+  const bodyHtml = `<p class="problem-body">${esc(t('The game closed on its own. Your save stays as it was at your last in-game save.'))}${backupLine ? ` ${esc(backupLine)}` : ''}</p>`;
+  const actions = [
+    ...files.map((f) => button(REPORT_LABEL[f.name]?.() ?? f.name, { variant: 'sm', icon: 'file-text', attrs: { 'data-open-file': f.name, title: f.name } })),
+    button(t('Start without mods'), {
+      variant: 'sm',
+      icon: 'play',
+      disabled: !canPlay,
+      reason: canPlay ? t('Starts the game once without mods. Your mods and their settings stay as they are.') : t('Not ready'),
+      attrs: { 'data-ov': 'play-without-mods' },
+    }),
+    meta?.backups && !lastBackup
+      ? button(t('Open Saves'), { variant: 'quiet sm', attrs: { 'data-open-tab': 'saves' } })
+      : '',
+  ].join('');
+  return problem({
+    tone: 'danger',
+    title: t('The game stopped unexpectedly'),
+    bodyHtml,
+    details: fromBackend(game.message),
+    dismiss: { label: t('Dismiss'), attrs: { 'data-ov': 'dismiss-crash' } },
+    actions,
+  });
 }
 
 function updateErrorBlock(s) {
   const ok = canUpdate(s);
-  return `<div class="alert-block" role="alert">
-    <div class="alert-head">
-      ${icon('circle-alert')}
-      <h2>${esc(t('The update did not finish'))}</h2>
-    </div>
-    <p class="alert-detail selectable">${esc(s.updateError)}</p>
-    <div class="acts">
-      ${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', disabled: !ok, reason: ok ? '' : t('One moment'), attrs: { 'data-ov': 'install-update' } })}
-    </div>
-  </div>`;
+  return problem({
+    tone: 'danger',
+    title: t('The update did not finish'),
+    body: t('Your current version and saves were not changed. Try again in a moment.'),
+    details: s.updateError || '',
+    actions: button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', disabled: !ok, reason: ok ? '' : t('One moment'), attrs: { 'data-ov': 'install-update' } }),
+  });
 }
 
 function releaseSection(s) {
@@ -117,10 +124,21 @@ function runningBanner(s) {
   const phase = gamePhase(s.game);
   if (!['starting', 'running', 'finishing'].includes(phase)) return '';
   const label = phase === 'running' ? t('Running') : phase === 'starting' ? t('Starting') : t('Finishing up');
-  return `<div class="alert-block info">
-    <div class="alert-head">${icon(phase === 'running' ? 'gamepad-2' : 'loader-circle', phase === 'running' ? '' : 'spin')}<h2>${esc(label)}</h2></div>
-    ${s.game?.message ? `<p class="alert-detail">${esc(fromBackend(s.game.message))}</p>` : ''}
-  </div>`;
+  const raw = fromBackend(s.game?.message) || '';
+  const isPidLine = /^pkp(?:\.exe)? started \(process \d+\)/i.test(s.game?.message || '');
+  const body = phase === 'running'
+    ? t('The game is running.')
+    : isPidLine
+      ? t('The game is starting.')
+      : raw;
+  return problem({
+    tone: 'info',
+    icon: phase === 'running' ? 'gamepad-2' : 'loader-circle',
+    iconSpin: phase !== 'running',
+    title: label,
+    body,
+    details: isPidLine ? raw : '',
+  });
 }
 
 // Module-level cache of async facts so returning from a sub-page renders synchronously and restores focus at once.
@@ -142,8 +160,8 @@ export function render(host, ctx) {
       <div id="ov-alerts"></div>
       <div id="ov-live" hidden></div>
       <div id="ov-setup" hidden></div>
-      <div id="ov-body"></div>
       <div id="ov-notices"></div>
+      <div id="ov-body"></div>
     </div>
     <aside class="facts" id="ov-facts" aria-label="${esc(t('At a glance'))}"></aside>
   </div>`;
@@ -192,6 +210,7 @@ export function render(host, ctx) {
     api.backupStatus().then((b) => {
       if (!alive) return;
       meta.backups = cachedMeta.backups = b;
+      drawAlerts(store.state);
       drawFacts(store.state);
     }).catch(() => {});
 
@@ -226,11 +245,13 @@ export function render(host, ctx) {
         : tk.label;
       liveEl.innerHTML = `<section class="task-block">
         <h2>${esc(heading)}</h2>
-        <p class="task-pc num" id="ov-task-pc"></p>
+        <div class="task-pc-row">
+          <p class="task-pc num" id="ov-task-pc"></p>
+          <div class="acts" id="ov-task-acts"></div>
+        </div>
         ${progress(null, { label: heading, id: 'ov-task-bar' })}
         <p class="task-msg num" id="ov-task-msg"></p>
         <p class="task-sub" id="ov-task-sub"></p>
-        <div class="acts" id="ov-task-acts"></div>
       </section>`;
     }
 
@@ -281,7 +302,7 @@ export function render(host, ctx) {
 
   function drawAlerts(s) {
     const crashed = s.game?.state === 'exited' && s.game.crashed && !crashDismissed;
-    const html = (crashed ? crashBlock(s.game, s) : '') + (s.updateError ? updateErrorBlock(s) : '');
+    const html = (crashed ? crashBlock(s.game, s, meta) : '') + (s.updateError ? updateErrorBlock(s) : '');
     patchHtml(alertsEl, html);
   }
 
@@ -358,13 +379,12 @@ export function render(host, ctx) {
       </dd></div>`);
     }
 
-    if (meta.backups?.last?.created) {
-      const when = formatDate(meta.backups.last.created);
-      if (when) {
-        rows.push(`<div class="facts-row"><dt>${esc(t('Last backup'))}</dt><dd class="num">
-          <button type="button" class="facts-link" data-open-tab="saves" data-focus-key="fact-saves">${esc(when)}${icon('chevron-right')}</button>
-        </dd></div>`);
-      }
+    if (meta.backups) {
+      const when = meta.backups.last?.created ? formatDate(meta.backups.last.created) : '';
+      const label = when || t('None, turn on');
+      rows.push(`<div class="facts-row"><dt>${esc(t('Last backup'))}</dt><dd${when ? ' class="num"' : ''}>
+        <button type="button" class="facts-link" data-open-tab="saves" data-focus-key="fact-saves">${esc(label)}${icon('chevron-right')}</button>
+      </dd></div>`);
     }
 
     if (meta.achievements?.list?.length) {

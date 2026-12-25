@@ -99,7 +99,7 @@ export async function refreshCoopMeta() {
 
 export async function refreshPreflight(force = false) {
   const kind = store.state.app?.readiness?.kind || '';
-  const relevant = SETUP_KINDS.has(kind) || flow.again;
+  const relevant = SETUP_KINDS.has(kind) || kind === 'no_files' || flow.again;
   if (!relevant) {
     if (flow.preflight !== null || flow.preflightKey) {
       flow.preflight = null;
@@ -293,9 +293,13 @@ export function cancelChange() {
 }
 
 export async function runStartSetup({ coop = false } = {}) {
+  const seenWarnings = !coop && flow.preflight && !flow.preflight.blocked && flow.preflight.warnings > 0
+    ? (flow.preflight.checks ?? []).filter((c) => c.level === 'warn').map((c) => c.id)
+    : [];
   return store.startSetup({
     gentle: flow.touched ? flow.gentle : undefined,
     coop,
+    seenWarnings,
   });
 }
 

@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { busy, downloading, playable, prepareEnded, preparing } from '../crest-model.js';
 import { crestStore } from '../crest-store.js';
-import { notesOf, sizeLine, versionOf } from '../release-model.js';
+import { notesOf, versionOf } from '../release-model.js';
 import { store } from '../store.js';
 import { errText, toast } from '../ui/index.js';
 import { renderGameOverview } from './gh-game-overview.js';
@@ -172,7 +172,7 @@ function setupCard(c, starting) {
 
   if (!c.installed) {
     if (c.latest) {
-      const sz = sizeLine(c.latest.size);
+      const sz = formatMb(c.latest.size);
       return {
         title: t('Not installed'),
         lines: [

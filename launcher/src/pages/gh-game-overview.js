@@ -154,7 +154,6 @@ export function renderGameOverview(host, ctx, spec) {
         <p class="task-msg num" id="ov-task-msg"></p>
         <div id="ov-task-steps"></div>
         <p class="task-sub" id="ov-task-sub"></p>
-        <div class="acts" id="ov-task-acts"></div>
       </section>`;
     }
 
@@ -195,12 +194,6 @@ export function renderGameOverview(host, ctx, spec) {
       const sub = tk.sub ?? t('You can go back or start another game. This goes on.');
       subEl.textContent = sub;
       subEl.hidden = !sub;
-    }
-
-    const actsEl = liveEl.querySelector('#ov-task-acts');
-    if (actsEl) {
-      const actsHtml = button(t('Cancel'), { variant: 'sm', icon: 'x', disabled: starting, attrs: { 'data-game-act': 'cancel' } });
-      patchHtml(actsEl, actsHtml);
     }
   }
 

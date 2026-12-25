@@ -5,7 +5,7 @@ import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { store } from '../store.js';
 import { errText, toast } from '../ui/index.js';
-import { busy, heroAction, notesOf, playable, sizeLine, versionOf } from '../zonith-model.js';
+import { busy, heroAction, notesOf, playable, versionOf } from '../zonith-model.js';
 import { renderGameOverview } from './gh-game-overview.js';
 
 const LOOK_MS = 4000;
@@ -132,7 +132,7 @@ function setupCard(z, starting) {
   }
 
   if (z.latest) {
-    const sz = sizeLine(z.latest.size);
+    const sz = formatMb(z.latest.size);
     return {
       title: t('Not installed'),
       lines: [

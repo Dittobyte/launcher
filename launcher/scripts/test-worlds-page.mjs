@@ -443,6 +443,25 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   const afterBackups = (store.state.coop.backupsByWorld['D:/WorldServers/Demo World'] || []).length;
   check(afterBackups === beforeBackups + 1, 'Back up now creates a world backup');
 
+  // U2: World page lists backups with Restore; confirmation required; creates Before a restore copy
+  const restoreBtns = host.querySelectorAll('[data-w-restore]');
+  check(restoreBtns.length === afterBackups && !restoreBtns[0].disabled, 'U2: World page renders enabled Restore buttons for backups when server is stopped');
+  restoreBtns[0]?.click();
+  await tick(20);
+  const restoreDlg1 = bodyEl.querySelector('dialog.dlg');
+  check(Boolean(restoreDlg1) && restoreDlg1.textContent.includes('Before a restore'), 'U2: Restore asks confirmation and explains Before a restore safety copy');
+  restoreDlg1?.querySelector('[data-answer=""]')?.click();
+  await tick(20);
+  check((store.state.coop.backupsByWorld['D:/WorldServers/Demo World'] || []).length === afterBackups, 'U2: Cancelling Restore leaves backups unchanged');
+
+  restoreBtns[0]?.click();
+  await tick(20);
+  bodyEl.querySelector('dialog.dlg [data-answer="ok"]')?.click();
+  await tick(60);
+  const afterRestoreBackups = store.state.coop.backupsByWorld['D:/WorldServers/Demo World'] || [];
+  check(afterRestoreBackups.length === afterBackups + 1 && afterRestoreBackups.some((b) => b.name.includes('-before-restore')), 'U2: Confirming Restore runs world_server_restore_backup and lists Before a restore safety copy');
+  check(host.textContent.includes('Before a restore'), 'U2: Before a restore safety copy is labelled in the backup list');
+
   dispose?.();
   cleanup();
   host.remove();

@@ -180,4 +180,5 @@ export const api = {
   worldServerOpenDir: (args = {}) => invoke('world_server_open_dir', args),   // { path }
   worldServerBackups: (args) => invoke('world_server_backups', args),   // { worldDir }
   worldServerBackupNow: (args) => invoke('world_server_backup_now', args),   // { worldDir }
+  worldServerRestoreBackup: (args) => invoke('world_server_restore_backup', args),   // { worldDir, name }
 };

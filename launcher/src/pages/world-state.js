@@ -87,6 +87,7 @@ function current() {
       backupsByWorld: {},
       busy: false,
       backingUp: false,
+      restoringBackup: false,
       joiningId: null,
       joiningWhenReady: false,
       stopPending: false,
@@ -686,6 +687,26 @@ export const coopStore = {
       return false;
     } finally {
       patch({ backingUp: false });
+    }
+  },
+
+  async restoreBackup(worldDir, name) {
+    if (!worldDir || !name) return false;
+    patch({ restoringBackup: true, actionError: null });
+    try {
+      await api.worldServerRestoreBackup({ worldDir, name });
+      const worlds = await api.worldServerWorlds().catch(() => current().worlds);
+      patch({ worlds });
+      await coopStore.refreshBackups(worldDir);
+      toast(t('World restored'), 'ok');
+      return true;
+    } catch (e) {
+      const msg = errText(e);
+      patch({ actionError: { title: t('Could not restore this backup'), message: msg, retryKind: '' } });
+      toast(msg, 'error');
+      return false;
+    } finally {
+      patch({ restoringBackup: false });
     }
   },
 

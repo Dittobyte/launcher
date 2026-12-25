@@ -354,6 +354,7 @@ fn main() {
             world_server_cmds::world_server_open_dir,
             world_server_cmds::world_server_backups,
             world_server_cmds::world_server_backup_now,
+            world_server_cmds::world_server_restore_backup,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the launcher");

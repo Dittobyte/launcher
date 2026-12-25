@@ -956,6 +956,19 @@ function handle(cmd, args) {
       mockWorldBackups.set(args?.worldDir, list);
       return structuredClone(entry);
     }
+    case 'world_server_restore_backup': {
+      if (mockWorldServer.running && mockWorldServer.worldDir === args?.worldDir) {
+        throw 'Stop the world server first before restoring a backup.';
+      }
+      const list = mockWorldBackups.get(args?.worldDir) || [];
+      const found = list.find((b) => b.name === args?.name);
+      if (!found) throw 'That backup does not exist.';
+      const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 15).replace(/^(\d{8})(\d{6})/, '$1-$2');
+      const safety = { name: `${stamp}-before-restore`, path: `${args?.worldDir || ''}/world-server/backups/${stamp}-before-restore`, bytes: found.bytes };
+      list.unshift(safety);
+      mockWorldBackups.set(args?.worldDir, list);
+      return { restored: structuredClone(found), safety: structuredClone(safety) };
+    }
     case 'crest_status': case 'crest_download': case 'crest_cancel': case 'crest_set_dump':
     case 'crest_prepare': case 'crest_play': case 'crest_open_dir':
     case 'crest_settings': case 'crest_write_settings':

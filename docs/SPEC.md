@@ -97,3 +97,19 @@ and returns to where the player came from.
 In `launcher/`: `npm run build`, `npm run check-api`, `node scripts/check-i18n.mjs`, every `node scripts/test-*.mjs`. In
 `launcher/src-tauri/` with `NXRT_FS_SAVE_DIR` unset: `cargo check --all-targets`, `cargo test`. The dev mock (`npm run dev`, `?s=<scenario>`)
 answers for Rust in a browser; its scenarios are the list of states every page must handle.
+
+## Improve, don't preserve (owner, 2026-12-25)
+
+The old launcher's behaviour is not a model any more. A flow that works badly may be reworked, and new functions may be added, when they make a player's task shorter, safer or
+clearer. What stays fixed: players' saves and files are never put at risk, data formats and file names other programs read keep working, and the Marquee look.
+
+New functions, in this order of worth:
+
+1. **Get going again.** After a crash or a failed start, Overview offers the next sensible step first (start again, without mods, with safe graphics, the version before),
+   not only a report. A second crash in a row moves to the next step. "Report this problem" makes the log bundle and opens the right issue form.
+2. **A setup that stands still says so.** When a setup step reports nothing for much longer than it should, the page says it seems stuck, since when, and offers to start that step again. Finished work is kept.
+3. **Start when it's ready.** Update, setup and shader work offer "Play when it's done". An available update offers "Update and play" as one press.
+4. **Co-op invites.** One button copies an invite: one text with everything a friend needs. Pasting it in Join a world fills the form. A bare Server ID still works.
+5. **Backups from the start.** A copy of the save is made when the game closes unless the player switched backups off.
+6. **Find anything.** Ctrl+K, or the search button in the top bar: games, pages, settings and common actions by name, in the player's language and in English.
+7. **Activity.** Everything that runs or ended since the launcher started, with its result and the button that belongs to it, one press from the top bar.

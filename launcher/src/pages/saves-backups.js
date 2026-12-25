@@ -1,6 +1,7 @@
 // Backups section of the Recompia Saves tab: automatic schedule, keep count, back up now, list, restore, open folder.
 import { api } from '../api.js';
 import { t } from '../i18n.js';
+import { store } from '../store.js';
 import { FIELDS } from '../settings-schema.js';
 import {
   backupDetailText, backupEntryMeta, backupSummaryText, formatWhen, saveSettingsValues,
@@ -99,8 +100,10 @@ export function createBackupHandlers(h) {
       try {
         await h.flush();
         const r = await api.backupNow();
-        if (r.result === 'made') toast(t('Backup made'), 'ok');
-        else if (r.result === 'unchanged') toast(t('Nothing has changed since the last backup'), 'ok');
+        if (r.result === 'made') {
+          toast(t('Backup made'), 'ok');
+          store.notifyActivity?.({ kind: 'backup', gameId: 'recompia', tone: 'ok', title: t('Backup made') });
+        } else if (r.result === 'unchanged') toast(t('Nothing has changed since the last backup'), 'ok');
         else toast(t('There is no save to back up yet'), 'ok');
         await h.refreshBackups();
       } catch (e) {

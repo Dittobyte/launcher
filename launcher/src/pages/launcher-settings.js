@@ -100,6 +100,17 @@ export function render(host, ctx) {
 
   mountSection(activeSection);
 
+  if (ctx?.params?.focus) {
+    const sel = ctx.params.focus;
+    setTimeout(() => {
+      const target = panelEl.querySelector(sel);
+      if (target) {
+        target.closest?.('.row')?.scrollIntoView?.({ block: 'nearest' });
+        if (!target.disabled) target.focus?.({ preventScroll: true });
+      }
+    }, 0);
+  }
+
   return () => {
     teardownSection();
     navEl.removeEventListener('click', onNavClick);

@@ -122,6 +122,12 @@ const SCENARIOS = {
     version: '0.7.0-dev+g1234567890abcdef1234567890',
   },
   'api-down': { down: true },
+  'activity-running': { readiness: { kind: 'resume', detail: 'Setup has not finished. Press Continue setup: it picks up where it stopped.' }, setup: sstatus({ complete: false, started: true }), autoSetup: true, zDefault: 'downloading' },
+  'activity-ended': {
+    updated: true,
+    modUpdates: [{ name: 'Community Achievements', from: '1.1.0', to: '1.2.0' }],
+    game: { state: 'exited', code: -1073741819, crashed: true, message: 'pkp.exe exited with code -1073741819 (0xC0000005).', files: [{ name: 'pkp_crash.txt', fresh: true }, { name: 'pkp.log', fresh: true }] },
+  },
 };
 
 const sc = { ...ready, ...SCENARIOS[scenario] };
@@ -858,7 +864,11 @@ function handle(cmd, args) {
       }
       return markedMods();
     }
-    case 'mods_auto_update': return [];
+    case 'mods_auto_update': {
+      const done = sc.modUpdates ? structuredClone(sc.modUpdates) : [];
+      sc.modUpdates = null;
+      return done;
+    }
     case 'mods_keep_locked': return [];
     case 'mods_set_lock': {
       mockLocks[args.what === 'mod' ? 'kept' : 'sharing'] = args.locked;
@@ -965,7 +975,7 @@ function handle(cmd, args) {
 // Zonith (zonith.rs). &z=<state> picks its state:
 //   Existing: new (default), setup, installed, stale, update, soon, offline.
 //   Added: downloading, unpacking, download-error, running, updating, setup-update, unsupported, offline-ready.
-const zScenario = params.get('z') || 'new';
+const zScenario = params.get('z') || sc.zDefault || 'new';
 const Z_BODY = `The first Zonith release.
 
 ### Added

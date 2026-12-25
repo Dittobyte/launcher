@@ -160,7 +160,8 @@ export async function render(host, ctx) {
 
   let data = null;
   let error = null;
-  let tab = null;
+  let tab = ctx?.params?.tab || null;
+  let pendingFocusField = ctx?.params?.field || '';
   let renderedKey = '';
   let writing = Promise.resolve();
   const inFlight = new Set();
@@ -516,6 +517,17 @@ export async function render(host, ctx) {
 
   draw();
   await load();
+
+  if (alive && pendingFocusField) {
+    const fid = pendingFocusField;
+    pendingFocusField = '';
+    const escId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(ID + fid) : (ID + fid).replace(/["\\]/g, '\\$&');
+    const target = bodyEl.querySelector(`#${escId}, #${escId}--w, #${escId}--auto, [data-crest-field="${fid}"], [data-crest-toggle="${fid}"], [data-crest-autonum="${fid}"]`);
+    if (target) {
+      target.closest?.('.row')?.scrollIntoView?.({ block: 'nearest' });
+      if (!target.disabled) target.focus?.({ preventScroll: true });
+    }
+  }
 
   return () => {
     alive = false;

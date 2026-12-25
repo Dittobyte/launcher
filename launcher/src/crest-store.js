@@ -31,8 +31,14 @@ function onGame(p) {
   const clearErr = p.state === 'running' && store.state.crestPlayError ? { crestPlayError: null } : {};
   set({ ...clearErr, crest: { ...crest(), running: p.state === 'running' } });
   if (p.state !== 'exited') return;
-  if (p.setup) toast(t('Crest needs Set up again for this processor.'), 'error');
-  else if (p.message) toast(p.message, 'error');
+  if (p.setup) {
+    const msg = t('Crest needs Set up again for this processor.');
+    toast(msg, 'error');
+    store.notifyActivity?.({ kind: 'crest-exit', needsSetup: true, title: msg });
+  } else if (p.message) {
+    toast(p.message, 'error');
+    store.notifyActivity?.({ kind: 'crest-exit', detail: p.message });
+  }
   if (p.setup) crestStore.refresh({ check: true });
 }
 

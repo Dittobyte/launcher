@@ -10,6 +10,7 @@ export function mountHints(host) {
   host.innerHTML = [
     hint('select', [['A', 'round a']], t('Select')),
     hint('back', [['B', 'round b']], t('Back')),
+    hint('find', [['Y', 'round y']], t('Find')),
     hint('page', [['LB'], ['RB']], t('Page')),
     hint('game', [['LT'], ['RT']], t('Game')),
     hint('play', [['Start']], t('Play')),

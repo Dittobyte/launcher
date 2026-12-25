@@ -55,7 +55,7 @@ export function mountGameView(host, router) {
       runBeforePlay: () => router.runBeforePlay(),
       openTab: (tabId, params = {}) => router.openTab(tabId, params),
       openSubpage: (subId, params = {}) => router.openSubpage(subId, params),
-      openLauncher: (section = '') => router.openLauncher(section),
+      openLauncher: (section = '', params = {}) => router.openLauncher(section, params),
       openGame: (gameId, opts = {}) => router.openGame(gameId, opts),
       openLibrary: () => router.openLibrary({ restore: true }),
       back: () => router.back(),
@@ -228,7 +228,8 @@ export function mountGameView(host, router) {
 
     if (route.view === 'launcher') {
       mod = launcherSettings;
-      mountedKey = `launcher:${route.launcherSection}`;
+      const lp = Object.keys(route.params || {}).length ? `:${JSON.stringify(route.params)}` : '';
+      mountedKey = `launcher:${route.launcherSection}${lp}`;
     } else {
       const mode = router.modeOf(game.id);
       if (route.subpage) {
@@ -288,7 +289,7 @@ export function mountGameView(host, router) {
       router.restoreViewState(opts.focusFallback);
     } else if (route.subpage) {
       wrapper.querySelector('[data-subpage-back]')?.focus({ preventScroll: true });
-    } else if (route.view === 'launcher') {
+    } else if (route.view === 'launcher' && !route.params?.focus) {
       wrapper.querySelector('[data-subpage-back]')?.focus({ preventScroll: true });
     }
   }
@@ -296,7 +297,8 @@ export function mountGameView(host, router) {
   function update(state, route, meta = {}) {
     if (route.view === 'launcher') {
       ensureLauncherChrome();
-      const key = `launcher:${route.launcherSection}`;
+      const lp = Object.keys(route.params || {}).length ? `:${JSON.stringify(route.params)}` : '';
+      const key = `launcher:${route.launcherSection}${lp}`;
       if (mountedKey !== key) mountPage(null, route, meta);
       return;
     }

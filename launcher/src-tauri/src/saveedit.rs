@@ -179,8 +179,8 @@ pub fn write(game_dir: &Path, files: &[SaveFile], expected_fingerprint: &str) ->
         return Err(CHANGED.into());
     }
     let safety = swap_parts(&sd, &key, &decoded, || savebackup::safety_copy(game_dir, KIND_EDIT))?;
-    let next_raw = read_parts_raw(&live)?;
-    let fingerprint = fingerprint_parts(&key, &next_raw);
+    // The save is written by now: a failed re-read must not report a failed write. An empty fingerprint only makes the next write ask for a reload.
+    let fingerprint = read_parts_raw(&live).map(|raw| fingerprint_parts(&key, &raw)).unwrap_or_default();
     Ok(Written { files: decoded.len(), safety, fingerprint })
 }
 

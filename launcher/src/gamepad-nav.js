@@ -344,7 +344,8 @@ function scroll(amount) {
     return;
   }
   const { doc, frame } = root();
-  const target = doc.querySelector('dialog[open]')   // a long question scrolls itself
+  const dlg = doc.querySelector('dialog[open]');
+  const target = (dlg ? dlg.querySelector('[data-pad-scroll]') || dlg : null)   // a long question or overlay scrolls itself
     || (frame ? scroller(doc.activeElement) || doc.scrollingElement : document.querySelector('#view, #screen .scroll'));
   target?.scrollBy({ top: amount * 22 });
 }
@@ -433,6 +434,10 @@ export function startGamepadNav(opts = {}) {
     for (const b of fresh) {
       if (b === BTN.A) press();
       else if (b === BTN.B) back();
+      else if (b === BTN.Y) {
+        const dlg = root().doc.querySelector('dialog[open]');
+        if (!dlg || dlg.id === 'find-dialog') hooks.find?.();
+      }
       else if (b === BTN.LB) switchPage(-1);
       else if (b === BTN.RB) switchPage(1);
       else if (b === BTN.LT && !root().doc.querySelector('dialog[open]')) hooks.switchGame(-1);

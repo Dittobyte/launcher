@@ -3,6 +3,7 @@ import '@fontsource-variable/instrument-sans/wdth.css';
 import './style/tokens.css';
 import './style/controls.css';
 import './style/shell.css';
+import './style/find-activity.css';
 import './style/library.css';
 import './style/overview.css';
 

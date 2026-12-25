@@ -1,10 +1,12 @@
 // Zonith game description for the Marquee shell.
 import markUrl from '../art/zonith-mark.png';
 import logoUrl from '../art/zonith-logo.webp';
+import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { LOOKS } from '../games.js';
 import { store } from '../store.js';
 import { busy, heroAction, playable, sizeLine, updateAction, versionOf } from '../zonith-model.js';
+import { errText, toast } from '../ui/index.js';
 import * as overview from '../pages/zonith-overview.js';
 import * as notes from '../pages/zonith-notes.js';
 import * as settings from '../pages/zonith-settings.js';
@@ -149,6 +151,74 @@ export const zonith = {
 
   notices() {
     return [];
+  },
+
+  checkUpdates() {
+    return store.refreshZonith(true);
+  },
+
+  findEntries(s) {
+    const installed = this.installed(s);
+    const out = [];
+    const name = this.name;
+    out.push({
+      id: 'zonith:page:notes',
+      kind: 'page',
+      gameId: 'zonith',
+      title: `${name}: ${t('Releases')}`,
+      enTitle: `${name} Releases`,
+      subtitle: name,
+      enSubtitle: name,
+      keywords: 'changelog what changed versions',
+      icon: 'newspaper',
+      harmless: false,
+      run: (ctx) => ctx.openGame('zonith', { subpage: 'notes' }),
+    });
+    if (!installed) return out;
+
+    out.push(
+      {
+        id: 'zonith:page:settings',
+        kind: 'page',
+        gameId: 'zonith',
+        title: `${name}: ${t('Settings')}`,
+        enTitle: `${name} Settings`,
+        subtitle: name,
+        enSubtitle: name,
+        keywords: 'files setup folder',
+        icon: 'sliders-horizontal',
+        harmless: false,
+        run: (ctx) => ctx.openGame('zonith', { tab: 'settings' }),
+      },
+      {
+        id: 'zonith:page:pictures',
+        kind: 'page',
+        gameId: 'zonith',
+        title: `${name}: ${t('Pictures')}`,
+        enTitle: `${name} Pictures`,
+        subtitle: name,
+        enSubtitle: name,
+        keywords: 'art background logo icon steamgriddb',
+        icon: 'image',
+        harmless: false,
+        run: (ctx) => ctx.openGame('zonith', { subpage: 'pictures' }),
+      },
+      {
+        id: 'zonith:action:open-dir',
+        kind: 'action',
+        gameId: 'zonith',
+        title: `${name}: ${t('Open folder')}`,
+        enTitle: `${name} Open folder`,
+        subtitle: `${name} · ${t('Action')}`,
+        enSubtitle: `${name} Action`,
+        keywords: 'install setup folder directory',
+        icon: 'folder-open',
+        badge: t('Action'),
+        harmless: true,
+        run: () => api.zonithOpenDir().catch((e) => toast(errText(e), 'error')),
+      },
+    );
+    return out;
   },
 
   overview,

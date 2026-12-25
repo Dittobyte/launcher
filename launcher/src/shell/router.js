@@ -315,11 +315,12 @@ export function createRouter() {
       });
     },
 
-    openLauncher(section = '') {
-      if (route.view === 'launcher' && route.launcherSection === section) return;
+    openLauncher(section = '', params = {}) {
+      const nextParams = params || {};
+      if (route.view === 'launcher' && route.launcherSection === section && sameParams(route.params, nextParams)) return;
       runGuarded(() => {
         commit(
-          { ...route, view: 'launcher', subpage: null, launcherSection: section },
+          { ...route, view: 'launcher', params: nextParams, subpage: null, launcherSection: section },
           { push: route.view !== 'launcher', animate: true },
         );
       });

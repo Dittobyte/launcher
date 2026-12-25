@@ -1,6 +1,7 @@
 // Every row of src/settings-schema.js claimed by exactly one page in the Marquee launcher, plus the 5 groups and
 // cross-group search model for Recompia's Settings page. Pure module (no DOM, no Tauri): scripts/test-settings-coverage.mjs runs it.
 import { t } from './i18n.js';
+import { matchesQuery, tokenize } from './find-model.js';
 import { NATIVE_MODS, SECTIONS, isVisible } from './settings-schema.js';
 
 /** The 5 groups of Recompia's Settings tab, referencing exact row ids from settings-schema.js. */
@@ -201,6 +202,12 @@ function savesSearchRows() {
 
 const SAVES_LINKS = savesSearchRows();
 
+/** Built-in extras with their paired note rows (shared with Recompia's Find anything entries). */
+export const builtInExtras = () => EXTRAS;
+
+/** Saves tab links (shared with Recompia's Find anything entries). */
+export const savesLinks = () => SAVES_LINKS;
+
 /** Returns the claiming page id for a schema row id, or null if unclaimed. */
 export function placeOf(rowId) {
   for (const [place, ids] of Object.entries(SETTINGS_PLACES)) {
@@ -235,17 +242,17 @@ function valueTextOf(row, env) {
   }
 }
 
-function matchesAll(haystack, tokens) {
-  const low = haystack.toLowerCase();
-  return tokens.every((tok) => low.includes(tok));
+function matchesAll(haystacks, tokens) {
+  return matchesQuery(tokens, Array.isArray(haystacks) ? haystacks : [haystacks]);
 }
 
 /**
  * Searches all 5 Recompia Settings groups, built-in extras, and Saves rows by label, note text, and group/subgroup name.
+ * Shares Find anything's matching (shown language + English, accent- and word-order-tolerant).
  * Returns { groups: [{ id, label, subgroups: [{ title, rows }] }], extras: [{ id, label, badge, noteText }], saves: [{ id, section, label, detail }] }.
  */
 export function searchSettings(query, values, env) {
-  const tokens = String(query ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const tokens = tokenize(query);
   if (!tokens.length) return { groups: [], extras: [], saves: [] };
 
   const groups = [];
@@ -255,8 +262,8 @@ export function searchSettings(query, values, env) {
       const visible = sg.rows.filter((r) => isVisible(r, values, env));
       if (!visible.length) continue;
 
-      const groupHay = `${g.label} ${sg.title}`.trim();
-      const groupHit = matchesAll(groupHay, tokens);
+      const groupParts = [g.label, sg.title].filter(Boolean);
+      const groupHit = matchesAll(groupParts, tokens);
 
       // Pair each non-note row with immediately following note rows so searching by note text surfaces its setting.
       const matched = [];
@@ -265,22 +272,22 @@ export function searchSettings(query, values, env) {
         if (r.type === 'note') {
           // Standalone note (no preceding non-note row already pulled it in)
           if (matched.includes(r)) continue;
-          const hay = `${groupHay} ${noteTextOf(r, env)}`;
-          if (groupHit || matchesAll(hay, tokens)) matched.push(r);
+          const parts = [...groupParts, noteTextOf(r, env)];
+          if (groupHit || matchesAll(parts, tokens)) matched.push(r);
           continue;
         }
         const attachedNotes = [];
         for (let j = i + 1; j < visible.length && visible[j].type === 'note'; j++) {
           attachedNotes.push(visible[j]);
         }
-        const hay = [
-          groupHay,
+        const parts = [
+          ...groupParts,
           r.label || '',
           r.badge || '',
           valueTextOf(r, env),
           ...attachedNotes.map((n) => noteTextOf(n, env)),
-        ].join(' ');
-        if (groupHit || matchesAll(hay, tokens)) {
+        ];
+        if (groupHit || matchesAll(parts, tokens)) {
           matched.push(r, ...attachedNotes);
         }
       }
@@ -294,12 +301,12 @@ export function searchSettings(query, values, env) {
     }
   }
 
-  const extraGroupHay = `${t('Mods')} ${t('Built in')} ${t('Gameplay')} ${t('Native mods')}`;
+  const extraGroupParts = [t('Mods'), t('Built in'), t('Gameplay'), t('Native mods')];
   const extras = [];
   for (const { row, notes } of EXTRAS) {
     const noteText = notes.map((n) => noteTextOf(n, env)).filter(Boolean).join(' ');
-    const hay = `${extraGroupHay} ${row.label || ''} ${row.badge || ''} ${noteText}`;
-    if (matchesAll(hay, tokens)) {
+    const parts = [...extraGroupParts, row.label || '', row.badge || '', ...notes.map((n) => noteTextOf(n, env))];
+    if (matchesAll(parts, tokens)) {
       extras.push({ id: row.id, label: row.label, badge: row.badge || '', noteText });
     }
   }
@@ -307,8 +314,8 @@ export function searchSettings(query, values, env) {
   const saves = [];
   for (const item of SAVES_LINKS) {
     const detail = item.detail(env);
-    const hay = `${item.label} ${detail} ${item.keywords(env)}`;
-    if (matchesAll(hay, tokens)) {
+    const parts = [item.label, detail, item.keywords(env)];
+    if (matchesAll(parts, tokens)) {
       saves.push({ id: item.id, section: item.section, label: item.label, detail });
     }
   }

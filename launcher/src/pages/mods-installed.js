@@ -27,12 +27,13 @@ function chipHtml(b) {
   return `<span class="${cls}">${ic}<span>${esc(b.text)}</span></span>`;
 }
 
-export function mountInstalled(host, ctx, { coop = false, initialScope = null } = {}) {
+export function mountInstalled(host, ctx, { coop = false, initialScope = null, focusModId = '' } = {}) {
   const kind = coop ? 'coop' : 'profiles';
   const inheritLabel = coop ? t('Same as Solo') : t('Use global');
   const open = new Set();
 
   let disposed = false;
+  let pendingFocusMod = focusModId || '';
   let view = null;
   let listError = '';
   let scopes = null;
@@ -517,6 +518,17 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
       listError = errText(e);
     }
     drawAll();
+    if (pendingFocusMod && !disposed) {
+      const id = pendingFocusMod;
+      pendingFocusMod = '';
+      const escId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id.replace(/["\\]/g, '\\$&');
+      const card = listEl.querySelector(`[data-mod-id="${escId}"]`);
+      if (card) {
+        card.scrollIntoView?.({ block: 'nearest' });
+        const target = card.querySelector('button[role="switch"]:not(:disabled), select:not(:disabled), button:not(:disabled)');
+        target?.focus?.({ preventScroll: true });
+      }
+    }
   }
 
   async function loadUpdatesQuietly() {
@@ -579,8 +591,10 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
     updatingId = id;
     const ok = await apply(() => api.modsInstall({ id: card.id }), t('{name} is installed', { name: card.name }));
     updatingId = '';
-    if (ok) await loadUpdatesQuietly();
-    else drawList();
+    if (ok) {
+      store.notifyActivity?.({ kind: 'mod-update', tone: 'ok', title: t('{name} is installed', { name: card.name }) });
+      await loadUpdatesQuietly();
+    } else drawList();
   }
 
   async function removeMod(id) {

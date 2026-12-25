@@ -1,6 +1,6 @@
 // Recompia Overview page: handles every launcher state (not set up, bad files, setup running/paused/error,
 // preflight warn/block, ready, update, updating, running, crash, offline, mixed release, no exe, repack, unpack,
-// co-op worlds & Link Play) on real store and api.js data. Patches regions in place so focus and scroll stay intact.
+// co-op worlds & Link Play) on real store and backend API data. Patches regions in place so focus and scroll stay intact.
 import { api } from '../api.js';
 import { t, num } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';

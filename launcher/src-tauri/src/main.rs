@@ -258,6 +258,7 @@ fn main() {
             saves::save_sources,
             saves::import_save,
             saves::open_save_dir,
+            saves::check_save_dir,
             profile_cmds::profiles_list,
             profile_cmds::profiles_play_time,
             profile_cmds::profile_add,
@@ -356,6 +357,7 @@ fn main() {
             world_server_cmds::world_server_open_dir,
             world_server_cmds::world_server_backups,
             world_server_cmds::world_server_backup_now,
+            world_server_cmds::world_server_restore_backup,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the launcher");

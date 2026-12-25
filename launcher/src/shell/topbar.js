@@ -83,10 +83,12 @@ export function mountTopbar(host, router, { onOpenFind, onOpenActivity, mac = is
         pctEl.textContent = tk.short ?? (tk.pct == null ? '…' : `${tk.pct}%`);
         dotEl.hidden = true;
         dotEl.classList.remove('err');
+        dotEl.textContent = '';
       } else {
         pctEl.hidden = true;
         pctEl.textContent = '';
         dotEl.classList.toggle('err', err);
+        dotEl.textContent = err ? '!' : '';
         dotEl.hidden = !upd && !err;
       }
     }
@@ -116,7 +118,7 @@ export function mountTopbar(host, router, { onOpenFind, onOpenActivity, mac = is
     }
     const gBtn = e.target.closest('[data-top-game]');
     if (gBtn) {
-      router.openGame(gBtn.dataset.topGame, { tab: 'overview', remember: true });
+      router.openGame(gBtn.dataset.topGame, { tab: 'overview' });
       return;
     }
     if (e.target.closest('#topbar-find')) {

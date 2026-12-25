@@ -788,5 +788,60 @@ const savesPage = await import('../src/pages/recompia-saves.js');
   cleanup?.();
 }
 
+// ---- 5. U1 & U6: controller reaches <summary> and B leaves a data-pad-frame to #game-nav [aria-current] ----
+{
+  const host = doc.createElement('div');
+  host.id = 'screen';
+  doc.body.replaceChildren(host);
+  host.innerHTML = `
+    <nav id="game-nav">
+      <button type="button" id="tab-saves" data-tab="saves" aria-current="page">Saves</button>
+    </nav>
+    <div id="view">
+      <button type="button" id="top-btn">Top</button>
+      <details id="det-1">
+        <summary id="sum-1">Show details</summary>
+        <p>Detail text</p>
+      </details>
+      <iframe id="ed-frame" data-pad-frame></iframe>
+    </div>`;
+  const tabSaves = host.querySelector('#tab-saves');
+  const topBtn = host.querySelector('#top-btn');
+  const det = host.querySelector('#det-1');
+  const sum = host.querySelector('#sum-1');
+  const frame = host.querySelector('#ed-frame');
+  tabSaves._rect = { left: 20, top: 20, right: 120, bottom: 56, width: 100, height: 36 };
+  topBtn._rect = { left: 20, top: 80, right: 140, bottom: 116, width: 120, height: 36 };
+  sum._rect = { left: 20, top: 140, right: 180, bottom: 176, width: 160, height: 36 };
+  frame._rect = { left: 20, top: 200, right: 800, bottom: 500, width: 780, height: 300 };
+
+  let summaryClicked = 0;
+  sum.addEventListener('click', () => {
+    summaryClicked++;
+    det.setAttribute('open', '');
+  });
+
+  topBtn.focus();
+  padMove('down');
+  check(doc.activeElement === sum, 'U1: Down reaches <summary> (Show details / Advanced network settings)');
+  padPress();
+  check(summaryClicked === 1 && det.hasAttribute('open'), 'U1: A activates <summary> to open <details>');
+
+  // U6: B inside a data-pad-frame (Save Editor) steps out to #game-nav [aria-current]
+  const innerDoc = new FakeDocument();
+  innerDoc.defaultView = win;
+  const innerBtn = innerDoc.createElement('button');
+  innerBtn.id = 'inner-btn';
+  innerBtn.textContent = 'Inner';
+  innerBtn._rect = { left: 10, top: 10, right: 110, bottom: 46, width: 100, height: 36 };
+  innerDoc.body.appendChild(innerBtn);
+  frame.contentDocument = innerDoc;
+
+  frame.focus();
+  innerBtn.focus();
+  padBack();
+  check(doc.activeElement === tabSaves, 'U6: B inside data-pad-frame leaves iframe and focuses #game-nav [aria-current]');
+}
+
 console.log(bad ? `TEST FAILED (${bad})` : 'gamepad walk and select picker tests passed');
 process.exit(bad ? 1 : 0);

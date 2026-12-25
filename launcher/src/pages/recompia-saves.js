@@ -5,15 +5,14 @@ import { t } from '../i18n.js';
 import { store } from '../store.js';
 import { joinProfile, pickJoinProfile } from '../join-profile.js';
 import { applyEdits, makeSource, splitEdits } from '../settings-schema.js';
-import { isGameBusy, saveSettingEdits } from '../saves-model.js';
+import { isGameBusy, normalizeSaveDirInput, saveDirWarning, saveSettingEdits, saveSettingsValues } from '../saves-model.js';
 import { createProfileHandlers, renderProfilesHtml } from './saves-profiles.js';
 import { createBackupHandlers, renderBackupListHtml, renderBackupSettingsHtml } from './saves-backups.js';
 import {
   createFolderImportHandlers, renderImportHtml, saveFolderShellHtml, syncSaveFolderInput,
 } from './saves-folder-import.js';
-import { button, errText, esc, icon, patchHtml, problem, row, select, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, patchHtml, problem, row, select, toast } from '../ui/index.js';
 
-const SAVE_DIR_DEBOUNCE_MS = 600;
 const SAVED_SHOW_MS = 1400;
 
 function renderCoopSaves(host, ctx) {
@@ -134,6 +133,7 @@ export async function render(host, ctx) {
   let queue = Promise.resolve();
   const inFlight = new Set();
   let savedTimer = null;
+  let checkingSaveDir = false;
   const pending = new Map();
 
   const st = {
@@ -332,6 +332,52 @@ export async function render(host, ctx) {
     return queue;
   }
 
+  async function applySaveDir(rawValue) {
+    if (!st.src || checkingSaveDir) return false;
+    const next = normalizeSaveDirInput(rawValue);
+    const cur = normalizeSaveDirInput(saveSettingsValues(st.src).save_dir);
+    if (next === cur) return true;
+    st.folderError = '';
+    if (!next) {
+      await commitSetting('save_dir', '', { reloadSaves: true });
+      return true;
+    }
+    checkingSaveDir = true;
+    try {
+      const check = await api.checkSaveDir({ path: next });
+      if (!alive) return false;
+      const warn = saveDirWarning(check);
+      if (warn) {
+        const yes = await confirm({
+          title: warn.title,
+          body: warn.body,
+          ok: t('Use this folder'),
+          cancel: t('Keep current'),
+          focusCancel: true,
+        });
+        if (!alive) return false;
+        if (!yes) {
+          const input = host.querySelector('#save_dir');
+          if (input) input.value = saveSettingsValues(st.src).save_dir;
+          draw();
+          return false;
+        }
+      }
+      const input = host.querySelector('#save_dir');
+      if (input) input.value = next;
+      await commitSetting('save_dir', next, { reloadSaves: true });
+      return true;
+    } catch (e) {
+      const msg = errText(e);
+      st.folderError = msg;
+      toast(msg, 'error');
+      draw();
+      return false;
+    } finally {
+      checkingSaveDir = false;
+    }
+  }
+
   const h = {
     host,
     st,
@@ -340,6 +386,7 @@ export async function render(host, ctx) {
     later,
     dropLater,
     commitSetting,
+    applySaveDir,
     refreshBackups,
     refreshPlayTimes,
     reloadAfterProfileChange,
@@ -375,22 +422,32 @@ export async function render(host, ctx) {
       st.backupError = '';
       commitSetting(el.id, el.value);
     } else if (el.id === 'save_dir') {
-      dropLater('save_dir');
-      st.folderError = '';
-      commitSetting('save_dir', el.value, { reloadSaves: true });
+      applySaveDir(el.value);
     }
   };
 
   const onInput = (e) => {
-    const el = e.target;
-    if (el.id !== 'save_dir') return;
-    st.folderError = '';
-    later('save_dir', SAVE_DIR_DEBOUNCE_MS, () => commitSetting('save_dir', el.value, { reloadSaves: true }));
+    if (e.target.id === 'save_dir') st.folderError = '';
+  };
+
+  const onKeydown = (e) => {
+    if (e.target.id === 'save_dir' && e.key === 'Enter') {
+      e.preventDefault();
+      applySaveDir(e.target.value);
+    }
+  };
+
+  const onFocusOut = (e) => {
+    if (e.target.id === 'save_dir') {
+      applySaveDir(e.target.value);
+    }
   };
 
   host.addEventListener('click', onClick);
   host.addEventListener('change', onChange);
   host.addEventListener('input', onInput);
+  host.addEventListener('keydown', onKeydown);
+  host.addEventListener('focusout', onFocusOut);
   ctx?.beforePlay?.(flush);
 
   let wasBusy = st.gameBusy;
@@ -443,5 +500,7 @@ export async function render(host, ctx) {
     host.removeEventListener('click', onClick);
     host.removeEventListener('change', onChange);
     host.removeEventListener('input', onInput);
+    host.removeEventListener('keydown', onKeydown);
+    host.removeEventListener('focusout', onFocusOut);
   };
 }

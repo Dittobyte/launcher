@@ -361,6 +361,7 @@ export const recompia = {
           hideOnOverview: true,
           hideOnSubpage: 'setup',
           play: false,
+          install: true,
           action: (ctx) => (ctx?.openGame ? ctx.openGame('recompia', { tab: 'overview' }) : store.startSetup()),
         };
       case 'refresh':
@@ -666,12 +667,12 @@ export const recompia = {
     setup: { title: t('Choose your game files'), parentTab: 'overview', mod: setup },
     versions: { title: t('Versions'), parentTab: 'overview', mod: versions },
     achievements: { title: t('Achievements'), parentTab: 'overview', mod: achievements },
-    'save-editor': { title: t('Save Editor'), parentTab: 'saves', mod: saveEditor },
+    'save-editor': { title: t('Save Editor'), parentTab: 'saves', mode: 'solo', mod: saveEditor },
     repair: { title: t('Repair and reset'), parentTab: 'settings', mod: repair },
-    'link-play': { title: t('Link Play'), parentTab: 'overview', mod: linkPlay },
-    world: { title: t('Worlds'), parentTab: 'overview', mod: world },
-    'world-friend': { title: t('Worlds'), parentTab: 'overview', mod: worldFriend },
-    'world-new': { title: t('New world'), parentTab: 'overview', mod: worldNew },
-    'world-join': { title: t('Join a world'), parentTab: 'overview', mod: worldJoin },
+    'link-play': { title: t('Link Play'), parentTab: 'overview', mode: 'coop', mod: linkPlay },
+    world: { title: t('Worlds'), parentTab: 'overview', mode: 'coop', mod: world },
+    'world-friend': { title: t('Worlds'), parentTab: 'overview', mode: 'coop', mod: worldFriend },
+    'world-new': { title: t('New world'), parentTab: 'overview', mode: 'coop', mod: worldNew },
+    'world-join': { title: t('Join a world'), parentTab: 'overview', mode: 'coop', mod: worldJoin },
   },
 };

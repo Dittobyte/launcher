@@ -237,6 +237,7 @@ class FakeEvent {
     this.type = type;
     this.bubbles = !!init.bubbles;
     this.cancelable = !!init.cancelable;
+    this.key = init.key || '';
     this.defaultPrevented = false;
     this._stop = false;
     this.target = null;
@@ -470,6 +471,9 @@ check(model.overviewBackupLabel({ settings: { minutes: 0, on_exit: false }, last
 check(model.saveSettingEdits('save_dir', 'D:\\MySaves', testSrc)[0]?.value === 'D:/MySaves', 'saveSettingEdits normalizes slashes');
 check(model.importResultState({ files: 12, backup: 'C:/b' }).path === 'C:/b', 'importResultState with backup');
 check(model.importResultState({ files: 12, backup: null }).path === '', 'importResultState without backup');
+check(model.saveDirWarning({ path: 'D:/Ok', exists: true, has_save: true }) === null, 'U3 model: existing folder with save has no warning');
+check(model.saveDirWarning({ path: 'D:/Gone', exists: false, has_save: false })?.kind === 'missing', 'U3 model: missing folder returns missing warning');
+check(model.saveDirWarning({ path: 'D:/Empty', exists: true, has_save: false })?.kind === 'no_save', 'U3 model: empty folder returns no_save warning');
 
 // ---- 2. Mock Tauri IPC + trace command order ----
 const { mockIPC } = await import('@tauri-apps/api/mocks');
@@ -534,6 +538,12 @@ mockIPC((cmd, args) => {
       return { restored: mockBackups.find((b) => b.name === args.name), safety: null };
     case 'open_backup_dir': return null;
     case 'open_save_dir': return null;
+    case 'check_save_dir': {
+      const raw = String(args?.path ?? '').trim().replaceAll('\\', '/');
+      const missing = /missing/i.test(raw);
+      const empty = /empty/i.test(raw);
+      return { path: raw || 'C:/Games/Recompia/save', exists: !missing, has_save: !missing && !empty };
+    }
     case 'save_sources': return [{ label: 'Eden', path: 'C:/Eden/save/0000' }];
     case 'import_save': return { source: args.source, files: 12, backup: 'C:/Games/Recompia/save.before-1', target: 'C:/Games/Recompia/save' };
     case 'pick_folder': return 'D:/Picked/Save';
@@ -683,6 +693,39 @@ function openDialogs() {
   host.querySelector('[data-act="save-dir-open"]').click();
   await tick();
   check(calls.some((c) => c.cmd === 'open_save_dir'), 'Open save folder calls open_save_dir');
+
+  // U3: typing in Save folder NEVER saves on input; Enter/focusout checks and asks on missing/empty folder
+  const saveDirInput = host.querySelector('#save_dir');
+  saveDirInput.value = 'D:/Missing/Folder';
+  saveDirInput.dispatchEvent(new FakeEvent('input', { bubbles: true }));
+  await tick(700);
+  check(mockPkp['fs.save_dir'] === 'D:/Picked/Save', 'U3: typing into Save folder does not save while typing');
+
+  // Pressing Enter on missing folder prompts; cancelling keeps previous setting and restores input
+  saveDirInput.dispatchEvent(new FakeEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' }));
+  await tick();
+  dlg = openDialogs()[0];
+  check(!!dlg && dlg.textContent.includes('does not exist'), 'U3: missing save folder asks before changing setting');
+  check(mockPkp['fs.save_dir'] === 'D:/Picked/Save', 'U3: setting has not changed before user answers');
+  dlg.querySelector('[data-answer=""]').click();
+  await tick();
+  check(mockPkp['fs.save_dir'] === 'D:/Picked/Save' && saveDirInput.value === 'D:/Picked/Save', 'U3: cancelling keeps old save_dir and restores input');
+
+  // Leaving field with empty (no-save) folder prompts; confirming saves it
+  saveDirInput.value = 'D:/Empty/Folder';
+  saveDirInput.dispatchEvent(new FakeEvent('focusout', { bubbles: true }));
+  await tick();
+  dlg = openDialogs()[0];
+  check(!!dlg && dlg.textContent.includes('holds no game save'), 'U3: empty save folder asks before changing setting');
+  dlg.querySelector('[data-answer="ok"]').click();
+  await tick();
+  check(mockPkp['fs.save_dir'] === 'D:/Empty/Folder', 'U3: confirming writes save_dir after answer');
+
+  // Clearing to empty resets to default folder without prompting
+  saveDirInput.value = '';
+  saveDirInput.dispatchEvent(new FakeEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' }));
+  await tick();
+  check(openDialogs().length === 0 && mockPkp['fs.save_dir'] === '', 'U3: empty field means default folder and saves without warning');
 
   // Import from found source
   host.querySelector('[data-act="import-source"]').click();

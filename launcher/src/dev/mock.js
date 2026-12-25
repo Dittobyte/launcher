@@ -846,6 +846,13 @@ function handle(cmd, args) {
     case 'profile_select': mockProfiles.active = args.id; return structuredClone(mockProfiles);
     case 'save_sources': return [{ label: 'Eden', path: 'C:/Users/player/AppData/Roaming/eden/nand/user/save/0000000000000000/1/0100F4300BF2C000' }];
     case 'import_save': return { source: 'Eden', files: 12, backup: `${GAME_DIR}/save.backup-20261106`, target: `${GAME_DIR}/save` };
+    case 'check_save_dir': {
+      const raw = String(args?.path ?? '').trim().replaceAll('\\', '/');
+      const resolved = raw || `${GAME_DIR}/save`;
+      const missing = /missing|nonexistent|doesnotexist/i.test(raw);
+      const empty = /empty|nosave|blank/i.test(raw);
+      return { path: resolved, exists: !missing, has_save: !missing && !empty };
+    }
     case 'relay_start':
       relay = { addr: `0.0.0.0:${args.port || 47610}`, udp: true, clients: 0, stats: {} };
       return relay;
@@ -1019,6 +1026,19 @@ function handle(cmd, args) {
       list.unshift(entry);
       mockWorldBackups.set(args?.worldDir, list);
       return structuredClone(entry);
+    }
+    case 'world_server_restore_backup': {
+      if (mockWorldServer.running && mockWorldServer.worldDir === args?.worldDir) {
+        throw 'Stop the world server first before restoring a backup.';
+      }
+      const list = mockWorldBackups.get(args?.worldDir) || [];
+      const found = list.find((b) => b.name === args?.name);
+      if (!found) throw 'That backup does not exist.';
+      const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 15).replace(/^(\d{8})(\d{6})/, '$1-$2');
+      const safety = { name: `${stamp}-before-restore`, path: `${args?.worldDir || ''}/world-server/backups/${stamp}-before-restore`, bytes: found.bytes };
+      list.unshift(safety);
+      mockWorldBackups.set(args?.worldDir, list);
+      return { restored: structuredClone(found), safety: structuredClone(safety) };
     }
     case 'crest_status': case 'crest_download': case 'crest_cancel': case 'crest_set_dump':
     case 'crest_prepare': case 'crest_play': case 'crest_open_dir':

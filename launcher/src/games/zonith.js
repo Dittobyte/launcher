@@ -136,6 +136,7 @@ export const zonith = {
       busy: a.busy || !!s.zonithStarting,
       reason: a.hint || (a.disabled ? a.label : ''),
       play: a.run === 'play',
+      install: a.run === 'download' || a.run === 'setup',
       action: () => runZonith(a.run),
     };
   },

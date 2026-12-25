@@ -9,6 +9,7 @@ import {
   validateServerEntry,
 } from '../world-server-model.js';
 import {
+  actionErrorBannerHtml,
   clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, entryErrorText, handleCommonWorldClick,
   inviteFeedbackHtml, invitePasswordOptionHtml, inviteVersionBannerHtml, patchHtml, readClipboardText,
   saveFailsBannerHtml,
@@ -234,6 +235,7 @@ export function render(host, ctx) {
     }
 
     const banners = [
+      actionErrorBannerHtml(coop),
       saveFailsBannerHtml(coop.status, coop.stopPending),
       coopSetupBannerHtml(coop, appState),
       clientExitBannersHtml(coop.status, coop.profiles, { retryAct: 'join' }),

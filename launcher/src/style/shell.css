@@ -121,7 +121,16 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
 }
 
 .sws .dot.err {
+  width: 18px;
+  height: 18px;
   background: var(--danger);
+  color: var(--bar);
+  display: inline-grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .sws.many .nm {

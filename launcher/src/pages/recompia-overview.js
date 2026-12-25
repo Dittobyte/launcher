@@ -169,6 +169,7 @@ function updateErrorBlock(s) {
     title: t('The update did not finish'),
     body: t('Your current version and saves were not changed. Try again in a moment.'),
     details: s.updateError || '',
+    dismiss: { label: t('Dismiss'), attrs: { 'data-ov': 'dismiss-update-error' } },
     actions: button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', disabled: !ok, reason: ok ? '' : t('One moment'), attrs: { 'data-ov': 'install-update' } }),
   });
 }
@@ -626,6 +627,9 @@ export function render(host, ctx) {
         return;
       case 'report-problem':
         reportProblem('recompia');
+        break;
+      case 'dismiss-update-error':
+        store.patch({ updateError: null }, 'update');
         return;
       case 'retry-play':
         if ((await ctx?.runBeforePlay?.()) === false) return;

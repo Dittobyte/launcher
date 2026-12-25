@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { button, esc, icon, select } from '../ui/index.js';
 import { EXIT_STUCK, PUBLIC_WORLD_RELAY, entryUsesRelay, formatConnectAddress, worldFit } from '../world-server-model.js';
 import {
-  allOwnWorlds, clientExitBannersHtml, coopBetaBannerHtml, coopSetupBannerHtml, handleCommonWorldClick, patchHtml,
+  actionErrorBannerHtml, allOwnWorlds, clientExitBannersHtml, coopBetaBannerHtml, coopSetupBannerHtml, handleCommonWorldClick, patchHtml,
   relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
 } from './world-shared.js';
 import { coopStore, isStopping } from './world-state.js';
@@ -164,6 +164,7 @@ function renderCoopMain(coop, appState) {
   const servers = coop.servers ?? [];
 
   const warnings = [
+    actionErrorBannerHtml(coop),
     saveFailsBannerHtml(coop.status, coop.stopPending),
     stoppedItselfBannerHtml(coop.status),
     relayFaultBannerHtml(coop.status),

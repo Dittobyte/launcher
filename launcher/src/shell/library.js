@@ -2,7 +2,7 @@
 // Patches statuses and buttons in place on state updates so focus, hover and typed search text never reset.
 import { t } from '../i18n.js';
 import { getGames, orderedGames } from '../games/index.js';
-import { button, esc, icon, iconButton, textField } from '../ui/index.js';
+import { button, esc, icon, iconButton, patchHtml, textField } from '../ui/index.js';
 import { renderCover } from './art.js';
 
 const FILTERS = [
@@ -33,6 +33,29 @@ export function mountLibrary(host, router, makeCtx) {
     return g.primary(state, gameMode);
   }
 
+  function cardUpdateOf(g, state, gameMode) {
+    if (g.hasCrash?.(state) || g.task(state)) return null;
+    const sec = g.secondary?.(state, gameMode);
+    if (!sec || sec.kind !== 'update') return null;
+    const shortLabel = sec.label.includes(' · ') ? sec.label.split(' · ')[0] : sec.label;
+    return { ...sec, shortLabel };
+  }
+
+  function cardUpdateBtnHtml(g, upd) {
+    if (!upd) return '';
+    return button(upd.shortLabel, {
+      variant: 'upd card-upd',
+      icon: upd.icon,
+      disabled: upd.disabled,
+      reason: upd.reason || upd.title || '',
+      attrs: {
+        'data-card-update': g.id,
+        'data-focus-key': `lib-upd:${g.id}`,
+        'aria-label': `${upd.shortLabel} ${g.name}`,
+      },
+    });
+  }
+
   function statusToneClass(tone) {
     if (tone === 'update' || tone === 'busy') return ' up';
     if (tone === 'error') return ' err';
@@ -57,7 +80,7 @@ export function mountLibrary(host, router, makeCtx) {
     btn.disabled = !!p.disabled;
     if (p.busy) btn.setAttribute('aria-busy', 'true');
     else btn.removeAttribute('aria-busy');
-    if (iconOnly && gameName) btn.setAttribute('aria-label', `${p.label} ${gameName}`);
+    if (gameName) btn.setAttribute('aria-label', `${p.label} ${gameName}`);
     if (p.disabled && p.reason) {
       btn.title = p.reason;
       btn.setAttribute('aria-description', p.reason);
@@ -83,6 +106,7 @@ export function mountLibrary(host, router, makeCtx) {
         const gMode = router.modeOf(g.id);
         const st = g.status(state, gMode);
         const p = cardActionOf(g, state, gMode);
+        const upd = cardUpdateOf(g, state, gMode);
         const soft = i > 0;
         return `<article class="card" data-card="${esc(g.id)}" style="--c:${esc(g.colour)}">
           <button type="button" class="card-open" data-open-game="${esc(g.id)}" data-focus-key="lib-open:${esc(g.id)}" aria-label="${esc(t('Open {name}', { name: g.name }))}">
@@ -91,15 +115,22 @@ export function mountLibrary(host, router, makeCtx) {
           <div class="card-ft">
             <span class="cd">${esc(g.name)}</span>
             <span class="card-status num${statusToneClass(st.tone)}" data-card-status>${esc(st.text)}</span>
-            ${button(p.label, {
-              variant: soft ? 'primary soft' : 'primary',
-              icon: p.icon,
-              sublabel: p.sublabel || '',
-              busy: p.busy,
-              disabled: p.disabled,
-              reason: p.reason,
-              attrs: { 'data-card-play': g.id, 'data-focus-key': `lib-play:${g.id}` },
-            })}
+            <div class="card-acts">
+              ${button(p.label, {
+                variant: soft ? 'primary soft' : 'primary',
+                icon: p.icon,
+                sublabel: p.sublabel || '',
+                busy: p.busy,
+                disabled: p.disabled,
+                reason: p.reason,
+                attrs: {
+                  'data-card-play': g.id,
+                  'data-focus-key': `lib-play:${g.id}`,
+                  'aria-label': `${p.label} ${g.name}`,
+                },
+              })}
+              <span class="card-upd-slot" data-card-upd-slot="${esc(g.id)}">${cardUpdateBtnHtml(g, upd)}</span>
+            </div>
           </div>
         </article>`;
       }).join('')}</div>`;
@@ -121,7 +152,13 @@ export function mountLibrary(host, router, makeCtx) {
       }
       const p = cardActionOf(g, state, gMode);
       const playBtn = card.querySelector('[data-card-play]');
-      if (playBtn) patchActionButton(playBtn, p, i > 0);
+      if (playBtn) patchActionButton(playBtn, p, i > 0, { gameName: g.name });
+      const updSlot = card.querySelector('[data-card-upd-slot]');
+      if (updSlot) {
+        patchHtml(updSlot, cardUpdateBtnHtml(g, cardUpdateOf(g, state, gMode)), {
+          fallback: () => card.querySelector('[data-card-play]'),
+        });
+      }
       const cv = card.querySelector('.cv');
       if (cv) cv.classList.toggle('off', !g.installed(state) && !g.task(state));
     }
@@ -226,7 +263,19 @@ export function mountLibrary(host, router, makeCtx) {
   const onClick = (e) => {
     const open = e.target.closest('[data-open-game]');
     if (open) {
-      router.openGame(open.dataset.openGame, { tab: 'overview', remember: true });
+      router.openGame(open.dataset.openGame, { tab: 'overview' });
+      return;
+    }
+    const updBtn = e.target.closest('[data-card-update]');
+    if (updBtn && !updBtn.disabled) {
+      const id = updBtn.dataset.cardUpdate;
+      const g = getGames().find((x) => x.id === id);
+      if (!g) return;
+      const upd = cardUpdateOf(g, makeCtx().state, router.modeOf(id));
+      if (upd && !upd.disabled && typeof upd.action === 'function') {
+        router.rememberLastGame?.(id);
+        upd.action(makeCtx(g));
+      }
       return;
     }
     const play = e.target.closest('[data-card-play]');
@@ -241,12 +290,12 @@ export function mountLibrary(host, router, makeCtx) {
             if (!ok) return;
             const fresh = cardActionOf(g, makeCtx().state, router.modeOf(id));
             if (!fresh.disabled && typeof fresh.action === 'function') {
-              if (fresh.play) router.rememberLastGame?.(id);
+              if (fresh.play || fresh.install) router.rememberLastGame?.(id);
               fresh.action(makeCtx(g));
             }
           });
         } else {
-          if (p.play) router.rememberLastGame?.(id);
+          if (p.play || p.install) router.rememberLastGame?.(id);
           p.action(makeCtx(g));
         }
       }

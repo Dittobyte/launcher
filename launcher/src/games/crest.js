@@ -135,6 +135,7 @@ export const crest = {
       reason: a.hint || (a.disabled ? a.label : ''),
       hideOnOverview: a.run === 'dump',
       play: a.run === 'play',
+      install: a.run === 'download' || a.run === 'prepare',
       action: (ctx) => runCrest(a.run, ctx),
     };
   },

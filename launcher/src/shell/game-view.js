@@ -151,8 +151,9 @@ export function mountGameView(host, router) {
       ).join('');
     }
     if (navEl) {
+      const activeTab = (route.subpage && router.backTarget?.()?.tab) || route.tab;
       for (const b of navEl.querySelectorAll('[data-tab]')) {
-        if (b.dataset.tab === route.tab) b.setAttribute('aria-current', 'page');
+        if (b.dataset.tab === activeTab) b.setAttribute('aria-current', 'page');
         else b.removeAttribute('aria-current');
       }
     }
@@ -236,8 +237,15 @@ export function mountGameView(host, router) {
         const entry = game.pages?.[route.subpage.id];
         mod = entry?.mod ?? null;
         subTitle = route.subpage.params?.title || route.subpage.params?.name || entry?.title || route.subpage.id;
-        const parentTab = game.tabs(store.state, mode).find((tb) => tb.id === route.tab);
-        parentTabLabel = route.subpage.params?.backLabel || parentTab?.label || t('Back');
+        const target = router.backTarget?.();
+        if (target?.subpage) {
+          const targetEntry = game.pages?.[target.subpage.id];
+          parentTabLabel = target.subpage.params?.title || target.subpage.params?.name || targetEntry?.title || route.subpage.params?.backLabel || t('Back');
+        } else {
+          const backTabId = target?.tab || route.tab;
+          const parentTab = game.tabs(store.state, mode).find((tb) => tb.id === backTabId);
+          parentTabLabel = route.subpage.params?.backLabel || parentTab?.label || t('Back');
+        }
         mountedKey = `game:${game.id}:${route.tab}:${route.subpage.id}:${mode ?? ''}:${JSON.stringify(route.subpage.params || {})}`;
       } else if (route.tab === 'overview') {
         mod = game.overview;
@@ -291,6 +299,12 @@ export function mountGameView(host, router) {
       wrapper.querySelector('[data-subpage-back]')?.focus({ preventScroll: true });
     } else if (route.view === 'launcher' && !route.params?.focus) {
       wrapper.querySelector('[data-subpage-back]')?.focus({ preventScroll: true });
+    } else if (opts.focusGame || !document.activeElement || document.activeElement === document.body) {
+      const target = host.querySelector('#ctl-primary button:not(:disabled)')
+        || view.querySelector('.btn.primary:not(:disabled)')
+        || host.querySelector('#game-nav [aria-current="page"]')
+        || view;
+      target?.focus({ preventScroll: true });
     }
   }
 
@@ -369,6 +383,7 @@ export function mountGameView(host, router) {
       const pri = game?.primary?.(store.state, mode);
       if (!pri || pri.disabled) return;
       if (!pri.play) {
+        if (pri.install) router.rememberLastGame?.(gameId);
         pri.action(makePageCtx(game, router.route, navToken));
         return;
       }

@@ -207,6 +207,29 @@ export function inviteVersionBannerHtml(inviteGame, localGame) {
   });
 }
 
+/** Persistent problem block for failed Start server / Join / Init / Stop actions (kept until dismissed or retried). */
+export function actionErrorBannerHtml(coop) {
+  const err = coop?.actionError;
+  if (!err?.message) return '';
+  const busy = Boolean(coop?.busy || coop?.joiningId || coop?.joiningWhenReady);
+  const actions = err.retryKind
+    ? button(t('Try again'), {
+        variant: 'sm',
+        icon: 'refresh-cw',
+        disabled: busy,
+        reason: busy ? t('One moment') : '',
+        attrs: { 'data-world-common': 'retry-error' },
+      })
+    : '';
+  return problem({
+    tone: 'danger',
+    title: err.title || t('Could not start the game'),
+    body: err.message,
+    dismiss: { label: t('Dismiss'), attrs: { 'data-world-common': 'dismiss-error' } },
+    actions,
+  });
+}
+
 /** Impossible-to-miss warning whenever the running server cannot save its world. */
 export function saveFailsBannerHtml(status, stopPending = false) {
   if (!status?.running || !status.saveFails) return '';
@@ -389,6 +412,12 @@ export function handleCommonWorldClick(target, ctx, coopStore) {
       return true;
     case 'open-language':
       ctx?.openTab?.('settings', { row: 'game_language' });
+      return true;
+    case 'dismiss-error':
+      coopStore.dismissError();
+      return true;
+    case 'retry-error':
+      coopStore.retryError();
       return true;
     default:
       return false;

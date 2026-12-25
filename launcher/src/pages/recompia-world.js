@@ -12,6 +12,7 @@ import {
   worldFit,
 } from '../world-server-model.js';
 import {
+  actionErrorBannerHtml,
   allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, folderName, formatBackupStamp,
   formatBytes, handleCommonWorldClick, invitePasswordOptionHtml, patchHtml, relayFaultBannerHtml, saveFailsBannerHtml,
   stoppedItselfBannerHtml,
@@ -82,6 +83,11 @@ export function render(host, ctx) {
         <div class="rows world-settings" id="w-settings-rows"></div>
         <div id="w-adv-slot"></div>
       </section>
+      <section id="w-backups-sec" hidden>
+        <h2>${esc(t('World backups'))}</h2>
+        <p class="disabled-why" id="w-backups-why" hidden></p>
+        <div class="rows" id="w-backups-list"></div>
+      </section>
       <section id="w-console-sec" hidden>
         <h2>${esc(t('Server console'))}</h2>
         <p class="disabled-why" id="w-console-why" hidden></p>
@@ -104,6 +110,9 @@ export function render(host, ctx) {
   const settingsNoteEl = host.querySelector('#w-settings-note');
   const settingsRowsEl = host.querySelector('#w-settings-rows');
   const advSlotEl = host.querySelector('#w-adv-slot');
+  const backupsSecEl = host.querySelector('#w-backups-sec');
+  const backupsWhyEl = host.querySelector('#w-backups-why');
+  const backupsListEl = host.querySelector('#w-backups-list');
   const consoleSecEl = host.querySelector('#w-console-sec');
   const consoleWhyEl = host.querySelector('#w-console-why');
   const consoleActsEl = host.querySelector('#w-console-acts');
@@ -253,6 +262,7 @@ export function render(host, ctx) {
 
     // Banners (impossible-to-miss warnings first)
     const banners = [
+      actionErrorBannerHtml(coop),
       saveFailsBannerHtml(st, coop.stopPending),
       stoppedItselfBannerHtml(st),
       isLive ? relayFaultBannerHtml(st) : '',
@@ -495,8 +505,47 @@ export function render(host, ctx) {
       cmdSendEl.disabled = cmdOff;
     }
 
-    // Right column facts: About this world + World backups
+    // World backups list with Restore (copies current world first, requires server stopped)
     const backups = coop.backupsByWorld[worldPath] ?? [];
+    backupsSecEl.hidden = !worldPath || !backups.length;
+    if (!backupsSecEl.hidden) {
+      const restoreOff = isLive || coop.busy || coop.backingUp || coop.restoringBackup;
+      const restoreReason = isLive
+        ? t('Stop the world server first.')
+        : coop.restoringBackup
+          ? t('Restoring...')
+          : coop.backingUp || coop.busy
+            ? t('One moment')
+            : '';
+      if (backupsWhyEl) {
+        backupsWhyEl.textContent = isLive ? t('Stop the world server first.') : '';
+        backupsWhyEl.hidden = !isLive;
+      }
+      const listHtml = backups.map((b) => {
+        const metaParts = [
+          b.name.includes('-before-restore') ? t('Before a restore') : '',
+          formatBytes(b.bytes),
+        ].filter(Boolean).join(' · ');
+        return `<div class="row" data-world-backup="${esc(b.name)}">
+          <div class="row-text">
+            <span class="row-label num">${esc(formatBackupStamp(b.name))}</span>
+            <small class="row-detail num">${esc(metaParts)}</small>
+          </div>
+          <div class="row-control">
+            ${button(t('Restore'), {
+              variant: 'sm',
+              icon: 'rotate-ccw',
+              disabled: restoreOff,
+              reason: restoreReason,
+              attrs: { 'data-w-restore': b.name },
+            })}
+          </div>
+        </div>`;
+      }).join('');
+      patchHtml(backupsListEl, listHtml);
+    }
+
+    // Right column facts: About this world + World backups
     const newest = backups[0];
     const totalBytes = backups.reduce((n, b) => n + Number(b.bytes || 0), 0);
     const profiles = coop.profiles ?? [];
@@ -537,8 +586,8 @@ export function render(host, ctx) {
             ${button(coop.backingUp ? t('Backing up...') : t('Back up now'), {
               variant: 'sm',
               icon: 'save',
-              disabled: coop.backingUp || coop.busy,
-              reason: coop.backingUp ? t('Backing up...') : '',
+              disabled: coop.backingUp || coop.busy || coop.restoringBackup,
+              reason: coop.backingUp ? t('Backing up...') : coop.restoringBackup ? t('Restoring...') : '',
               attrs: { 'data-w-act': 'backup-now' },
             })}
             ${button(t('Open backups'), {
@@ -575,6 +624,22 @@ export function render(host, ctx) {
     const cmdBtn = e.target.closest('[data-w-cmd]');
     if (cmdBtn && !cmdBtn.disabled) {
       await coopStore.sendCommand(cmdBtn.dataset.wCmd, worldPath);
+      return;
+    }
+
+    const restoreBtn = e.target.closest('[data-w-restore]');
+    if (restoreBtn && !restoreBtn.disabled) {
+      const name = restoreBtn.dataset.wRestore;
+      if (!name || !worldPath) return;
+      const yes = await confirm({
+        title: t('Restore this backup?'),
+        html: `<p>${esc(t('This world and its players\' progress go back to {when}. Your current world is copied first as "Before a restore", so you can go back to it.', { when: '\u0001' })).replace('\u0001', `<strong>${esc(formatBackupStamp(name))}</strong>`)}</p><p>${esc(t('Your server settings stay as they are.'))}</p>`,
+        ok: t('Restore'),
+        danger: true,
+        focusCancel: true,
+      });
+      if (!yes) return;
+      await coopStore.restoreBackup(worldPath, name);
       return;
     }
 

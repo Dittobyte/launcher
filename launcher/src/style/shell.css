@@ -112,6 +112,18 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   color: #fff;
 }
 
+.sws .top-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 38px;
+  flex: none;
+}
+
+.sws.many .top-status {
+  width: auto;
+}
+
 .sws .dot {
   width: 8px;
   height: 8px;

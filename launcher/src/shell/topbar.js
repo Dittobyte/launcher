@@ -31,8 +31,10 @@ export function mountTopbar(host, router) {
     const items = games.map((g) => `<button type="button" data-top-game="${esc(g.id)}" data-focus-key="top-game:${esc(g.id)}" title="${esc(g.name)}">
       <span class="q-slot" data-top-icon="${esc(g.id)}">${renderTopbarIcon(g)}</span>
       <span class="nm">${esc(g.name)}</span>
-      <span class="num up" data-top-pct hidden></span>
-      <i class="dot" data-top-dot hidden aria-hidden="true"></i>
+      <span class="top-status">
+        <span class="num up" data-top-pct hidden></span>
+        <i class="dot" data-top-dot hidden aria-hidden="true"></i>
+      </span>
     </button>`).join('');
     sws.innerHTML = `<button type="button" data-top-lib data-focus-key="top-lib">${esc(t('Games'))}</button>${items}`;
   }
@@ -66,7 +68,7 @@ export function mountTopbar(host, router) {
       const dotEl = btn.querySelector('[data-top-dot]');
       if (tk) {
         pctEl.hidden = false;
-        pctEl.textContent = tk.short ?? (tk.pct == null ? '…' : `${tk.pct}%`);
+        pctEl.textContent = tk.pct == null ? '…' : `${tk.pct}%`;
         dotEl.hidden = true;
         dotEl.classList.remove('err');
       } else {

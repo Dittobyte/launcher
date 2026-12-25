@@ -4,7 +4,6 @@
 import { api } from '../../api.js';
 import { num, t } from '../../i18n.js';
 import { askText, confirm, errText, toast } from '../../ui.js';
-import { reloadThemes } from '../../themes.js';
 
 export function createProfileActions(h, steam) {
   const { st } = h;
@@ -13,7 +12,6 @@ export function createProfileActions(h, steam) {
     try {
       await h.flush();
       st.profiles = await command(args);
-      await reloadThemes();   // the theme is the player's (config.rs PLAYER_FIELDS)
       await h.reload();
       steam.load();
       toast(done, 'ok');

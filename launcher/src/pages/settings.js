@@ -20,9 +20,6 @@ import { createSaveActions } from './settings/saves.js';
 import { createSteamActions } from './settings/steam.js';
 import { createRepairActions } from './settings/repair-actions.js';
 import { createUpdateActions } from './settings/updates.js';
-import { createThemeActions } from './settings/themes.js';
-import { createLookArtActions } from './settings/look-art.js';
-import { chooseTheme } from '../themes.js';
 import { createGameActions } from './settings/game.js';
 import { createGameplayActions } from './settings/gameplay.js';
 import { loadPromptIcons } from './settings/prompt-icons.js';
@@ -65,7 +62,7 @@ export async function render(el, ctx) {
   const controls = createControls(h, dlssModule);
   const steam = createSteamActions(h);
   const modules = [controls, dlssModule, createProfileActions(h, steam), createSaveActions(h), steam,
-    createRepairActions(h), createUpdateActions(h), createGameActions(h), createGameplayActions(h), createOnlineActions(h), createThemeActions(h), createLookArtActions(h)];
+    createRepairActions(h), createUpdateActions(h), createGameActions(h), createGameplayActions(h), createOnlineActions(h)];
   const ACTIONS = Object.assign({}, ...modules.map((m) => m.actions));
 
   el.addEventListener('change', (e) => {
@@ -78,7 +75,6 @@ export async function render(el, ctx) {
       return;
     }
     if (t.id === 'language') return setLanguage(t.value);   // reloads: every string is read once at start
-    if (t.id === 'theme-pick') return void chooseTheme(t.value).catch((err) => toast(errText(err), 'error')).then(() => h.draw());
     if (onPickerChange(t)) return;   // the channel and version dropdowns save (and install) by themselves
     controls.onChange(t);
   });

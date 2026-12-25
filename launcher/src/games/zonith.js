@@ -2,7 +2,7 @@
 import markUrl from '../art/zonith-mark.png';
 import logoUrl from '../art/zonith-logo.webp';
 import { t } from '../i18n.js';
-import { chosenArt } from '../look-art.js';
+import { LOOKS } from '../games.js';
 import { store } from '../store.js';
 import { busy, heroAction, playable, sizeLine, updateAction, versionOf } from '../zonith-model.js';
 import * as overview from '../pages/zonith-overview.js';
@@ -17,6 +17,8 @@ function runZonith(run) {
   }
 }
 
+const HERO = LOOKS.zonith.arts[0];
+
 export const zonith = {
   id: 'zonith',
   name: 'Zonith',
@@ -26,7 +28,8 @@ export const zonith = {
   colour: '#9c3a26',
   colourSoft: '#ffe0c2',
   art: {
-    heroUrl: chosenArt('zonith')?.url ?? null,
+    heroUrl: HERO?.url ?? null,
+    heroArtist: HERO?.artist ?? '',
     heroPosition: '50% 26%',
     cardPosition: '32% 40%',
     motif: 1,

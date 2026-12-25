@@ -2,7 +2,7 @@
 import markUrl from '../art/crest-mark.png';
 import logoUrl from '../art/crest-logo.png';
 import { t } from '../i18n.js';
-import { chosenArt } from '../look-art.js';
+import { LOOKS } from '../games.js';
 import { crestStore } from '../crest-store.js';
 import { busy, crestTask, heroAction, playable, updateAction } from '../crest-model.js';
 import { sizeLine, versionOf } from '../release-model.js';
@@ -20,6 +20,8 @@ function runCrest(run) {
   }
 }
 
+const HERO = LOOKS.crest.arts[0];
+
 export const crest = {
   id: 'crest',
   name: 'Crest',
@@ -29,7 +31,8 @@ export const crest = {
   colour: '#5a3f94',
   colourSoft: '#f1e2ff',
   art: {
-    heroUrl: chosenArt('crest')?.url ?? null,
+    heroUrl: HERO?.url ?? null,
+    heroArtist: HERO?.artist ?? '',
     heroPosition: '50% 22%',
     cardPosition: '33% 50%',
     motif: 2,

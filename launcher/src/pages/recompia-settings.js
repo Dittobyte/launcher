@@ -3,7 +3,7 @@
 import '../style/settings.css';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
-import { esc, textField } from '../ui/index.js';
+import { button, esc, row, textField } from '../ui/index.js';
 import { store } from '../store.js';
 import { SETTINGS_GROUPS } from '../settings-places.js';
 import {
@@ -48,6 +48,15 @@ export async function render(host, ctx) {
         </div>
       </div>
       <div class="set-body" id="set-body"></div>
+    </section>
+    <section>
+      <div class="rows">
+        ${row(
+          t('Launcher settings'),
+          button(t('Launcher settings'), { variant: 'sm', icon: 'settings', attrs: { 'data-open-launcher': '' } }),
+          { detail: t('Language, account, Steam and updates for the launcher.') },
+        )}
+      </div>
     </section>
   </div>`;
 
@@ -177,9 +186,17 @@ export async function render(host, ctx) {
   };
   const onFocusOut = () => setTimeout(() => pendingDraw && draw());
 
+  const onHostClick = async (e) => {
+    if (e.target.closest('[data-open-launcher]')) {
+      await writer.flush();
+      ctx.openLauncher?.();
+    }
+  };
+
   cats.addEventListener('click', onGroupClick);
   searchInput?.addEventListener('input', onSearchInput);
   searchInput?.addEventListener('keydown', onSearchKey);
+  host.addEventListener('click', onHostClick);
   body.addEventListener('change', onBodyChange);
   body.addEventListener('input', onBodyInput);
   body.addEventListener('click', onBodyClick);
@@ -223,6 +240,7 @@ export async function render(host, ctx) {
     cats.removeEventListener('click', onGroupClick);
     searchInput?.removeEventListener('input', onSearchInput);
     searchInput?.removeEventListener('keydown', onSearchKey);
+    host.removeEventListener('click', onHostClick);
     body.removeEventListener('change', onBodyChange);
     body.removeEventListener('input', onBodyInput);
     body.removeEventListener('click', onBodyClick);

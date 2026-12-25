@@ -1,6 +1,6 @@
 // Shared UI helpers, error/warning text formatters, banners and common event bindings for Co-op Worlds screens.
 import { api } from '../api.js';
-import { setupStepOf } from '../action.js';
+import { setupStepOf, setupStepText } from '../action.js';
 import { fromBackend } from '../backend-text.js';
 import { t } from '../i18n.js';
 import { saveLogs } from '../log-bundle.js';
@@ -66,7 +66,7 @@ export function relayFaultText(state) {
 export function exitReasonText(reason) {
   switch (reason) {
     case 'no_answer': return t('The world could not be reached. Ask the host whether the server is running, and check the Server ID or address.');
-    case 'password': return t('The password is wrong. Ask the host for it, then change it with Edit.');
+    case 'password': return t('The password is wrong. Ask the host for it, then change it with Open.');
     case 'full': return t('The world is full. Try again when somebody has left.');
     case 'other_package': return t('The host uses another version of this program. All players need the same package.');
     case 'server_newer_game': return t('The world plays game version {world}, yours is {own}. All players need the same game version.', { world: '3.0.0', own: '2.0.1a' });
@@ -224,10 +224,11 @@ export function coopSetupBannerHtml(coop, appState) {
   const p = appState?.setup?.progress;
   if (p?.state === 'running') {
     const { pct } = setupStepOf(p);
+    const stepLine = setupStepText(p);
     return `<div class="prob prob-info" role="status">
       ${icon('loader-circle', 'spin')}
       <h2>${esc(title)}</h2>
-      <p>${esc(fromBackend(p.message) || line)}</p>
+      <p class="num">${esc(stepLine)}${fromBackend(p.message) ? ` · ${esc(fromBackend(p.message))}` : ''}</p>
       ${progress(pct, { label: t('Setup progress') })}
       <div class="acts">
         ${button(t('Pause'), { variant: 'sm', icon: 'pause', attrs: { 'data-world-common': 'pause-setup' } })}

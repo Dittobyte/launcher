@@ -72,7 +72,7 @@ function taskInfo(c) {
   return null;
 }
 
-function alertOf(c, starting) {
+function alertOf(c, starting, s) {
   if (!c) return null;
   if (!c.supported) {
     return {
@@ -80,6 +80,18 @@ function alertOf(c, starting) {
       icon: 'circle-x',
       title: t('Not available'),
       detail: t('Crest runs on Windows and Linux.'),
+    };
+  }
+
+  if (s?.crestPlayError) {
+    return {
+      tone: 'danger',
+      title: t('Could not start the game'),
+      detail: s.crestPlayError,
+      dismissible: true,
+      actions: [
+        { label: t('Try again'), variant: 'sm', icon: 'play', act: 'play', disabled: starting || !playable(c) },
+      ],
     };
   }
 
@@ -299,6 +311,7 @@ export function render(host, ctx) {
         case 'dismiss-error':
           lastJobError = null;
           lastPrepareError = null;
+          if (store.state.crestPlayError) store.patch({ crestPlayError: null }, 'crest');
           if (store.state.crest?.job?.state === 'error' || store.state.crest?.prepare?.state === 'error') {
             store.patch({
               crest: {
@@ -309,6 +322,9 @@ export function render(host, ctx) {
             }, 'crest');
           }
           redraw();
+          return;
+        case 'play':
+          crestStore.play();
           return;
         case 'download':
           lastJobError = null;

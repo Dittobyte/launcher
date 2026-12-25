@@ -49,7 +49,7 @@ function taskInfo(z) {
   };
 }
 
-function alertOf(z, starting) {
+function alertOf(z, starting, s) {
   if (!z) return null;
   if (!z.supported) {
     return {
@@ -57,6 +57,17 @@ function alertOf(z, starting) {
       icon: 'circle-x',
       title: t('Not available'),
       detail: t('Zonith runs on Windows and Linux.'),
+    };
+  }
+  if (s?.zonithPlayError) {
+    return {
+      tone: 'danger',
+      title: t('Could not start the game'),
+      detail: s.zonithPlayError,
+      dismissible: true,
+      actions: [
+        { label: t('Try again'), variant: 'sm', icon: 'play', act: 'play', disabled: starting || !playable(z) },
+      ],
     };
   }
   const jobErr = z.job?.state === 'error' ? (z.job.message || t('The Zonith download did not finish')) : lastJobError;
@@ -203,10 +214,14 @@ export function render(host, ctx) {
       switch (act) {
         case 'dismiss-error':
           lastJobError = null;
+          if (store.state.zonithPlayError) store.patch({ zonithPlayError: null }, 'zonith');
           if (store.state.zonith?.job?.state === 'error') {
             store.patch({ zonith: { ...store.state.zonith, job: null } }, 'zonith');
           }
           redraw();
+          return;
+        case 'play':
+          store.zonithPlay();
           return;
         case 'download':
           lastJobError = null;

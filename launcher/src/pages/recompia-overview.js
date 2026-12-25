@@ -10,7 +10,7 @@ import { playTimeText } from '../play-time-model.js';
 import { isNotReadyOverview, isSetupRunning } from '../setup-model.js';
 import { store } from '../store.js';
 import { dismissNotice, getNotices, onNoticesChange, renderNoticesHtml } from '../shell/notices.js';
-import { button, errText, esc, icon, iconButton, progress, select, toast } from '../ui/index.js';
+import { button, errText, esc, icon, iconButton, patchHtml, progress, select, toast } from '../ui/index.js';
 import { mountSetupView } from './setup-view.js';
 import { mountCoopOverview } from './world-overview.js';
 
@@ -21,19 +21,6 @@ const REPORT_LABEL = {
   'pkp.log': () => t('Game log'),
   'pkp_stderr.txt': () => t('Error output'),
 };
-
-let crashDismissed = false;
-store.subscribe((s) => {
-  if (s.game?.state !== 'exited') crashDismissed = false;
-});
-
-function patchHtml(node, html) {
-  if (!node) return;
-  if (node.dataset.html !== html) {
-    node.innerHTML = html;
-    node.dataset.html = html;
-  }
-}
 
 function repackLine(r) {
   const what = r.kind === 'expand' ? t('Unpacking shader files') : t('Packing shader files');
@@ -59,6 +46,22 @@ function crashBlock(game, s) {
         reason: canPlay ? t('Starts the game once without mods. Your mods and their settings stay as they are.') : t('Not ready'),
         attrs: { 'data-ov': 'play-without-mods' },
       })}
+    </div>
+  </div>`;
+}
+
+function playErrorBlock(s) {
+  if (!s.playError) return '';
+  const canPlay = s.app?.readiness?.kind === 'ready' && !s.starting;
+  return `<div class="alert-block" role="alert">
+    <div class="alert-head">
+      ${icon('circle-alert')}
+      <h2>${esc(t('Could not start the game'))}</h2>
+      ${iconButton('x', t('Dismiss'), { variant: 'quiet', attrs: { 'data-ov': 'dismiss-play-error' } })}
+    </div>
+    <p class="alert-detail selectable">${esc(s.playError)}</p>
+    <div class="acts">
+      ${button(t('Try again'), { variant: 'sm', icon: 'play', disabled: !canPlay, reason: canPlay ? '' : t('Not ready'), attrs: { 'data-ov': 'retry-play' } })}
     </div>
   </div>`;
 }
@@ -103,7 +106,7 @@ function releaseSection(s) {
 
   return `<section>
     <h2>${esc(heading)}</h2>
-    ${metaParts.length ? `<p class="news-meta num cut" title="${esc(metaParts.join(' · '))}">${esc(metaParts.join(' · '))}</p>` : ''}
+    ${metaParts.length ? `<p class="news-meta num cut" title="${esc(metaParts.join(' · '))}">${metaParts.map(esc).join('<span class="meta-dot" aria-hidden="true">·</span>')}</p>` : ''}
     ${lines.length
       ? `<ul class="news-list">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
       : `<p class="dim">${esc(target.name || version)}</p>`}
@@ -115,10 +118,10 @@ function releaseSection(s) {
 
 function runningBanner(s) {
   const phase = gamePhase(s.game);
-  if (!['starting', 'running', 'finishing'].includes(phase)) return '';
-  const label = phase === 'running' ? t('Running') : phase === 'starting' ? t('Starting') : t('Finishing up');
+  if (!['starting', 'finishing'].includes(phase)) return '';
+  const label = phase === 'starting' ? t('Starting') : t('Finishing up');
   return `<div class="alert-block info">
-    <div class="alert-head">${icon(phase === 'running' ? 'gamepad-2' : 'loader-circle', phase === 'running' ? '' : 'spin')}<h2>${esc(label)}</h2></div>
+    <div class="alert-head">${icon('loader-circle', 'spin')}<h2>${esc(label)}</h2></div>
     ${s.game?.message ? `<p class="alert-detail">${esc(fromBackend(s.game.message))}</p>` : ''}
   </div>`;
 }
@@ -280,8 +283,10 @@ export function render(host, ctx) {
   }
 
   function drawAlerts(s) {
-    const crashed = s.game?.state === 'exited' && s.game.crashed && !crashDismissed;
-    const html = (crashed ? crashBlock(s.game, s) : '') + (s.updateError ? updateErrorBlock(s) : '');
+    const crashed = s.game?.state === 'exited' && s.game.crashed && !s.crashDismissed;
+    const html = (crashed ? crashBlock(s.game, s) : '')
+      + (s.playError ? playErrorBlock(s) : '')
+      + (s.updateError ? updateErrorBlock(s) : '');
     patchHtml(alertsEl, html);
   }
 
@@ -431,8 +436,14 @@ export function render(host, ctx) {
     if (!actBtn || actBtn.disabled) return;
     switch (actBtn.dataset.ov) {
       case 'dismiss-crash':
-        crashDismissed = true;
-        drawAlerts(store.state);
+        store.patch({ crashDismissed: true }, 'game');
+        return;
+      case 'dismiss-play-error':
+        store.patch({ playError: null }, 'game');
+        return;
+      case 'retry-play':
+        if ((await ctx?.runBeforePlay?.()) === false) return;
+        store.play();
         return;
       case 'play-without-mods':
         if ((await ctx?.runBeforePlay?.()) === false) return;

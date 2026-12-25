@@ -6,15 +6,8 @@ import { canUpdate } from '../action.js';
 import { REPORT_URL, updateStatusText } from '../launcher-settings-model.js';
 import { loadPicker, onPicker, onPickerChange, pickerChannel, pickerHtml, pickerVersion } from './version-picker.js';
 import { pickerNote } from '../version-model.js';
-import { button, errText, esc, row, select, toast, toggleSwitch } from '../ui/index.js';
-
-function patchHtml(node, html) {
-  if (!node) return;
-  if (node.dataset.html !== html) {
-    node.innerHTML = html;
-    node.dataset.html = html;
-  }
-}
+import { button, errText, esc, patchHtml, row, select, toast, toggleSwitch } from '../ui/index.js';
+import { setReopenRoute } from '../shell/router.js';
 
 export function mountGeneral(host, ctx) {
   let cfg = { minimize_on_play: false, discord_presence: false, mods_auto_update: false };
@@ -95,7 +88,7 @@ export function mountGeneral(host, ctx) {
           t('Experimental help'),
           button(t('Report a problem'), { variant: 'sm', icon: 'external-link', attrs: { 'data-lg': 'report' } })
             + button(t('Show pkp.log'), { variant: 'sm', icon: 'file-text', attrs: { 'data-lg': 'open-log' } }),
-          { detail: t("What to test is listed with each Experimental build in What's New.") },
+          { detail: t('What to test is listed with each Experimental build under Versions.') },
         )
       : '';
 
@@ -133,6 +126,7 @@ export function mountGeneral(host, ctx) {
   const onChange = (e) => {
     const el = e.target;
     if (el.id === 'launcher-language') {
+      setReopenRoute({ view: 'launcher', section: 'general' });
       setLanguage(el.value);
       return;
     }

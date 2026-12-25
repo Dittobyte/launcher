@@ -4,15 +4,7 @@ import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
 import { getGames } from '../games/index.js';
 import { steamModel } from '../launcher-settings-model.js';
-import { button, errText, esc, icon, row, toast } from '../ui/index.js';
-
-function patchHtml(node, html) {
-  if (!node) return;
-  if (node.dataset.html !== html) {
-    node.innerHTML = html;
-    node.dataset.html = html;
-  }
-}
+import { button, errText, esc, icon, patchHtml, row, toast } from '../ui/index.js';
 
 export function mountSteam(host) {
   let status = null;

@@ -106,6 +106,8 @@ export const store = {
     storage: null,        // shader_storage: how the translated shaders are kept (loose files or the shader archive), null until asked
     repack: null,         // { kind: 'compact'|'expand', done, total } while the shader files are being repacked
     starting: false,      // a start click is on its way to Rust
+    playError: null,      // last Play failure for Recompia (kept on Overview until next Play or dismissed)
+    crashDismissed: false, // whether the current crash alert on Overview was dismissed
     dragging: false,      // files are being dragged over the window
     dropped: null,        // the paths of the drop that fired why 'drop'
     loadError: null,
@@ -113,6 +115,7 @@ export const store = {
     account: null,        // cloud_signin_state (for Overview's non-blocking account notice)
     zonith: null,         // zonith_status with the last zonith-progress as `job` (zonith-model.js), null until it loads
     zonithStarting: false,   // a Zonith Play or Install click is on its way to Rust
+    zonithPlayError: null,   // last Play failure for Zonith (kept on Overview until next Play or dismissed)
   },
 
   /** ctx.on(fn) wraps this for pages. fn(state, why). */
@@ -130,7 +133,12 @@ export const store = {
   async start() {
     const on = (event, fn) => listen(event, (ev) => fn(ev.payload)).catch((e) => console.error(event, e));
     await Promise.all([
-      on('game-status', (p) => set({ game: p }, 'game')),
+      on('game-status', (p) => {
+        const patch = { game: p };
+        if (p?.state === 'running') patch.playError = null;
+        if (p?.state !== 'exited' || p?.crashed) patch.crashDismissed = false;
+        set(patch, 'game');
+      }),
       on('setup-status', onSetupEvent),
       on('launcher-notice', (p) => toast(recompiaSays(errText(p.message)))),   // launch.rs: something the launcher fixed or found on the way to Recompia's Play
       on('update-progress', (p) => set({ update: p }, 'update')),
@@ -139,7 +147,12 @@ export const store = {
       on('unpack-progress', (p) => store.state.unpack && set({ unpack: p }, 'task')),
       on('zonith-progress', onZonithProgress),
       // before the first status: a fresh one carries `running` (the flag is set before the event)
-      on('zonith-game', (p) => (store.state.zonith ? set({ zonith: { ...store.state.zonith, running: p.state === 'running' } }, 'zonith') : store.refreshZonith(false))),
+      on('zonith-game', (p) => {
+        const clearErr = p?.state === 'running' && store.state.zonithPlayError ? { zonithPlayError: null } : {};
+        return store.state.zonith
+          ? set({ ...clearErr, zonith: { ...store.state.zonith, running: p.state === 'running' } }, 'zonith')
+          : store.refreshZonith(false);
+      }),
       on('zonith-setup', () => store.refreshZonith(false)),   // the setup window closed (Linux): the game may be built now
       on('pad-state', feedNativePad),   // the launcher's own pad reader, for a webview with no Gamepad API (gamepad-nav.js)
       on('shader-storage-progress', (p) => store.state.repack && set({ repack: p }, 'task')),
@@ -304,11 +317,13 @@ export const store = {
   /** Starts the game Zonith's setup built. Running and exited come as zonith-game. */
   async zonithPlay() {
     if (store.state.zonithStarting) return;
-    set({ zonithStarting: true }, 'zonith');
+    set({ zonithStarting: true, zonithPlayError: null }, 'zonith');
     try {
       await api.zonithPlay();
     } catch (e) {
-      toast(errText(e), 'error');
+      const msg = errText(e);
+      set({ zonithPlayError: msg }, 'zonith');
+      toast(msg, 'error');
       store.refreshZonith(false);   // the game moved or went since the last look
     } finally {
       set({ zonithStarting: false }, 'zonith');
@@ -364,11 +379,13 @@ export const store = {
   async play({ withoutMods = false } = {}) {
     if (store.state.starting) return;
     await askOnlineOnce();   // once per install, before the first Play: online presence is off unless the player says yes
-    set({ starting: true }, 'task');
+    set({ starting: true, playError: null }, 'task');
     try {
       await api.play(withoutMods ? { withoutMods } : undefined);
     } catch (e) {
-      toast(errText(e), 'error');
+      const msg = errText(e);
+      set({ playError: msg }, 'game');
+      toast(msg, 'error');
       store.refresh();
     } finally {
       set({ starting: false }, 'task');
@@ -456,7 +473,27 @@ export function compactOffer(s) {
   return { free: st.free_estimate, loose: st.loose_bytes, files: st.loose_files };
 }
 
-/** The question itself; Settings > Game offers the same button without it. */
+const COMPACT_DISMISS_KEY = 'shaderCompactNoticeDismissed';
+
+/** Whether the player dismissed the loose-shader packing notice on this launcher version. */
+export function compactNoticeDismissed(version) {
+  if (!version) return false;
+  try {
+    return globalThis.localStorage?.getItem(COMPACT_DISMISS_KEY) === String(version);
+  } catch {
+    return false;
+  }
+}
+
+/** Remembers dismissal of the loose-shader packing notice for `version` (comes back on the next launcher version). */
+export function rememberCompactDismiss(version) {
+  if (!version) return;
+  try {
+    globalThis.localStorage?.setItem(COMPACT_DISMISS_KEY, String(version));
+  } catch { /* ignore */ }
+}
+
+/** The question itself; Settings > Files offers the same button. */
 export async function askCompact() {
   const o = compactOffer(store.state) ?? { free: store.state.storage?.free_estimate ?? 0, loose: store.state.storage?.loose_bytes ?? 0, files: store.state.storage?.loose_files ?? 0 };
   const li = (cls, ic, title, text) => `<li class="${cls}">${icon(ic)}<div><strong>${esc(title)}</strong><span>${esc(text)}</span></div></li>`;
@@ -464,7 +501,7 @@ export async function askCompact() {
     title: t('Free up about {size}?', { size: gb(o.free) }),
     html: `<p>${esc(t('Your translated shaders take {size} as {files} separate files. Packed into a few compressed files, they take a fraction of that.', { size: gb(o.loose), files: num(o.files) }))}</p>
       <ul class="modal-list">
-        ${li('ok', 'circle-check', t('Nothing is translated again'), t('The shaders are packed as they are. It takes a few minutes, and you can stop at any time.'))}
+        ${li('ok', 'circle-check', t('Nothing is translated again'), `${t('The shaders are packed as they are. It takes a few minutes, and you can stop at any time.')} ${t("You can't play meanwhile.")}`)}
         ${li('ok', 'circle-check', t('The game runs the same'), t('It reads packed shaders as quickly as loose ones.'))}
         ${li('warn', 'triangle-alert', t('Loose shader files are going away'), t('A later update stops reading them, so this will be needed anyway.'))}
       </ul>`,

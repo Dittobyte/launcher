@@ -10,17 +10,9 @@ import { countdown, safeQr } from '../cloud-signin-model.js';
 import { onlineOn, setOnline } from '../online.js';
 import { FIELDS, makeSource, readField } from '../settings-schema.js';
 import { accountView } from '../launcher-settings-model.js';
-import { button, confirm, errText, esc, icon, row, toast, toggleSwitch } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, patchHtml, row, toast, toggleSwitch } from '../ui/index.js';
 
 const NAME_DEBOUNCE_MS = 600;
-
-function patchHtml(node, html) {
-  if (!node) return;
-  if (node.dataset.html !== html) {
-    node.innerHTML = html;
-    node.dataset.html = html;
-  }
-}
 
 async function copyText(text) {
   if (!text) return;

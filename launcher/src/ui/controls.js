@@ -25,6 +25,7 @@ export function button(label, opts = {}) {
   const {
     variant = '',
     icon: iconName = '',
+    sublabel = '',
     busy = false,
     disabled = false,
     reason = '',
@@ -32,11 +33,14 @@ export function button(label, opts = {}) {
     type = 'button',
     attrs = {},
   } = opts;
-  const cls = ['btn', variant].filter(Boolean).join(' ');
+  const cls = ['btn', variant, sublabel ? 'has-sub' : ''].filter(Boolean).join(' ');
   const idAttr = id ? ` id="${esc(id)}"` : '';
   const busyAttr = busy ? ' aria-busy="true"' : '';
   const ic = iconName ? icon(iconName, busy ? 'spin' : '') : '';
-  return `<button class="${cls}" type="${esc(type)}"${idAttr}${busyAttr}${disabledAttrs(disabled, reason)}${attrsOf(attrs)}>${ic}<span>${esc(label)}</span></button>`;
+  const body = sublabel
+    ? `<span class="btn-stack"><span class="btn-lbl">${esc(label)}</span><span class="btn-sub cut">${esc(sublabel)}</span></span>`
+    : `<span>${esc(label)}</span>`;
+  return `<button class="${cls}" type="${esc(type)}"${idAttr}${busyAttr}${disabledAttrs(disabled, reason)}${attrsOf(attrs)}>${ic}${body}</button>`;
 }
 
 /** Square or round icon-only button with required accessible label. */
@@ -44,6 +48,7 @@ export function iconButton(iconName, label, opts = {}) {
   const {
     variant = '',
     round = false,
+    busy = false,
     disabled = false,
     reason = '',
     id = '',
@@ -51,8 +56,9 @@ export function iconButton(iconName, label, opts = {}) {
   } = opts;
   const cls = ['ib', round ? 'round' : '', variant].filter(Boolean).join(' ');
   const idAttr = id ? ` id="${esc(id)}"` : '';
+  const busyAttr = busy ? ' aria-busy="true"' : '';
   const tip = disabled && reason ? reason : label;
-  return `<button class="${cls}" type="button"${idAttr} aria-label="${esc(label)}" title="${esc(tip)}"${disabledAttrs(disabled, disabled ? reason : '')}${attrsOf(attrs)}>${icon(iconName)}</button>`;
+  return `<button class="${cls}" type="button"${idAttr}${busyAttr} aria-label="${esc(label)}" title="${esc(tip)}"${disabledAttrs(disabled, disabled ? reason : '')}${attrsOf(attrs)}>${icon(iconName, busy ? 'spin' : '')}</button>`;
 }
 
 /** One row: label + optional detail left, control right. Disabled reason shows under the detail if provided. */
@@ -175,6 +181,57 @@ export function steps(items, currentIndex = 0, opts = {}) {
     const mark = i < currentIndex ? icon('check') : `<span class="num">${i + 1}</span>`;
     return `<li data-state="${state}"${state === 'now' ? ' aria-current="step"' : ''}>${mark}<span>${esc(label)}</span></li>`;
   }).join('')}</ol>`;
+}
+
+function isInside(root, el) {
+  if (!root || !el) return false;
+  if (typeof root.contains === 'function') return root.contains(el);
+  for (let n = el; n; n = n.parentNode) if (n === root) return true;
+  return false;
+}
+
+function focusSelectorOf(el) {
+  if (!el || el.nodeType !== 1) return null;
+  const cssEsc = (s) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'));
+  if (el.dataset?.focusKey) return `[data-focus-key="${cssEsc(el.dataset.focusKey)}"]`;
+  if (el.id) return `#${cssEsc(el.id)}`;
+  if (el.dataset?.act) {
+    return `[data-act="${cssEsc(el.dataset.act)}"]${el.dataset.arg ? `[data-arg="${cssEsc(el.dataset.arg)}"]` : ''}`;
+  }
+  for (const attr of ['lg', 'ab', 'st', 'acc', 'ov', 'ver', 'gameAct', 'noticeAct', 'noticeDismiss', 'openFile', 'subpage', 'openTab']) {
+    if (el.dataset?.[attr]) {
+      const kebab = attr.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+      return `[data-${kebab}="${cssEsc(el.dataset[attr])}"]`;
+    }
+  }
+  return null;
+}
+
+/** Replaces `node.innerHTML` only when `html` changed, restoring focus inside `node` (or moving to `fallback` if vanished/disabled). */
+export function patchHtml(node, html, { fallback = null } = {}) {
+  if (!node || node.dataset.html === html) return false;
+  const active = typeof document !== 'undefined' ? document.activeElement : null;
+  const hadFocus = isInside(node, active);
+  const sel = hadFocus ? focusSelectorOf(active) : null;
+  const selStart = hadFocus && typeof active.selectionStart === 'number' ? active.selectionStart : null;
+  const selEnd = hadFocus && typeof active.selectionEnd === 'number' ? active.selectionEnd : null;
+
+  node.innerHTML = html;
+  node.dataset.html = html;
+
+  if (hadFocus) {
+    const next = sel ? node.querySelector(sel) : null;
+    if (next && !next.disabled) {
+      next.focus({ preventScroll: true });
+      if (selStart !== null && typeof next.setSelectionRange === 'function') {
+        try { next.setSelectionRange(selStart, selEnd ?? selStart); } catch { /* ignore */ }
+      }
+    } else if (fallback) {
+      const target = typeof fallback === 'function' ? fallback() : (typeof document !== 'undefined' ? document.querySelector(fallback) : null);
+      if (target && !target.disabled) target.focus({ preventScroll: true });
+    }
+  }
+  return true;
 }
 
 // Keep every slider's visual fill and output synced globally

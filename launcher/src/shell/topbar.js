@@ -12,7 +12,7 @@ export function mountTopbar(host, router) {
     <div class="sp topbar-drag" data-tauri-drag-region></div>
     <div class="topbar-tools">
       <button class="btn topbar-task num" id="topbar-task" type="button" hidden></button>
-      <button class="btn quiet topbar-settings" id="topbar-settings" type="button" data-focus-key="topbar-settings" aria-label="${esc(t('Launcher settings'))}" title="${esc(t('Launcher settings'))}">${icon('sliders-horizontal')}</button>
+      <button class="btn quiet topbar-settings" id="topbar-settings" type="button" data-focus-key="topbar-settings" aria-label="${esc(t('Launcher settings'))}" title="${esc(t('Launcher settings'))}">${icon('settings')}</button>
     </div>
     <div class="win" id="winbtns" role="group" aria-label="${esc(t('Window'))}">
       <button type="button" id="win-min" tabindex="-1" aria-label="${esc(t('Minimise'))}" title="${esc(t('Minimise'))}">${icon('minus')}</button>
@@ -59,18 +59,21 @@ export function mountTopbar(host, router) {
       btn.setAttribute('aria-current', active ? 'true' : 'false');
       const tk = g.task(state);
       const upd = !tk && g.hasUpdate(state);
-      const st = g.status(state);
+      const st = g.status(state, router.modeOf(g.id));
+      const err = !tk && st.tone === 'error';
       btn.setAttribute('aria-label', `${g.name}, ${st.text}`);
       const pctEl = btn.querySelector('[data-top-pct]');
       const dotEl = btn.querySelector('[data-top-dot]');
       if (tk) {
         pctEl.hidden = false;
-        pctEl.textContent = tk.pct == null ? '…' : `${tk.pct}%`;
+        pctEl.textContent = tk.short ?? (tk.pct == null ? '…' : `${tk.pct}%`);
         dotEl.hidden = true;
+        dotEl.classList.remove('err');
       } else {
         pctEl.hidden = true;
         pctEl.textContent = '';
-        dotEl.hidden = !upd;
+        dotEl.classList.toggle('err', err);
+        dotEl.hidden = !upd && !err;
       }
     }
 
@@ -78,7 +81,7 @@ export function mountTopbar(host, router) {
     const hiddenTask = activeTasks(state).find(({ game }) => !visibleIds.has(game.id));
     if (hiddenTask) {
       const { game, task } = hiddenTask;
-      const pct = task.pct == null ? '' : ` · ${task.pct}%`;
+      const pct = task.short ? ` · ${task.short}` : task.pct == null ? '' : ` · ${task.pct}%`;
       taskPill.hidden = false;
       taskPill.dataset.gameId = game.id;
       taskPill.dataset.tabId = task.tab || 'overview';

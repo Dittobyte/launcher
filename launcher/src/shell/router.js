@@ -34,6 +34,7 @@ export function createRouter() {
   const listeners = new Set();
   const modes = new Map();   // gameId -> mode id
   const history = [];
+  const playHooks = new Set();
   let leaveGuard = null;     // optional () => boolean | Promise<boolean> registered by active page
   let guarding = false;
 
@@ -138,6 +139,27 @@ export function createRouter() {
       return () => {
         if (leaveGuard === fn) leaveGuard = null;
       };
+    },
+
+    addBeforePlay(fn) {
+      if (typeof fn !== 'function') return () => {};
+      playHooks.add(fn);
+      return () => {
+        playHooks.delete(fn);
+      };
+    },
+
+    async runBeforePlay() {
+      for (const fn of [...playHooks]) {
+        try {
+          const ok = await fn();
+          if (ok === false) return false;
+        } catch (e) {
+          console.error(e);
+          return false;
+        }
+      }
+      return true;
     },
 
     setMode(gameId, modeId) {

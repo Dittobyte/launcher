@@ -238,7 +238,6 @@ function releaseSection(s) {
       : `<p class="dim">${esc(target.name || version)}</p>`}
     <div class="acts">
       ${showUpdateOffer ? button(t('Update and play'), { variant: 'sm', icon: 'play', attrs: { 'data-ov': 'update-and-play', 'data-focus-key': 'ov-update-and-play' } }) : ''}
-      ${showUpdateOffer ? button(t('Update'), { variant: 'sm', icon: 'download', attrs: { 'data-ov': 'install-update', 'data-focus-key': 'ov-install-update' } }) : ''}
       ${button(t('Versions'), { variant: 'sm', attrs: { 'data-subpage': 'versions' } })}
     </div>
   </section>`;

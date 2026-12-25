@@ -16,7 +16,7 @@ import { askExperimental, confirmVersionInstall } from './recompia-versions-dial
 const isGithub = (url) => /^https:\/\/github\.com\//.test(url ?? '');
 
 const EXP_BANNER = () =>
-  t('An Experimental build: it tests new features and is less tested than the stable releases. If you try it, please tell us what you find and attach pkp.log (Settings > About > Report a problem).');
+  t('An Experimental build: it tests new features and is less tested than the stable releases. If you try it, please tell us what you find and attach pkp.log (Launcher settings > About).');
 
 function patchHtml(node, html) {
   if (!node || node.dataset.html === html) return false;

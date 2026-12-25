@@ -26,7 +26,7 @@ function restoreFocus(prev) {
 export function askExperimental() {
   const html = `
     <p>${esc(t('Experimental builds test new features before they reach a stable release. Each one tests its own features, so you pick the one you want to try. They are less tested than the stable releases and can have bugs, crashes or things that stop working.'))}</p>
-    <p><strong>${esc(t('By joining you are helping us test, so please tell us what you find.'))}</strong> ${esc(t('Use Settings > About > Report a problem, say which Experimental build you have, and attach pkp.log from the game folder, plus setup.log if Set up ran.'))}</p>
+    <p><strong>${esc(t('By joining you are helping us test, so please tell us what you find.'))}</strong> ${esc(t('Use Launcher settings > About to report a problem, say which Experimental build you have, and attach pkp.log from the game folder, plus setup.log if Set up ran.'))}</p>
     <p>${esc(t('Each Experimental build lists what to test and its known problems in its notes. Nothing updates by itself on Experimental: you pick every build yourself. Your saves, profiles and settings are kept; if you want to be safe, copy your save folder first.'))}</p>
     <p>${esc(t('To leave, switch back to Stable and pick Latest or a version.'))}</p>`;
   return confirm({

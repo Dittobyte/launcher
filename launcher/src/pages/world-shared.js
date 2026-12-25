@@ -64,7 +64,7 @@ export function relayFaultText(state) {
 export function exitReasonText(reason) {
   switch (reason) {
     case 'no_answer': return t('The world could not be reached. Ask the host whether the server is running, and check the Server ID or address.');
-    case 'password': return t('The password is wrong. Ask the host for it, then change it with Edit.');
+    case 'password': return t('The password is wrong. Ask the host for it, then change it with Open.');
     case 'full': return t('The world is full. Try again when somebody has left.');
     case 'other_package': return t('The host uses another version of this program. All players need the same package.');
     case 'server_newer_game': return t('The world plays game version {world}, yours is {own}. All players need the same game version.', { world: '3.0.0', own: '2.0.1a' });

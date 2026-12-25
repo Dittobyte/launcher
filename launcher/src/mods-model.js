@@ -350,7 +350,7 @@ export function nativeLine(profiles, joining = null) {
   const list = profiles?.profiles ?? [];
   const name = list.find((p) => p.id === (joining ?? profiles?.active))?.name;
   if (name && joining && list.length > 1) {   // with one profile there is no Join as
-    return t('Built into Recompia, so there is nothing to install. They belong to {name}, the profile picked in Join as on the co-op Home page.', { name });
+    return t('Built into Recompia, so there is nothing to install. They belong to {name}, the profile picked in Join as on Co-op Overview.', { name });
   }
   return name
     ? t('Built into Recompia, so there is nothing to install. They belong to the profile you play with ({name}), in Solo and in Co-op.', { name })

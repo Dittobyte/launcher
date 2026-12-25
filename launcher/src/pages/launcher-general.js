@@ -88,7 +88,7 @@ export function mountGeneral(host, ctx) {
           t('Experimental help'),
           button(t('Report a problem'), { variant: 'sm', icon: 'external-link', attrs: { 'data-lg': 'report' } })
             + button(t('Show pkp.log'), { variant: 'sm', icon: 'file-text', attrs: { 'data-lg': 'open-log' } }),
-          { detail: t("What to test is listed with each Experimental build in What's New.") },
+          { detail: t('What to test is listed with each Experimental build under Versions.') },
         )
       : '';
 

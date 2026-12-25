@@ -710,7 +710,7 @@ export const SECTIONS = [
             id: 'online_note', type: 'note',
             note: () => ({ text: t('While the game runs, the launcher sends your online name (empty: anonymous), the Recompia version, Windows or Linux, and how many creatures have a home in your save to the Recompia online server. Your save, your profile nickname and your user ID are never sent. recompia.com says how long it is kept.') }),
           },
-          { id: 'online_where', type: 'note', note: () => ({ text: t("The same switch is on Home and in the game's own Settings, on the Online tab.") }) },
+          { id: 'online_where', type: 'note', note: () => ({ text: t("The same switch is on Overview and in the game's own Settings, on the Online tab.") }) },
           { id: 'online_id', label: t('Online ID'), type: 'info', actions: [{ act: 'online-reset', label: t('Reset my online ID'), icon: 'rotate-ccw' }] },
           // pkp.ini [pkp] online_events: the runtime's network services read it at start (game::Info::report_online); nothing is sent.
           { id: 'online_events', label: t('Online events'), type: 'toggle', ...fromSchema(pkp('pkp', 'online_events')) },

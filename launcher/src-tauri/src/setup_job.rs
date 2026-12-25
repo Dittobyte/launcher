@@ -93,6 +93,7 @@ pub fn start_setup(app: AppHandle, state: SetupArg, gentle: Option<bool>, coop: 
         *p = setup_run::checking();
     }
     std::thread::spawn(move || {
+        let _awake = crate::keep_awake::hold("Setting up Recompia");
         let dir = game_dir_of(&cfg);
         let mut taskbar = crate::window::TaskbarProgress::default();
         let mut guard = crate::window::TaskbarGuard::new(app.clone());

@@ -99,6 +99,7 @@ pub fn run_update(app: &AppHandle, st: &update::UpdateState, wanted: Option<Want
 
 fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>, log: &setuplog::SetupLog) -> Result<(), String> {
     let _claim = st.claim().ok_or("An update is already running.")?;
+    let awake = crate::keep_awake::hold("Updating Dittobyte");
     // the launcher restarts to finish its update: Zonith's download or game would be cut off or lost track of
     if let Some(why) = crate::zonith_cmds::busy_reason() {
         return Err(why.into());
@@ -167,6 +168,7 @@ fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted
         let _ = w.hide();
     }
     session.finish(&code);
+    drop(awake);
     app.exit(0);
     Ok(())
 }

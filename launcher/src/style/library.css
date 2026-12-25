@@ -143,7 +143,7 @@
 .lib-filters {
   display: flex;
   gap: 6px;
-  padding: 12px var(--pad-x) 12px 16px;
+  padding: 12px var(--pad-x);
   align-items: center;
   flex: none;
   flex-wrap: wrap;

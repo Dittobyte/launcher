@@ -78,6 +78,7 @@
 .news-list li {
   padding: 4px 0;
   line-height: 1.45;
+  max-width: 68ch;
   overflow-wrap: anywhere;
 }
 

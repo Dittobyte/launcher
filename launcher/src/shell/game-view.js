@@ -118,14 +118,18 @@ export function mountGameView(host, router) {
 
   function patchGameBar(game, state, route) {
     const mode = router.modeOf(game.id);
-    const slim = route.tab !== 'overview' || !!route.subpage || !!game.slimHeader?.(state, mode);
+    // Keep one header height across all tabs of a game; only entering a game or a sub-page changes it (X11).
+    const slim = !!route.subpage || !!game.slimHeader?.(state, mode);
     const stage = host.querySelector('#stage');
     if (stage) stage.classList.toggle('slim', slim);
 
     const artEl = host.querySelector('#stage-art-slot .stage-art');
     if (artEl) artEl.classList.toggle('off', !game.installed(state) && !game.task(state));
     const heroImg = host.querySelector('#stage-art-slot .stage-hero');
-    if (heroImg) heroImg.style.objectPosition = heroObjectPosition(game, { slim });
+    if (heroImg) {
+      heroImg.style.setProperty('--hero-pos', heroObjectPosition(game, { slim: false }));
+      heroImg.style.setProperty('--slim-pos', heroObjectPosition(game, { slim: true }));
+    }
 
     const picsBtn = host.querySelector('#stage-pics-btn');
     if (picsBtn) picsBtn.hidden = slim || !game.installed(state) || !game.pages?.pictures;

@@ -123,6 +123,7 @@
   font-size: 13px;
   color: var(--dim);
   margin-top: 4px;
+  max-width: 68ch;
 }
 
 /* Icon button */
@@ -195,6 +196,7 @@
   color: var(--dim);
   display: block;
   margin-top: 2px;
+  max-width: 68ch;
 }
 
 .row-control {

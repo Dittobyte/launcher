@@ -785,6 +785,13 @@ function handle(cmd, args) {
     case 'profile_select': mockProfiles.active = args.id; return structuredClone(mockProfiles);
     case 'save_sources': return [{ label: 'Eden', path: 'C:/Users/player/AppData/Roaming/eden/nand/user/save/0000000000000000/1/0100F4300BF2C000' }];
     case 'import_save': return { source: 'Eden', files: 12, backup: `${GAME_DIR}/save.backup-20261106`, target: `${GAME_DIR}/save` };
+    case 'check_save_dir': {
+      const raw = String(args?.path ?? '').trim().replaceAll('\\', '/');
+      const resolved = raw || `${GAME_DIR}/save`;
+      const missing = /missing|nonexistent|doesnotexist/i.test(raw);
+      const empty = /empty|nosave|blank/i.test(raw);
+      return { path: resolved, exists: !missing, has_save: !missing && !empty };
+    }
     case 'relay_start':
       relay = { addr: `0.0.0.0:${args.port || 47610}`, udp: true, clients: 0, stats: {} };
       return relay;

@@ -138,10 +138,7 @@ export function createFolderImportHandlers(h) {
         const cur = saveSettingsValues(st.src).save_dir || defaultSaveDir(st.gameDir) || null;
         const picked = await api.pickFolder({ title: t('Choose the save folder'), start: cur });
         if (!picked) return;
-        h.dropLater('save_dir');
-        const input = h.host.querySelector('#save_dir');
-        if (input) input.value = picked;
-        await h.commitSetting('save_dir', picked, { reloadSaves: true });
+        await h.applySaveDir(picked);
       } catch (e) {
         const msg = errText(e);
         st.folderError = msg;

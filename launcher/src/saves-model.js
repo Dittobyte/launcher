@@ -84,6 +84,25 @@ export function saveSettingEdits(fieldId, value, src) {
 
 export const defaultSaveDir = (gameDir) => (gameDir ? `${gameDir}/save` : 'save');
 
+export const normalizeSaveDirInput = (value) => String(value ?? '').trim().replaceAll('\\', '/');
+
+/** Returns confirmation details when a chosen save folder does not exist or holds no save yet, else null. */
+export function saveDirWarning(check) {
+  if (!check || (check.exists && check.has_save)) return null;
+  if (!check.exists) {
+    return {
+      kind: 'missing',
+      title: t('This folder does not exist'),
+      body: t('The folder {path} does not exist yet. Your current saves are not moved; the game will start fresh there until you copy a save into it.', { path: check.path }),
+    };
+  }
+  return {
+    kind: 'no_save',
+    title: t('No save in this folder'),
+    body: t('The folder {path} holds no game save yet. Your current saves are not moved; the game will start fresh there until you copy a save into it.', { path: check.path }),
+  };
+}
+
 /** Formats an import_save result into a display note object. */
 export function importResultState(report) {
   if (!report) return null;

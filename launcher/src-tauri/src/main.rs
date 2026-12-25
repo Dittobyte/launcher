@@ -255,6 +255,7 @@ fn main() {
             saves::save_sources,
             saves::import_save,
             saves::open_save_dir,
+            saves::check_save_dir,
             profile_cmds::profiles_list,
             profile_cmds::profiles_play_time,
             profile_cmds::profile_add,

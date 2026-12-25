@@ -69,6 +69,7 @@ export const api = {
   // Saves, backups, repair and profiles
   saveSources: () => invoke('save_sources'),
   importSave: (args) => invoke('import_save', args),   // { source }
+  checkSaveDir: (args) => invoke('check_save_dir', args),   // { path } -> { path, exists, has_save }
   backupStatus: () => invoke('backup_status'),
   backupList: () => invoke('backup_list'),
   backupNow: () => invoke('backup_now'),

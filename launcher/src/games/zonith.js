@@ -1,0 +1,148 @@
+// Zonith game description for the Marquee shell.
+import markUrl from '../art/zonith-mark.png';
+import logoUrl from '../art/zonith-logo.webp';
+import { t } from '../i18n.js';
+import { chosenArt } from '../look-art.js';
+import { store } from '../store.js';
+import { busy, heroAction, playable, sizeLine, updateAction, versionOf } from '../zonith-model.js';
+import * as overview from '../pages/zonith-overview.js';
+import * as settings from '../pages/zonith-settings.js';
+
+function runZonith(run) {
+  switch (run) {
+    case 'play': return store.zonithPlay();
+    case 'setup': return store.zonithSetup();
+    case 'download': return store.zonithDownload();
+    case 'retry': return store.refreshZonith(true);
+  }
+}
+
+export const zonith = {
+  id: 'zonith',
+  name: 'Zonith',
+  product: 'zonith',
+  icon: markUrl,
+  logo: logoUrl,
+  colour: '#9c3a26',
+  colourSoft: '#ffe0c2',
+  art: {
+    heroUrl: chosenArt('zonith')?.url ?? null,
+    heroPosition: '50% 26%',
+    cardPosition: '32% 40%',
+    motif: 1,
+  },
+  kind: t('Open-world adventure'),
+  modes: null,
+
+  installed(s) {
+    return !!(s.zonith?.installed || playable(s.zonith));
+  },
+
+  hasUpdate(s) {
+    const z = s.zonith;
+    return !!(z?.installed && !busy(z) && (z.update || (z.game?.ready && z.game.stale)));
+  },
+
+  running(s) {
+    return !!s.zonith?.running;
+  },
+
+  task(s) {
+    const z = s.zonith;
+    if (!busy(z)) return null;
+    const pct = z.job.pct == null ? null : Math.max(0, Math.min(100, Math.round(z.job.pct)));
+    return {
+      kind: 'zonith',
+      label: z.job.state === 'unpack' ? t('Unpacking Zonith') : t('Downloading Zonith'),
+      pct,
+      tab: 'overview',
+    };
+  },
+
+  meta(s) {
+    const z = s.zonith;
+    if (!z) return [this.kind];
+    const parts = [];
+    const ver = z.game?.release || (z.installed?.tag ? versionOf(z.installed.tag) : '') || (z.latest?.tag ? versionOf(z.latest.tag) : '');
+    if (ver) parts.push(ver);
+    if (!this.installed(s)) {
+      parts.unshift(this.kind);
+      if (z.latest?.size) parts.push(sizeLine(z.latest.size));
+    }
+    return parts;
+  },
+
+  tabs(s) {
+    if (!this.installed(s)) return [{ id: 'overview', label: t('Overview') }];
+    return [
+      { id: 'overview', label: t('Overview') },
+      { id: 'settings', label: t('Settings') },
+    ];
+  },
+
+  status(s) {
+    const z = s.zonith;
+    if (!z) return { text: t('Loading'), tone: 'normal' };
+    if (busy(z)) {
+      const pct = z.job.pct == null ? '' : ` ${Math.round(z.job.pct)}%`;
+      const what = z.job.state === 'unpack' ? t('Unpacking') : t('Downloading');
+      return { text: `${what}${pct}`, tone: 'busy' };
+    }
+    if (z.running) return { text: t('Running'), tone: 'running' };
+    if (this.hasUpdate(s)) {
+      const ver = z.latest?.tag ? versionOf(z.latest.tag) : '';
+      return { text: ver ? `${t('Update')} ${ver}` : t('Update'), tone: 'update' };
+    }
+    if (playable(z)) return { text: t('Ready to play'), tone: 'normal' };
+    if (z.installed) return { text: t('Set up'), tone: 'normal' };
+    if (z.release_error === 'not_public') return { text: t('Coming soon'), tone: 'normal' };
+    return { text: t('Not set up yet'), tone: 'new' };
+  },
+
+  primary(s) {
+    const z = s.zonith;
+    if (busy(z)) {
+      return {
+        label: t('Cancel'),
+        icon: 'x',
+        disabled: false,
+        busy: false,
+        play: false,
+        action: () => store.zonithCancel(),
+      };
+    }
+    const a = heroAction(z);
+    return {
+      label: a.label,
+      icon: a.icon,
+      disabled: a.disabled || !!s.zonithStarting,
+      busy: a.busy || !!s.zonithStarting,
+      reason: a.hint || (a.disabled ? a.label : ''),
+      play: a.run === 'play',
+      action: () => runZonith(a.run),
+    };
+  },
+
+  secondary(s) {
+    const u = updateAction(s.zonith);
+    if (!u) return null;
+    const ver = u.run === 'download' && s.zonith?.latest?.tag ? versionOf(s.zonith.latest.tag) : '';
+    return {
+      label: ver ? `${u.label} · ${ver}` : u.label,
+      icon: u.icon,
+      kind: 'update',
+      disabled: !!s.zonithStarting,
+      reason: s.zonithStarting ? t('One moment') : '',
+      action: () => runZonith(u.run),
+    };
+  },
+
+  notices() {
+    return [];
+  },
+
+  overview,
+  pages: {
+    settings: { title: t('Settings'), mod: settings },
+  },
+};

@@ -1,0 +1,301 @@
+// Recompia game description for the Marquee shell.
+import markUrl from '../art/mark.png';
+import logoUrl from '../art/logo.png';
+import { t } from '../i18n.js';
+import { fromBackend } from '../backend-text.js';
+import { canUpdate, gamePhase, primaryAction } from '../action.js';
+import { parseReleaseName } from '../markdown.js';
+import { compactOffer, store } from '../store.js';
+import { noticeOwed, remember300Keep, remembered300, select300Files } from '../update-300.js';
+import { needsPasskey, welcomeAtStart } from '../cloud-signin-model.js';
+import { rememberSkip } from '../cloud-signin.js';
+import { playTimeText } from '../play-time-model.js';
+import * as overview from '../pages/recompia-overview.js';
+import * as setup from '../pages/recompia-setup.js';
+import * as mods from '../pages/recompia-mods.js';
+import * as saves from '../pages/recompia-saves.js';
+import * as settings from '../pages/recompia-settings.js';
+import * as versions from '../pages/recompia-versions.js';
+import * as achievements from '../pages/recompia-achievements.js';
+import * as saveEditor from '../pages/recompia-save-editor.js';
+import * as repair from '../pages/recompia-repair.js';
+import * as linkPlay from '../pages/recompia-link-play.js';
+import * as world from '../pages/recompia-world.js';
+
+const GB = 2 ** 30;
+const formatGb = (bytes) => `${(bytes / GB).toFixed(bytes >= 10 * GB ? 0 : 1)} GB`;
+
+const NOT_INSTALLED = new Set(['no_files', 'bad_files']);
+const FINISH_KINDS = new Set(['rebuild', 'retranslate', 'rebase']);
+
+function disabledReason(s, a) {
+  if (!s.app) return s.loadError || t('Loading');
+  if (s.starting) return t('One moment');
+  const phase = gamePhase(s.game);
+  if (phase === 'starting') return fromBackend(s.game?.message) || t('Starting');
+  if (phase === 'running') return t('The game is running.');
+  if (phase === 'finishing') return fromBackend(s.game?.message) || t('Finishing up');
+  if (s.update) return s.task?.label || t('Updating');
+  if (s.unpack) return t('Game files are being unpacked.');
+  if (s.repack) return s.task?.label || t('Packing shaders');
+  if (s.app.readiness?.detail) return fromBackend(s.app.readiness.detail);
+  return a.label;
+}
+
+export const recompia = {
+  id: 'recompia',
+  name: 'Recompia',
+  product: 'recompia',
+  icon: markUrl,
+  logo: logoUrl,
+  colour: '#2f78c4',
+  colourSoft: '#d9f0ff',
+  art: {
+    heroUrl: null,
+    heroPosition: '50% 58%',
+    cardPosition: '81% 50%',
+    motif: 0,
+  },
+  kind: t('Life sim and sandbox builder'),
+  modes: [
+    { id: 'solo', label: t('Solo') },
+    { id: 'coop', label: t('Co-op') },
+  ],
+
+  installed(s) {
+    const kind = s.app?.readiness?.kind;
+    return !!kind && !NOT_INSTALLED.has(kind);
+  },
+
+  hasUpdate(s) {
+    return !!s.news?.update && !s.update;
+  },
+
+  running(s) {
+    return ['starting', 'running', 'finishing'].includes(gamePhase(s.game));
+  },
+
+  task(s) {
+    if (!s.task) return null;
+    return {
+      kind: s.task.kind,
+      label: s.task.label,
+      pct: s.task.pct,
+      tab: s.task.kind === 'dlss' ? 'settings' : 'overview',
+    };
+  },
+
+  meta(s) {
+    const parts = [];
+    if (s.app?.version) parts.push(s.app.version);
+    if (typeof s.recompiaPlayTime === 'number' && s.recompiaPlayTime >= 0) {
+      parts.push(playTimeText(s.recompiaPlayTime));
+    }
+    const kind = s.app?.readiness?.kind;
+    if (!s.app) {
+      parts.push(s.loadError ? t('Not ready') : t('Loading'));
+    } else if (kind && kind !== 'ready') {
+      parts.push(this.status(s).text);
+    }
+    return parts;
+  },
+
+  tabs(s) {
+    const kind = s.app?.readiness?.kind;
+    if (kind && NOT_INSTALLED.has(kind)) {
+      return [
+        { id: 'overview', label: t('Overview') },
+        { id: 'settings', label: t('Settings') },
+      ];
+    }
+    return [
+      { id: 'overview', label: t('Overview') },
+      { id: 'mods', label: t('Mods') },
+      { id: 'saves', label: t('Saves') },
+      { id: 'settings', label: t('Settings') },
+    ];
+  },
+
+  status(s) {
+    if (s.task) {
+      const pct = s.task.pct == null ? '' : ` ${s.task.pct}%`;
+      return { text: `${s.task.label}${pct}`, tone: 'busy' };
+    }
+    const phase = gamePhase(s.game);
+    if (phase === 'running') return { text: t('Running'), tone: 'running' };
+    if (phase === 'starting') return { text: t('Starting'), tone: 'busy' };
+    if (phase === 'finishing') return { text: t('Finishing up'), tone: 'busy' };
+    if (!s.app) return { text: s.loadError ? t('Not ready') : t('Loading'), tone: s.loadError ? 'error' : 'normal' };
+    if (s.news?.update) {
+      const ver = parseReleaseName(s.news.update.name, s.news.update.tag).version;
+      return { text: `${t('Update')} ${ver}`, tone: 'update' };
+    }
+    const kind = s.app.readiness?.kind;
+    const pState = s.setup?.progress?.state;
+    if (kind === 'ready') return { text: t('Ready to play'), tone: 'normal' };
+    if (kind === 'no_files') return { text: t('Not set up yet'), tone: 'new' };
+    if (kind === 'bad_files') return { text: t('These game files will not work'), tone: 'error' };
+    if (kind === 'setup') return { text: t('Set up'), tone: 'normal' };
+    if (kind === 'resume') {
+      if (pState === 'error') return { text: t('Setup stopped'), tone: 'error' };
+      if (pState === 'cancelled') return { text: t('Setup paused'), tone: 'normal' };
+      return { text: t('Continue setup'), tone: 'normal' };
+    }
+    if (FINISH_KINDS.has(kind)) return { text: t('Finish update'), tone: 'update' };
+    if (kind === 'mods') return { text: t('Set up again'), tone: 'normal' };
+    return { text: t('Not ready'), tone: 'error' };
+  },
+
+  primary(s) {
+    if (s.setup?.progress?.state === 'running') {
+      return {
+        label: t('Pause'),
+        icon: 'pause',
+        disabled: false,
+        busy: false,
+        play: false,
+        action: () => store.pauseSetup(),
+      };
+    }
+    const a = primaryAction(s);
+    if (a.disabled) {
+      return {
+        label: a.label,
+        icon: a.icon,
+        disabled: true,
+        busy: a.busy,
+        reason: disabledReason(s, a),
+        play: false,
+        action: () => {},
+      };
+    }
+    switch (a.run) {
+      case 'play':
+        return {
+          label: a.label,
+          icon: 'play',
+          disabled: false,
+          busy: false,
+          play: true,
+          action: () => store.play(),
+        };
+      case 'choose':
+        return {
+          label: a.label,
+          icon: 'folder-open',
+          disabled: false,
+          busy: false,
+          hideOnOverview: true,
+          play: false,
+          action: (ctx) => ctx.openGame('recompia', { tab: 'overview', subpage: 'setup' }),
+        };
+      case 'game-folder':
+        return {
+          label: a.label,
+          icon: 'folder-open',
+          disabled: false,
+          busy: false,
+          play: false,
+          action: (ctx) => ctx.openGame('recompia', { tab: 'settings' }),
+        };
+      case 'setup':
+        return {
+          label: a.label,
+          icon: a.icon,
+          disabled: false,
+          busy: false,
+          play: false,
+          action: () => store.startSetup(),
+        };
+      case 'refresh':
+        return {
+          label: a.label,
+          icon: a.icon,
+          disabled: false,
+          busy: false,
+          play: false,
+          action: () => store.refresh(),
+        };
+      default:
+        return {
+          label: a.label,
+          icon: a.icon,
+          disabled: true,
+          busy: a.busy,
+          reason: disabledReason(s, a),
+          play: false,
+          action: () => {},
+        };
+    }
+  },
+
+  secondary(s) {
+    if (!canUpdate(s)) return null;
+    const ver = parseReleaseName(s.news.update.name, s.news.update.tag).version;
+    return {
+      label: ver ? `${t('Update')} · ${ver}` : t('Update'),
+      icon: 'download',
+      kind: 'update',
+      disabled: false,
+      title: ver ? t('Update to {version}', { version: ver }) : t('Update'),
+      action: () => store.installUpdate(),
+    };
+  },
+
+  notices(s, ctx) {
+    const out = [];
+    const compact = compactOffer(s);
+    if (compact) {
+      out.push({
+        id: 'shader-compact',
+        icon: 'hard-drive',
+        text: t('Shader files can be packed to free {size}. Nothing is translated again.', { size: formatGb(compact.free) }),
+        actionLabel: t('Free up space'),
+        action: () => store.compactShaders(),
+      });
+    }
+    const version = s.app?.version ?? '';
+    if (noticeOwed(s.savedBuild, remembered300(), version)) {
+      out.push({
+        id: 'update-300',
+        icon: 'download',
+        text: t('The 3.0.0 update is supported'),
+        actionLabel: t('Select the 3.0.0 file'),
+        action: () => select300Files(store).then(() => store.refreshNotices()),
+        onDismiss: () => remember300Keep(version),
+      });
+    }
+    const acc = s.account;
+    if (acc && welcomeAtStart(acc, false)) {
+      const passkey = needsPasskey(acc);
+      const expired = acc.state === 'expired';
+      out.push({
+        id: 'cloud-account',
+        icon: passkey ? 'key-round' : 'log-in',
+        text: passkey
+          ? t('The server moved to a new address, and your old passkey does not work there. Set up a new passkey to keep your account.')
+          : expired
+            ? t("This device's sign-in has expired. Sign in again to keep joining islands with your account.")
+            : t('One account for your islands and everything online.'),
+        actionLabel: passkey ? t('Set up a new passkey') : expired ? t('Sign in again') : t('Sign in'),
+        action: () => ctx.openLauncher('account'),
+        onDismiss: () => rememberSkip(true),
+      });
+    }
+    return out;
+  },
+
+  overview,
+  pages: {
+    mods: { title: t('Mods'), mod: mods },
+    saves: { title: t('Saves'), mod: saves },
+    settings: { title: t('Settings'), mod: settings },
+    setup: { title: t('Choose your game files'), parentTab: 'overview', mod: setup },
+    versions: { title: t('Versions'), parentTab: 'overview', mod: versions },
+    achievements: { title: t('Achievements'), parentTab: 'overview', mod: achievements },
+    'save-editor': { title: t('Save Editor'), parentTab: 'saves', mod: saveEditor },
+    repair: { title: t('Repair and reset'), parentTab: 'settings', mod: repair },
+    'link-play': { title: t('Link Play'), parentTab: 'overview', mod: linkPlay },
+    world: { title: t('Worlds'), parentTab: 'overview', mod: world },
+  },
+};

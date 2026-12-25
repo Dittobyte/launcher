@@ -28,7 +28,7 @@ export async function startShell() {
   });
   activity = mountActivity(router, {
     onBeforeOpen: () => find?.close(),
-    onBadge: (b) => topbar.setActivityBadge(b, { open: activity?.isOpen?.() ?? false }),
+    onBadge: (b, opts) => topbar.setActivityBadge(b, opts),
   });
   find = mountFind(router, {
     onBeforeOpen: () => activity?.close(),

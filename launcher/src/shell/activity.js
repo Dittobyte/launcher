@@ -112,8 +112,9 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
   }
 
   function syncBadge() {
-    if (isOpen()) tracker.markSeen();
-    onBadge?.(tracker.badge(store.state));
+    const open = isOpen();
+    if (open) tracker.markSeen();
+    onBadge?.(tracker.badge(store.state), { open });
   }
 
   function onStoreUpdate(state) {

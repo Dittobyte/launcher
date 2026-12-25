@@ -3,7 +3,7 @@
 import { t } from '../i18n.js';
 import { getGame } from '../games/index.js';
 import * as launcherSettings from '../pages/launcher-settings.js';
-import { button, errText, esc, icon, metaJoin, patchHtml, segmented } from '../ui/index.js';
+import { button, errText, esc, icon, metaJoin, patchHtml, problem, segmented } from '../ui/index.js';
 import { heroObjectPosition, renderStageArt, renderStageTitle } from './art.js';
 import { dismissNotice, raiseNotice } from './notices.js';
 import { store } from '../store.js';
@@ -282,7 +282,7 @@ export function mountGameView(host, router) {
         }
       } catch (e) {
         console.error(e);
-        pageRoot.innerHTML = `<div class="one"><div class="alert-block" role="alert"><div class="alert-head">${icon('circle-x')}<h2>${esc(t('Not ready'))}</h2></div><p class="alert-detail selectable">${esc(errText(e))}</p></div></div>`;
+        pageRoot.innerHTML = `<div class="one">${problem({ tone: 'danger', icon: 'circle-x', title: t('Not ready'), body: errText(e) })}</div>`;
       }
     }
 

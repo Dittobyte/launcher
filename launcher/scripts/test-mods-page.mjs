@@ -326,9 +326,24 @@ function makeCtx(extra = {}) {
 
   const items = host.querySelectorAll('.mod-item');
   check(items.length === 3, `renders 3 installed mods (got ${items.length})`);
-  check(!!host.querySelector('#mods-scope'), 'renders Solo scope picker');
+  check(!host.querySelector('#mods-scope'), 'U7/X10: hides Solo scope picker when only one profile exists');
+  check(host.querySelector('#mods-scope-note').hidden, 'U7/X10: hides scope note when only one profile exists');
   check(!!host.querySelector('#mods-auto-update'), 'renders automatic mod updates switch');
+  check(host.textContent.includes('Update mods automatically'), 'U16: says Update mods automatically');
   check(host.textContent.includes('Update 1.1.0'), 'shows hub update badge on Bigger Stacks');
+
+  // U7: adding a second profile reveals the scope picker and plain summary
+  await api.profileAdd({ name: 'Second' });
+  host.querySelector('[data-act="reload"]').click();
+  await tick(60);
+  check(!!host.querySelector('#mods-scope'), 'U7: renders Solo scope picker with multiple profiles');
+  check(
+    host.querySelector('#mods-scope-note').textContent === 'These settings apply to every profile. Pick a profile to change only that one.',
+    'U7: multi-profile summary uses plain wording',
+  );
+  await api.profileRemove({ id: 'p1' });
+  host.querySelector('[data-act="reload"]').click();
+  await tick(60);
 
   // Deep-link param { row: 'camera_aim_reach' } scrolled to and focused its select
   const deepRow = host.querySelector('[data-row="camera_aim_reach"]');
@@ -427,6 +442,10 @@ function makeCtx(extra = {}) {
   check(runsCodeTags.length > 0 && runsCodeTags.every((n) => !n.classList.contains('warn')), '"Runs code on your PC" tag is neutral, not yellow (V20)');
   const gameplayTags = host.querySelectorAll('.mg-card .mod-tag').filter((n) => n.textContent.includes('Changes gameplay'));
   check(gameplayTags.length > 0 && gameplayTags.every((n) => n.classList.contains('warn')), '"Changes gameplay" tag stays yellow warning (V20)');
+
+  // V19: Browse cards show only author, not licence
+  const byTexts = host.querySelectorAll('.mg-card .mg-by').map((n) => n.textContent);
+  check(byTexts.some((t) => t.startsWith('By ')) && byTexts.every((t) => !t.includes('Licence:')), 'V19: Browse cards show only author, keeping licence in Details');
 
   // U8: background task shows visible banner on Browse mods
   store.patch({ update: { phase: 'download', done: 50, total: 100 } }, 'update');

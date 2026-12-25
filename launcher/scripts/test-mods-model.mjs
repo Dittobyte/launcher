@@ -105,7 +105,13 @@ check(filterBrowseCards(browseSet, { sort: 'updates' }).map((x) => x.card.id).jo
 check(filterBrowseCards(browseSet, { tag: 'inventory', query: 'bags' }).map((x) => x.index).join() === '1', 'combined tag and query filter preserves original index');
 const updMap = updatesById({ mods: browseSet });
 check(updMap.size === 1 && updMap.get('b')?.name === 'Alpha Stacks', 'updatesById indexes downloadable updates');
-check(scopeSummary('profiles', [], null).includes('Global defaults'), 'scopeSummary global');
+check(scopeSummary('profiles', [], null) === '', 'U7/X10: scopeSummary hidden with 0 profiles');
+check(scopeSummary('profiles', [{ id: 'default', name: 'Player' }], null) === '', 'U7/X10: scopeSummary hidden with 1 profile');
+check(
+  scopeSummary('profiles', [{ id: 'default', name: 'Player' }, { id: 'p2', name: 'Misty' }], null)
+    === 'These settings apply to every profile. Pick a profile to change only that one.',
+  'U7: scopeSummary multi-profile global wording',
+);
 check(scopeSummary('profiles', [{ id: 'p2', name: 'Misty' }], 'p2').includes('Misty'), 'scopeSummary profile');
 check(scopeSummary('coop', [], null).includes('Solo'), 'scopeSummary coop');
 

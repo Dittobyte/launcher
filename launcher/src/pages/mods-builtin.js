@@ -11,7 +11,7 @@ import {
   shownChoice, splitEdits, writeField,
 } from '../settings-schema.js';
 import { store } from '../store.js';
-import { button, errText, esc, icon, row, select, toast, toggleSwitch } from '../ui/index.js';
+import { button, errText, esc, icon, problem, row, select, toast, toggleSwitch } from '../ui/index.js';
 
 const SAVED_SHOW_MS = 1400;
 const gameBusy = (s) => ['starting', 'running', 'finishing'].includes(gamePhase(s.game));
@@ -120,11 +120,13 @@ export function mountBuiltin(host, ctx, { coop = false, focusRowId = '' } = {}) 
     const key = currentFocusKey();
 
     if (loadError) {
-      const html = `<div class="alert-block" role="alert">
-        <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Could not load settings'))}</h2></div>
-        <p class="alert-detail selectable">${esc(loadError)}</p>
-        <div class="acts">${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-extra-act': 'reload' } })}</div>
-      </div>`;
+      const html = problem({
+        tone: 'danger',
+        icon: 'circle-x',
+        title: t('Could not load settings'),
+        body: loadError,
+        actions: button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-extra-act': 'reload' } }),
+      });
       if (bodyEl.dataset.html !== html) {
         bodyEl.innerHTML = html;
         bodyEl.dataset.html = html;
@@ -147,7 +149,7 @@ export function mountBuiltin(host, ctx, { coop = false, focusRowId = '' } = {}) 
 
     const parts = [];
     if (env.gameBusy) {
-      parts.push(`<div class="alert-block info mods-inline-banner"><div class="alert-head">${icon('info')}<h2>${esc(t('Changes apply next time the game starts'))}</h2></div></div>`);
+      parts.push(problem({ tone: 'info', body: t('Changes apply next time the game starts'), cls: 'mods-inline-banner' }));
     }
 
     const items = [];

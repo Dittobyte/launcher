@@ -26,7 +26,7 @@ import {
   uiFrom,
   validAddr,
 } from '../linkplay-model.js';
-import { button, errText, esc, icon, row, segmented, textField, toast, toggleSwitch } from '../ui/index.js';
+import { button, errText, esc, icon, problem, row, segmented, textField, toast, toggleSwitch } from '../ui/index.js';
 
 const LS = 'pkp.linkplay';
 const POLL_MS = 3000;
@@ -191,15 +191,14 @@ export async function render(host, ctx) {
   function bannersHtml() {
     let html = '';
     if (ui.legacy) {
-      html += `<div class="alert-block warn" role="status">
-        <div class="alert-head">${icon('triangle-alert')}<h2>${esc(t('This install uses the old Link Play protocol'))}</h2></div>
-        <div class="acts">${button(t('Switch to current'), { variant: 'sm', attrs: { 'data-act': 'switch' } })}</div>
-      </div>`;
+      html += problem({
+        tone: 'warn',
+        title: t('This install uses the old Link Play protocol'),
+        actions: button(t('Switch to current'), { variant: 'sm', attrs: { 'data-act': 'switch' } }),
+      });
     }
     if (gameActive(store.state)) {
-      html += `<div class="alert-block info" role="status">
-        <div class="alert-head">${icon('info')}<h2>${esc(t('Changes apply next time the game starts'))}</h2></div>
-      </div>`;
+      html += problem({ tone: 'info', body: t('Changes apply next time the game starts') });
     }
     return html;
   }
@@ -214,10 +213,11 @@ export async function render(host, ctx) {
     if (!lan) return '';
     const notice = [lan.warning, lan.firewall_hint].filter(Boolean);
     const note = notice.length
-      ? `<div class="alert-block warn" role="status">
-          <div class="alert-head">${icon('triangle-alert')}<h2>${esc(fromBackend(notice[0]))}</h2></div>
-          ${notice[1] ? `<p class="alert-detail">${esc(fromBackend(notice[1]))}</p>` : ''}
-        </div>`
+      ? problem({
+          tone: 'warn',
+          title: fromBackend(notice[0]),
+          body: notice[1] ? fromBackend(notice[1]) : '',
+        })
       : '';
     const rows = addressRows(lan, HOST_PORT).map(addressRowHtml);
     return `${note}<section>
@@ -230,9 +230,10 @@ export async function render(host, ctx) {
     if (!isHost()) return '';
     const share = internetShare(ui, { publicIp, relayOn: relay ? relayPort(relay) : 0 });
     if (!share) {
-      return `<div class="alert-block warn" role="status">
-        <div class="alert-head">${icon('triangle-alert')}<h2>${esc(t('The relay on this PC is off, so visitors cannot join. Turn on Run a relay on this PC.'))}</h2></div>
-      </div>`;
+      return problem({
+        tone: 'warn',
+        body: t('The relay on this PC is off, so visitors cannot join. Turn on Run a relay on this PC.'),
+      });
     }
 
     const internetPrimary = share.addr
@@ -293,9 +294,10 @@ export async function render(host, ctx) {
     );
 
     if (!isOwn()) {
-      return `<div class="alert-block info" role="status">
-          <div class="alert-head">${icon('info')}<h2>${esc(t('Every room on the public relay shows up in Visit a Friend, so you can meet other players. To keep your room private, set a Link Code when the game asks.'))}</h2></div>
-        </div>
+      return `${problem({
+        tone: 'info',
+        body: t('Every room on the public relay shows up in Visit a Friend, so you can meet other players. To keep your room private, set a Link Code when the game asks.'),
+      })}
         <section>
           <h2>${esc(t('Advanced'))}</h2>
           <div class="rows">${ownRow}</div>

@@ -402,6 +402,26 @@
   padding-top: 2px;
 }
 
+.mg-foot .mg-votes .btn.quiet:first-child,
+.mg-foot > .btn.quiet:first-child {
+  margin-inline-start: -13px;
+}
+
+.mg-foot > .ib.quiet:last-child {
+  margin-inline-end: -10px;
+}
+
+.mg-foot > .btn.quiet:last-child {
+  margin-inline-end: -13px;
+}
+
+.mg-foot .btn.quiet:focus-visible,
+.pad-nav .mg-foot .btn.quiet:focus,
+.mg-foot .ib.quiet:focus-visible,
+.pad-nav .mg-foot .ib.quiet:focus {
+  outline-offset: 0;
+}
+
 .mg-votes {
   display: inline-flex;
   align-items: center;

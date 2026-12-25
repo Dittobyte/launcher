@@ -95,9 +95,10 @@ export function row(label, control, opts = {}) {
 
 /** Real button switch (role="switch", aria-checked). */
 export function toggleSwitch(id, checked, opts = {}) {
-  const { label = '', disabled = false, reason = '', attrs = {} } = opts;
+  const { label = '', cls = '', disabled = false, reason = '', attrs = {} } = opts;
   const idAttr = id ? ` id="${esc(id)}"` : '';
-  return `<button class="sw" type="button" role="switch"${idAttr} aria-checked="${checked ? 'true' : 'false'}" ${named(label)}${disabledAttrs(disabled, reason)}${attrsOf(attrs)}></button>`;
+  const classes = ['sw', cls].filter(Boolean).join(' ');
+  return `<button class="${esc(classes)}" type="button" role="switch"${idAttr} aria-checked="${checked ? 'true' : 'false'}" ${named(label)}${disabledAttrs(disabled, reason)}${attrsOf(attrs)}></button>`;
 }
 
 /** Segmented button picker (role="group" with aria-pressed buttons; never wraps). */

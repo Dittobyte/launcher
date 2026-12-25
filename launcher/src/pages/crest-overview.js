@@ -119,7 +119,7 @@ function alertOf(c, starting, s) {
     const detail = [prepErr.message, t('Your saves and game files were not changed.')].filter(Boolean).join('\n');
     const actions = prepErr.kind === 'input'
       ? [
-          { label: t('Choose game folder'), variant: 'sm', icon: 'folder', act: 'choose-folder', disabled: starting },
+          { label: t('Choose game files'), variant: 'sm', icon: 'folder', act: 'choose-folder', disabled: starting },
           { label: t('Choose .nup file'), variant: 'sm', icon: 'file-archive', act: 'choose-package', disabled: starting },
           { label: t('Open folder'), variant: 'quiet sm', icon: 'folder-open', act: 'open-dir' },
         ]
@@ -145,7 +145,7 @@ function alertOf(c, starting, s) {
       path: c.dump,
       actions: [
         { label: t('Try again'), variant: 'sm', icon: 'refresh-cw', act: 'check', disabled: starting },
-        { label: t('Choose game folder'), variant: 'quiet sm', icon: 'folder', act: 'choose-folder', disabled: starting },
+        { label: t('Choose game files'), variant: 'quiet sm', icon: 'folder', act: 'choose-folder', disabled: starting },
         { label: t('Open folder'), variant: 'quiet sm', icon: 'folder-open', act: 'open-dir' },
       ],
     };
@@ -158,7 +158,7 @@ function alertOf(c, starting, s) {
       detail: c.host.message || t('Crest could not use your game files.'),
       path: c.dump,
       actions: [
-        { label: t('Choose game folder'), variant: 'primary', icon: 'folder', act: 'choose-folder', disabled: starting, focusKey: 'crest-folder' },
+        { label: t('Choose game files'), variant: 'primary', icon: 'folder', act: 'choose-folder', disabled: starting, focusKey: 'crest-folder' },
         { label: t('Choose .nup file'), icon: 'file-archive', act: 'choose-package', disabled: starting, focusKey: 'crest-package' },
         { label: t('Open folder'), variant: 'quiet sm', icon: 'folder-open', act: 'open-dir' },
       ],
@@ -220,7 +220,7 @@ function setupCard(c, starting) {
       ],
       steps: { items: [t('Install'), t('Choose game files'), t('Set up')], current: 1 },
       actions: [
-        { label: t('Choose game folder'), variant: 'primary', icon: 'folder', act: 'choose-folder', disabled: starting, focusKey: 'crest-folder' },
+        { label: t('Choose game files'), variant: 'primary', icon: 'folder', act: 'choose-folder', disabled: starting, focusKey: 'crest-folder' },
         { label: t('Choose .nup file'), icon: 'file-archive', act: 'choose-package', disabled: starting, focusKey: 'crest-package' },
         { label: t('Open folder'), variant: 'quiet sm', icon: 'folder-open', act: 'open-dir' },
       ],
@@ -230,7 +230,7 @@ function setupCard(c, starting) {
   if (!c.host && !c.host_error) {
     return {
       title: t('Checking'),
-      lines: [t('Checking your game files.')],
+      lines: [t('Checking your game files')],
       path: c.dump,
     };
   }
@@ -246,7 +246,7 @@ function setupCard(c, starting) {
         ],
         path: c.dump,
         actions: [
-          { label: t('Choose game folder'), variant: 'sm', icon: 'folder', act: 'choose-folder', disabled: starting },
+          { label: t('Choose game files'), variant: 'sm', icon: 'folder', act: 'choose-folder', disabled: starting },
           { label: t('Choose .nup file'), variant: 'sm', icon: 'file-archive', act: 'choose-package', disabled: starting },
           { label: t('Open folder'), variant: 'quiet sm', icon: 'folder-open', act: 'open-dir' },
         ],
@@ -258,7 +258,7 @@ function setupCard(c, starting) {
       path: c.dump,
       steps: hostSteps(c) || { items: [t('Install'), t('Choose game files'), t('Set up')], current: 2 },
       actions: [
-        { label: t('Choose game folder'), variant: 'sm', icon: 'folder', act: 'choose-folder', disabled: starting },
+        { label: t('Choose game files'), variant: 'sm', icon: 'folder', act: 'choose-folder', disabled: starting },
         { label: t('Choose .nup file'), variant: 'sm', icon: 'file-archive', act: 'choose-package', disabled: starting },
         { label: t('Open folder'), variant: 'quiet sm', icon: 'folder-open', act: 'open-dir' },
       ],

@@ -1,5 +1,5 @@
 // Pure setup and not-ready Overview logic (Node-runnable: no DOM or Tauri imports).
-import { t } from './i18n.js';
+import { num, t } from './i18n.js';
 import { fromBackend } from './backend-text.js';
 import { needsFinish, primaryAction } from './action.js';
 
@@ -145,9 +145,11 @@ export function plainSetupProgress(p) {
   const raw = fromBackend(p?.message) || '';
   const phase = p?.phase || '';
   if (phase === 'lift') {
-    const countMatch = /\((\d+\s+of\s+\d+)\)/i.exec(raw);
+    const countMatch = /\((\d+)\s+of\s+(\d+)\)/i.exec(raw);
     const text = countMatch
-      ? t('Preparing the game code ({count})…', { count: countMatch[1] })
+      ? t('Preparing the game code ({count})…', {
+          count: t('{n} of {total}', { n: num(Number(countMatch[1])), total: num(Number(countMatch[2])) }),
+        })
       : t('Preparing the game code…');
     return { text, raw: raw && raw !== text ? raw : '' };
   }
@@ -190,7 +192,11 @@ export function preflightFixFor(check, { gentle = false, canOpenSettings = true 
   if (!check || check.level === 'ok') return null;
   if (check.id === 'disk' || check.id === 'write') {
     return canOpenSettings
-      ? { action: 'open-settings', label: t('Choose game folder'), icon: 'folder-open' }
+      ? {
+          action: 'open-settings',
+          label: check.id === 'disk' ? t('Install on another drive') : t('Choose game folder'),
+          icon: 'folder-open',
+        }
       : { action: 'open-game-dir', label: t('Open folder'), icon: 'folder-open' };
   }
   if (check.id === 'cpu') {

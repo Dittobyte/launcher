@@ -391,9 +391,12 @@ export function render(host, ctx) {
     }
 
     if (meta.online !== null) {
-      const label = meta.online ? t('Online: shown') : t('Online: hidden');
-      rows.push(`<div class="facts-row"><dt>${esc(t('Online'))}</dt><dd>
-        <button type="button" class="facts-link" data-ov="toggle-online" aria-pressed="${meta.online ? 'true' : 'false'}" title="${esc(t('Share that I am online'))}">${esc(label)}</button>
+      rows.push(`<div class="facts-row"><dt>${esc(t('Online'))}</dt><dd class="facts-switch">
+        ${toggleSwitch('ov-online', meta.online, {
+          label: t('Share that I am online'),
+          cls: 'sm',
+          attrs: { 'data-ov': 'toggle-online', title: t('Share that I am online') },
+        })}
       </dd></div>`);
     }
 

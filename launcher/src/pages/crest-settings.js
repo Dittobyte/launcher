@@ -111,7 +111,7 @@ function filesTabHtml(s) {
     row(
       t('Game files'),
       `<span class="set-inline">
-        ${button(t('Choose game folder'), { variant: 'sm', icon: 'folder', disabled: locked || !c?.installed, reason: sectionWhy, attrs: { 'data-cfile': 'folder' } })}
+        ${button(t('Choose game files'), { variant: 'sm', icon: 'folder', disabled: locked || !c?.installed, reason: sectionWhy, attrs: { 'data-cfile': 'folder' } })}
         ${button(t('Choose .nup file'), { variant: 'sm', icon: 'file-archive', disabled: locked || !c?.installed, reason: sectionWhy, attrs: { 'data-cfile': 'package' } })}
       </span>`,
       c?.dump ? { detail: c.dump, detailCls: 'mono selectable' } : { detail: t('Not chosen yet') },

@@ -155,6 +155,12 @@
   font-size: var(--text-body);
 }
 
+.facts-switch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
 /* Overview setup / status copy */
 .ov-copy {
   display: grid;

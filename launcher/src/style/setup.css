@@ -18,6 +18,7 @@
 }
 
 .setup-path-line {
+  font-family: var(--font-mono);
   font-size: var(--text-detail);
   margin-bottom: 10px;
 }
@@ -26,16 +27,25 @@
   margin-top: 8px;
 }
 
-/* Failed check summary inside the preflight-block problem banner (V2) */
+/* Failed check summary inside the preflight-block problem banner (V7/U19/X12) */
 .setup-block-fails {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   margin-top: 2px;
 }
 
 .setup-block-fails li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+
+.setup-block-fail-tx {
   display: grid;
   gap: 2px;
+  flex: 1 1 240px;
 }
 
 .setup-block-fails strong {
@@ -83,11 +93,13 @@
 
 /* Found game files & verdicts */
 .files .row {
-  align-items: center;
+  align-items: flex-start;
 }
 
 .files .row-icon {
   flex: none;
+  width: 20px;
+  margin-top: 2px;
   display: inline-grid;
   place-items: center;
 }
@@ -192,6 +204,10 @@
   overflow-wrap: anywhere;
 }
 
+.setup-eta {
+  font-size: var(--text-detail);
+}
+
 .setup-note {
   font-size: var(--text-detail);
   max-width: 64ch;
@@ -222,6 +238,10 @@
 /* Expandable file details and folder layout */
 .setup-details {
   margin-top: 16px;
+}
+
+.problem .setup-details {
+  margin-top: 4px;
 }
 
 .setup-details > summary {

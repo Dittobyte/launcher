@@ -109,8 +109,8 @@ function fetchGriddbAsset(url, gameId) {
 function defaultSourceFor(game, slot) {
   if (!game) return null;
   switch (slot) {
-    case 'bg': return game.art?.hero ?? game.art?.heroUrl ?? null;
-    case 'card': return game.art?.card ?? game.art?.hero ?? game.art?.heroUrl ?? null;
+    case 'bg': return game.art?.hero ?? null;
+    case 'card': return game.art?.card ?? game.art?.hero ?? null;
     case 'logo': return game.art?.logo ?? game.logo ?? null;
     case 'icon': return game.art?.icon ?? game.icon ?? null;
     default: return null;

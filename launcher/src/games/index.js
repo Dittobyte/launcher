@@ -54,7 +54,7 @@ function devExtraGames() {
       logo: null,
       colour,
       colourSoft,
-      art: { heroUrl: null, heroPosition: '50% 40%', cardPosition: '50% 50%', motif: i % 6 },
+      art: { hero: null, heroPosition: '50% 40%', cardPosition: '50% 50%', motif: i % 6 },
       kind: 'Demo',
       modes: null,
       installed: () => !isNew,

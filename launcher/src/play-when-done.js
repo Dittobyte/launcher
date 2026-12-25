@@ -23,6 +23,7 @@ let tickMs = 1000;
 let activeRunner = null; // { playableCheck, launch }
 let storeRef = null;
 let beforePlayCheck = null;
+let autoLaunchResolver = null;
 
 function hasOpenDialog() {
   if (typeof document === 'undefined') return false;
@@ -60,6 +61,20 @@ export function bindAutoPlayStore(store, { beforePlay = null } = {}) {
 
 export function setBeforePlayCheck(fn) {
   beforePlayCheck = typeof fn === 'function' ? fn : null;
+}
+
+export function setAutoLaunchResolver(fn) {
+  autoLaunchResolver = typeof fn === 'function' ? fn : null;
+}
+
+export async function resolveAutoLaunch(gameId) {
+  if (!autoLaunchResolver) return null;
+  try {
+    return (await autoLaunchResolver(gameId)) ?? null;
+  } catch (e) {
+    console.error('auto-launch-resolve', e);
+    return null;
+  }
 }
 
 /** Test helper: controls countdown tick interval and resets in-memory state. */
@@ -114,6 +129,7 @@ export function startPlayCountdown({
   gameId,
   jobKey = '',
   seconds = COUNTDOWN_SECONDS,
+  targetName = '',
   playableCheck = () => true,
   launch = () => {},
 } = {}) {
@@ -133,7 +149,7 @@ export function startPlayCountdown({
   }
 
   stopTimer();
-  state = beginCountdown(state, { gameId, jobKey, seconds });
+  state = beginCountdown(state, { gameId, jobKey, seconds, targetName });
   activeRunner = { playableCheck, launch };
   syncStore();
 
@@ -186,6 +202,7 @@ export function onJobDone({
   gameId,
   jobKey,
   failed = false,
+  targetName = '',
   playableCheck = () => true,
   launch = () => {},
 } = {}) {
@@ -193,7 +210,7 @@ export function onJobDone({
   state = clearArmed(state, jobKey);
   syncStore();
   if (!armed || failed) return false;
-  return startPlayCountdown({ gameId, jobKey, playableCheck, launch });
+  return startPlayCountdown({ gameId, jobKey, targetName, playableCheck, launch });
 }
 
 /** Inline switch placed beside running progress (setup, update, shader packing). */
@@ -215,7 +232,7 @@ export function countdownBannerHtml(gameId, gameName) {
   return problem({
     tone: 'info',
     icon: 'play',
-    title: countdownText(gameName, cd.secondsLeft),
+    title: countdownText(cd.targetName || gameName, cd.secondsLeft),
     body: t('The game will start automatically unless you cancel.'),
     actions: button(t('Cancel'), {
       variant: 'sm',

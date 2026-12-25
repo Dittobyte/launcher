@@ -354,7 +354,7 @@ export function render(host, ctx) {
           </div>
         </div>
         ${invitePasswordOptionHtml('w-invite-pw', includePassword, hasPw)}
-        <p class="world-lead">${esc(t('Send the invite to friends. They paste it into Co-op, Join a world. A bare Server ID still works too.'))}</p>`
+        <p class="world-lead">${esc(t('Send the invite to friends. They paste it into Co-op, Join a world. You can also paste just the Server ID.'))}</p>`
       : `<div class="prob prob-warn" role="status">
           ${icon('triangle-alert')}
           <h2>${esc(t('Direct connect (UDP port {port})', { port: coop.host.port }))}</h2>

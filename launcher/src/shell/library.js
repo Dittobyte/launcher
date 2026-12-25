@@ -56,6 +56,21 @@ export function mountLibrary(host, router, makeCtx) {
     });
   }
 
+  function gridUpdateBtnHtml(g, upd) {
+    if (!upd) return '';
+    return button(upd.shortLabel, {
+      variant: 'upd sm lib-item-upd',
+      icon: upd.icon,
+      disabled: upd.disabled,
+      reason: upd.reason || upd.title || '',
+      attrs: {
+        'data-card-update': g.id,
+        'data-focus-key': `lib-upd:${g.id}`,
+        'aria-label': `${upd.shortLabel} ${g.name}`,
+      },
+    });
+  }
+
   function statusToneClass(tone) {
     if (tone === 'update' || tone === 'busy') return ' up';
     if (tone === 'error') return ' err';
@@ -104,7 +119,9 @@ export function mountLibrary(host, router, makeCtx) {
     if (mode !== 'cards' || key !== cardOrderKey) {
       mode = 'cards';
       cardOrderKey = key;
-      host.innerHTML = `<div class="cards" id="lib-cards">${games.map((g, i) => {
+      host.innerHTML = `<main class="lib-main" aria-labelledby="lib-heading">
+        <h1 id="lib-heading" class="sr-only">${esc(t('Games'))}</h1>
+        <div class="cards" id="lib-cards">${games.map((g, i) => {
         const gMode = router.modeOf(g.id);
         const st = g.status(state, gMode);
         const p = cardActionOf(g, state, gMode);
@@ -115,7 +132,7 @@ export function mountLibrary(host, router, makeCtx) {
             <div class="cbox" style="view-transition-name:v-${esc(g.id)}">${renderCover(g, { off: !g.installed(state) && !g.task(state) })}</div>
           </button>
           <div class="card-ft">
-            <span class="cd">${esc(g.name)}</span>
+            <h2 class="cd">${esc(g.name)}</h2>
             <span class="card-status num${statusToneClass(st.tone)}" data-card-status>${esc(st.text)}</span>
             <div class="card-acts">
               ${button(p.label, {
@@ -136,7 +153,7 @@ export function mountLibrary(host, router, makeCtx) {
             </div>
           </div>
         </article>`;
-      }).join('')}</div>`;
+      }).join('')}</div></main>`;
       return;
     }
 
@@ -195,11 +212,12 @@ export function mountLibrary(host, router, makeCtx) {
         const gMode = router.modeOf(g.id);
         const st = g.status(state, gMode);
         const p = cardActionOf(g, state, gMode);
+        const upd = cardUpdateOf(g, state, gMode);
         return `<article class="lib-item" data-item="${esc(g.id)}">
           <button type="button" class="lib-item-open" data-open-game="${esc(g.id)}" data-focus-key="lib-open:${esc(g.id)}" aria-label="${esc(t('Open {name}', { name: g.name }))}">
             <div class="cbox" style="view-transition-name:v-${esc(g.id)}">${renderCover(g, { off: !g.installed(state) && !g.task(state) })}</div>
           </button>
-          <b class="lib-item-name cut" title="${esc(g.name)}">${esc(g.name)}</b>
+          <h2 class="lib-item-name cut" title="${esc(g.name)}">${esc(g.name)}</h2>
           <small class="lib-item-status num cut${statusToneClass(st.tone)}" data-item-status title="${esc(st.text)}">${esc(st.text)}</small>
           ${iconButton(p.icon, `${p.label} ${g.name}`, {
             round: true,
@@ -208,6 +226,7 @@ export function mountLibrary(host, router, makeCtx) {
             reason: p.reason,
             attrs: { 'data-card-play': g.id, 'data-focus-key': `lib-play:${g.id}` },
           })}
+          <span class="lib-item-upd-slot" data-card-upd-slot="${esc(g.id)}">${gridUpdateBtnHtml(g, upd)}</span>
         </article>`;
       }).join('')}</div>`;
       return;
@@ -228,6 +247,12 @@ export function mountLibrary(host, router, makeCtx) {
       const p = cardActionOf(g, state, gMode);
       const playBtn = item.querySelector('[data-card-play]');
       if (playBtn) patchActionButton(playBtn, p, false, { iconOnly: true, gameName: g.name });
+      const updSlot = item.querySelector('[data-card-upd-slot]');
+      if (updSlot) {
+        patchHtml(updSlot, gridUpdateBtnHtml(g, cardUpdateOf(g, state, gMode)), {
+          fallback: () => item.querySelector('[data-card-play]'),
+        });
+      }
       const cv = item.querySelector('.cv');
       if (cv) cv.classList.toggle('off', !g.installed(state) && !g.task(state));
     }
@@ -240,12 +265,14 @@ export function mountLibrary(host, router, makeCtx) {
       const filterButtons = FILTERS.map((f) =>
         `<button type="button" data-lib-filter="${f.id}" aria-pressed="${activeFilter === f.id ? 'true' : 'false'}">${esc(f.label())} <span class="num n">0</span></button>`,
       ).join('');
-      host.innerHTML = `
+      host.innerHTML = `<main class="lib-main" aria-labelledby="lib-heading">
+        <h1 id="lib-heading" class="sr-only">${esc(t('Games'))}</h1>
         <div class="lib-filters" role="toolbar" aria-label="${esc(t('Games'))}">
           ${filterButtons}
           ${textField('lib-search', query, t('Find a game'), { search: true, label: t('Find a game') })}
         </div>
-        <div class="lib-wrap scroll" id="lib-wrap"></div>`;
+        <div class="lib-wrap scroll" id="lib-wrap"></div>
+      </main>`;
     }
     renderGridItems(state);
   }

@@ -184,7 +184,7 @@
 
 .facts dt {
   color: var(--dim);
-  flex: none;
+  flex: 0 1 auto;
 }
 
 .facts dd {
@@ -234,6 +234,10 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+
+.facts-switch .sw.sm {
+  margin: -4px 0;
 }
 
 /* Overview setup / status copy */

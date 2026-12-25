@@ -447,8 +447,22 @@ export function render(host, ctx) {
     }
   }
 
+  const alertFocusFallback = () =>
+    alertsEl.querySelector('button:not(:disabled)')
+    || noticesEl.querySelector('button:not(:disabled)')
+    || document.querySelector('#ctl-primary button:not(:disabled)')
+    || bodyEl.querySelector('button:not(:disabled)')
+    || host.closest?.('#view');
+
+  const noticeFocusFallback = () =>
+    noticesEl.querySelector('button:not(:disabled)')
+    || alertsEl.querySelector('button:not(:disabled)')
+    || document.querySelector('#ctl-primary button:not(:disabled)')
+    || bodyEl.querySelector('button:not(:disabled)')
+    || host.closest?.('#view');
+
   function drawAlerts(s) {
-    patchHtml(countdownEl, countdownBannerHtml('recompia', 'Recompia'));
+    patchHtml(countdownEl, countdownBannerHtml('recompia', 'Recompia'), { fallback: alertFocusFallback });
     const crashed = s.game?.state === 'exited' && s.game.crashed && !s.crashDismissed;
     const html = (crashed ? crashBlock(s.game, s, meta) : '')
       + backupErrorBlock(s, meta)
@@ -456,7 +470,7 @@ export function render(host, ctx) {
       + (s.updateError ? updateErrorBlock(s) : '')
       + diskNewerBlock(s)
       + updateCheckErrorBlock(s);
-    patchHtml(alertsEl, html);
+    patchHtml(alertsEl, html, { fallback: alertFocusFallback });
   }
 
   function syncSetupMount(s) {
@@ -492,43 +506,32 @@ export function render(host, ctx) {
 
   function drawNotices(s) {
     if (isNotReadyOverview(s)) {
-      patchHtml(noticesEl, '');
+      patchHtml(noticesEl, '', { fallback: noticeFocusFallback });
       return;
     }
     const list = typeof ctx?.game?.notices === 'function' ? getNotices(ctx.game, s, ctx) : [];
-    patchHtml(noticesEl, renderNoticesHtml(list));
+    patchHtml(noticesEl, renderNoticesHtml(list), { fallback: noticeFocusFallback });
   }
 
   function drawFacts(s) {
     if (isNotReadyOverview(s) || coopView) return;
     const rows = [];
-    if (s.app?.version) {
-      rows.push(`<div class="facts-row"><dt>${esc(t('Version'))}</dt><dd class="num">
-        <button type="button" class="facts-link" data-subpage="versions" data-focus-key="fact-versions">${esc(s.app.version)}${icon('chevron-right')}</button>
-      </dd></div>`);
+
+    if (meta.profiles?.profiles?.length > 1) {
+      const busy = ['starting', 'running', 'finishing'].includes(gamePhase(s.game));
+      rows.push(`<div class="facts-row"><dt>${esc(t('Profile'))}</dt><dd>${select('ov-profile', meta.profiles.profiles.map((p) => [p.id, p.name]), meta.profiles.active, {
+        label: t('Profile'),
+        cls: 'facts-select',
+        disabled: busy,
+        reason: busy ? t('Close the game to switch profiles.') : '',
+      })}</dd></div>`);
     }
 
-    if (meta.profiles && meta.playTimes) {
-      const secs = meta.playTimes[meta.profiles.active];
-      if (secs != null) {
-        rows.push(`<div class="facts-row"><dt>${esc(t('Time played'))}</dt><dd class="num">${esc(playTimeText(secs))}</dd></div>`);
-      }
-      if (meta.profiles.profiles?.length > 1) {
-        const busy = ['starting', 'running', 'finishing'].includes(gamePhase(s.game));
-        rows.push(`<div class="facts-row"><dt>${esc(t('Profile'))}</dt><dd>${select('ov-profile', meta.profiles.profiles.map((p) => [p.id, p.name]), meta.profiles.active, {
-          label: t('Profile'),
-          cls: 'facts-select',
-          disabled: busy,
-          reason: busy ? t('Close the game to switch profiles.') : '',
-        })}</dd></div>`);
-      }
-    }
-
-    if (meta.mods?.mods) {
-      const total = meta.mods.mods.length;
-      const enabled = meta.mods.mods.filter((m) => m.enabled).length;
-      rows.push(`<div class="facts-row"><dt>${esc(t('Mods on'))}</dt><dd class="num">
-        <button type="button" class="facts-link" data-open-tab="mods" data-focus-key="fact-mods">${esc(t('{on} of {total}', { on: enabled, total }))}${icon('chevron-right')}</button>
+    if (meta.achievements?.list?.length) {
+      const earned = Object.keys(meta.achievements.earned ?? {}).length;
+      const total = meta.achievements.list.length;
+      rows.push(`<div class="facts-row"><dt>${esc(t('Achievements'))}</dt><dd class="num">
+        <button type="button" class="facts-link" data-subpage="achievements" data-focus-key="fact-achievements">${esc(t('{on} of {total}', { on: earned, total }))}${icon('chevron-right')}</button>
       </dd></div>`);
     }
 
@@ -540,16 +543,29 @@ export function render(host, ctx) {
       </dd></div>`);
     }
 
-    if (meta.achievements?.list?.length) {
-      const earned = Object.keys(meta.achievements.earned ?? {}).length;
-      const total = meta.achievements.list.length;
-      rows.push(`<div class="facts-row"><dt>${esc(t('Achievements'))}</dt><dd class="num">
-        <button type="button" class="facts-link" data-subpage="achievements" data-focus-key="fact-achievements">${esc(t('{on} of {total}', { on: earned, total }))}${icon('chevron-right')}</button>
+    if (meta.mods?.mods) {
+      const total = meta.mods.mods.length;
+      const enabled = meta.mods.mods.filter((m) => m.enabled).length;
+      rows.push(`<div class="facts-row"><dt>${esc(t('Mods on'))}</dt><dd class="num">
+        <button type="button" class="facts-link" data-open-tab="mods" data-focus-key="fact-mods">${esc(t('{on} of {total}', { on: enabled, total }))}${icon('chevron-right')}</button>
+      </dd></div>`);
+    }
+
+    if (meta.profiles && meta.playTimes) {
+      const secs = meta.playTimes[meta.profiles.active];
+      if (secs != null) {
+        rows.push(`<div class="facts-row"><dt>${esc(t('Time played'))}</dt><dd class="num">${esc(playTimeText(secs))}</dd></div>`);
+      }
+    }
+
+    if (s.app?.version) {
+      rows.push(`<div class="facts-row"><dt>${esc(t('Version'))}</dt><dd class="num">
+        <button type="button" class="facts-link" data-subpage="versions" data-focus-key="fact-versions">${esc(s.app.version)}${icon('chevron-right')}</button>
       </dd></div>`);
     }
 
     if (meta.online !== null) {
-      rows.push(`<div class="facts-row"><dt>${esc(t('Online'))}</dt><dd class="facts-switch">
+      rows.push(`<div class="facts-row"><dt>${esc(t('Share that I am online'))}</dt><dd class="facts-switch">
         ${toggleSwitch('ov-online', meta.online, {
           label: t('Share that I am online'),
           cls: 'sm',

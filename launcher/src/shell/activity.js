@@ -182,8 +182,7 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
         return api.openGameFile({ name: p.file || 'pkp.log' }).catch((e) => toast(errText(e), 'error'));
       case 'open-saves':
         return closeAndGo(() => {
-          router.setMode('recompia', 'solo');
-          router.openGame('recompia', { tab: 'saves', params: { section: 'backups' } });
+          router.openGame('recompia', { tab: 'saves', params: { section: 'backups' }, mode: 'solo' });
         });
       case 'open-mods':
         return closeAndGo(() => router.openGame('recompia', { tab: 'mods' }));
@@ -193,9 +192,8 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
         return closeAndGo(() => router.openGame('recompia', { tab: 'settings', params: { row: 'shader_storage' } }));
       case 'open-world':
         return closeAndGo(() => {
-          router.setMode('recompia', 'coop');
-          if (p.path) router.openGame('recompia', { subpage: 'world', params: { path: p.path, name: p.name || '' } });
-          else router.openGame('recompia', { tab: 'overview' });
+          if (p.path) router.openGame('recompia', { subpage: 'world', params: { path: p.path, name: p.name || '' }, mode: 'coop' });
+          else router.openGame('recompia', { tab: 'overview', mode: 'coop' });
         });
       case 'open-game':
         return closeAndGo(() => router.openGame(p.gameId || item.gameId || 'recompia', { tab: p.tab || 'overview' }));

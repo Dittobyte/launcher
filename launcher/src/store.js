@@ -12,7 +12,15 @@ import { offer300 } from './update-300.js';
 import { feedNativePad } from './gamepad-nav.js';
 import { productOf } from './games.js';
 import { fromReply, playable, updateAction } from './zonith-model.js';
-import { bindAutoPlayStore, clearPlayWhenDone, onJobDone, setPlayWhenDone, startPlayCountdown } from './play-when-done.js';
+import {
+  bindAutoPlayStore,
+  clearPlayWhenDone,
+  isPlayWhenDone,
+  onJobDone,
+  resolveAutoLaunch,
+  setPlayWhenDone,
+  startPlayCountdown,
+} from './play-when-done.js';
 import { notePlayExit, notePlayFailure, notePlayStart } from './recover.js';
 import { buildVersion, shouldReloadStalePage } from './updates-model.js';
 
@@ -66,7 +74,7 @@ async function passPreflight({ seenWarnings = [] } = {}) {
     return { go: true };
   }
   if (pre.blocked) {
-    await confirm({ title: t('Set up cannot start yet'), html: preflightList(pre), ok: t('Close'), alert: true });
+    await confirm({ title: t("Setup can't start yet"), html: preflightList(pre), ok: t('Close'), alert: true });
     return { go: false };
   }
   if (pre.warnings) {
@@ -82,6 +90,40 @@ async function passPreflight({ seenWarnings = [] } = {}) {
   return { go: true };
 }
 
+async function finishRecompiaAutoPlay({ jobKey, failed = false, immediate = false }) {
+  if (!immediate) {
+    if (!isPlayWhenDone(jobKey)) return false;
+    if (failed) {
+      clearPlayWhenDone(jobKey);
+      return false;
+    }
+  }
+  const resolved = await resolveAutoLaunch('recompia');
+  if (resolved) {
+    if (!resolved.canStart) {
+      clearPlayWhenDone(jobKey);
+      if (resolved.reason) toast(resolved.reason, 'error');
+      return false;
+    }
+    const opts = {
+      gameId: 'recompia',
+      jobKey,
+      targetName: resolved.targetName || productOf('recompia').name,
+      playableCheck: resolved.playableCheck,
+      launch: resolved.launch,
+    };
+    return immediate ? startPlayCountdown(opts) : onJobDone({ ...opts, failed: false });
+  }
+  const fallback = {
+    gameId: 'recompia',
+    jobKey,
+    targetName: productOf('recompia').name,
+    playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
+    launch: () => store.play(),
+  };
+  return immediate ? startPlayCountdown(fallback) : onJobDone({ ...fallback, failed: false });
+}
+
 async function onSetupEvent(p) {
   const was = store.state.setup?.progress?.state;
   set({ setup: { ...store.state.setup, progress: p } }, 'setup');
@@ -89,13 +131,7 @@ async function onSetupEvent(p) {
   await store.refresh();
   if (was === 'running' && p.state === 'done') toast(recompiaSays(t('Setup finished')), 'ok');
   if (was === 'running' && p.state === 'error') toast(recompiaSays(t('Setup stopped with an error')), 'error');
-  onJobDone({
-    gameId: 'recompia',
-    jobKey: 'recompia:setup',
-    failed: p.state !== 'done',
-    playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-    launch: () => store.play(),
-  });
+  await finishRecompiaAutoPlay({ jobKey: 'recompia:setup', failed: p.state !== 'done' });
 }
 
 async function onZonithProgress(p) {
@@ -319,13 +355,7 @@ export const store = {
     } finally {
       set({ repack: null }, 'task');
       store.refreshStorage();
-      onJobDone({
-        gameId: 'recompia',
-        jobKey: 'recompia:repack',
-        failed: !finished,
-        playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-        launch: () => store.play(),
-      });
+      await finishRecompiaAutoPlay({ jobKey: 'recompia:repack', failed: !finished });
     }
   },
 
@@ -352,13 +382,7 @@ export const store = {
     } finally {
       set({ repack: null }, 'task');
       store.refreshStorage();
-      onJobDone({
-        gameId: 'recompia',
-        jobKey: 'recompia:repack',
-        failed: !finished,
-        playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-        launch: () => store.play(),
-      });
+      await finishRecompiaAutoPlay({ jobKey: 'recompia:repack', failed: !finished });
     }
   },
 
@@ -683,12 +707,7 @@ async function afterUpdate() {
     if (app.play_after_update) setPlayWhenDone('recompia:setup', true);
     store.startSetup();
   } else if (app.play_after_update && store.state.app?.readiness?.kind === 'ready') {
-    startPlayCountdown({
-      gameId: 'recompia',
-      jobKey: 'recompia:update',
-      playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-      launch: () => store.play(),
-    });
+    await finishRecompiaAutoPlay({ jobKey: 'recompia:update', immediate: true });
   }
 }
 

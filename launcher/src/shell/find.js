@@ -51,6 +51,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
       <button type="button" id="find-clear" class="btn quiet sm find-clear" hidden>${esc(t('Clear'))}</button>
       <button type="button" id="find-close" class="ib quiet" data-answer="" aria-label="${esc(t('Close'))}" title="${esc(t('Close'))}">${icon('x')}</button>
     </div>
+    <div id="find-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
     <div id="find-list" class="find-list scroll" role="listbox" aria-label="${esc(t('Results'))}" data-pad-scroll></div>
     <div class="find-foot" aria-hidden="true">
       <span><kbd>↑</kbd><kbd>↓</kbd> ${esc(t('Move'))}</span>
@@ -62,6 +63,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
   const input = dlg.querySelector('#find-input');
   const clearBtn = dlg.querySelector('#find-clear');
   const closeBtn = dlg.querySelector('#find-close');
+  const statusEl = dlg.querySelector('#find-status');
   const listEl = dlg.querySelector('#find-list');
 
   let prevFocus = null;
@@ -79,7 +81,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
     openSubpage: (subId, params = {}) => router.openSubpage(subId, params),
     openLauncher: (sec = '', params = {}) => router.openLauncher(sec, params),
     openLibrary: () => router.openLibrary({ restore: true }),
-    setMode: (gameId, modeId) => router.setMode(gameId, modeId),
+    setMode: (gameId, modeId) => router.setMode(gameId, modeId, { persist: false }),
   };
 
   const shellActions = {
@@ -96,6 +98,19 @@ export function mountFind(router, { onBeforeOpen } = {}) {
       const detail = tone === 'error' ? errText(failed.reason) : '';
       toast(detail ? `${shown}. ${detail}` : shown, tone);
       store.notifyActivity?.({ kind: 'update-check', tone, title: shown, detail });
+    },
+    async checkGameUpdate(game, ctx) {
+      try {
+        await game.checkUpdates?.();
+        if (game.hasUpdate?.(store.state)) {
+          ctx?.openGame?.(game.id, { tab: 'overview' });
+          toast(t('Updates available: {games}', { games: game.name }), 'ok');
+        } else {
+          toast(t('Everything is up to date'), 'ok');
+        }
+      } catch (e) {
+        toast(`${t('Could not check for updates')}. ${errText(e)}`, 'error');
+      }
     },
     reportProblem() {
       api.openLink({ url: BUG_CHOOSE_URL }).catch((e) => toast(errText(e), 'error'));
@@ -185,6 +200,17 @@ export function mountFind(router, { onBeforeOpen } = {}) {
     }
 
     listEl.innerHTML = html;
+    if (statusEl) {
+      if (!q.trim()) {
+        statusEl.textContent = '';
+      } else if (!shownItems.length) {
+        statusEl.textContent = t('No matches for "{query}".', { query: q.trim() });
+      } else if (shownItems.length === 1) {
+        statusEl.textContent = t('1 match');
+      } else {
+        statusEl.textContent = t('{count} matches', { count: shownItems.length });
+      }
+    }
     syncActive(false);
   }
 

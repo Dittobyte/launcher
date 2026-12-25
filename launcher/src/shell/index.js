@@ -6,7 +6,7 @@ import { crestStore } from '../crest-store.js';
 import { emit } from '@tauri-apps/api/event';
 import { startCloseGuard } from '../close-guard.js';
 import { startGamepadNav } from '../gamepad-nav.js';
-import { setBeforePlayCheck } from '../play-when-done.js';
+import { setAutoLaunchResolver, setBeforePlayCheck } from '../play-when-done.js';
 import { loadPictures, onArtLoaded } from './art.js';
 import { mountActivity } from './activity.js';
 import { mountFind } from './find.js';
@@ -23,6 +23,7 @@ export async function startShell() {
 
   const router = createRouter();
   setBeforePlayCheck(() => router.runBeforePlay());
+  setAutoLaunchResolver((gameId) => getGame(gameId)?.autoLaunch?.(store.state, router.modeOf(gameId), { modeOf: (id) => router.modeOf(id) }));
   let find = null;
   let activity = null;
   const topbar = mountTopbar(topbarHost, router, {

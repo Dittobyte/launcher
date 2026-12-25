@@ -1,5 +1,13 @@
 /* Games library: tall cards up to 5 games, cover grid with search and filters from 6. */
 
+.lib-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 /* Shared cover box (cards and grid tiles) */
 .cbox {
   overflow: hidden;
@@ -278,6 +286,23 @@
   grid-column: 2;
   grid-row: 2 / 4;
   align-self: end;
+}
+
+.lib-item-upd-slot {
+  grid-column: 1 / 3;
+  display: block;
+  margin-top: 6px;
+}
+
+.lib-item-upd-slot:empty {
+  display: none;
+}
+
+.lib-item-upd {
+  width: 100%;
+  background: var(--soft);
+  border-color: var(--border);
+  color: var(--ink);
 }
 
 .lib-none {

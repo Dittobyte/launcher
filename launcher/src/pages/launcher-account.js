@@ -105,7 +105,7 @@ function signinBodyHtml(v) {
       <div class="acts">
         ${button(t('Account page'), { variant: 'sm', icon: 'external-link', attrs: { 'data-acc': 'account-page' } })}
         ${button(t('Sign out'), { variant: 'sm', attrs: { 'data-acc': 'sign-out' } })}
-        ${button(t('Back'), { variant: 'sm quiet', attrs: { 'data-acc': 'close-signin' } })}
+        ${button(t('Back'), { variant: 'sm quiet', icon: 'arrow-left', attrs: { 'data-acc': 'close-signin' } })}
       </div>
     </div>`;
   }
@@ -176,7 +176,7 @@ function signinBodyHtml(v) {
         icon: 'monitor',
         attrs: { 'data-acc': 'signin-browser' },
       })}
-      ${v.step === 'expired' && !v.phoneFirst ? button(t('Sign out'), { variant: 'quiet', attrs: { 'data-acc': 'sign-out' } }) : ''}
+      ${v.step === 'expired' && !v.phoneFirst ? button(t('Sign out'), { attrs: { 'data-acc': 'sign-out' } }) : ''}
     </div>`;
 
   const phoneSection = `<section>
@@ -188,7 +188,7 @@ function signinBodyHtml(v) {
           icon: 'smartphone',
           attrs: { 'data-acc': 'signin-phone' },
         })}
-        ${v.step === 'expired' && v.phoneFirst ? button(t('Sign out'), { variant: 'quiet', attrs: { 'data-acc': 'sign-out' } }) : ''}
+        ${v.step === 'expired' && v.phoneFirst ? button(t('Sign out'), { attrs: { 'data-acc': 'sign-out' } }) : ''}
       </div>
     </section>`;
 

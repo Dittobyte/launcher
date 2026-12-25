@@ -6,17 +6,9 @@ import { t } from '../i18n.js';
 import { formatDate, render as renderNote } from '../markdown.js';
 import { notesOf, versionOf } from '../release-model.js';
 import { store } from '../store.js';
-import { button, errText, esc, toast } from '../ui/index.js';
+import { button, errText, esc, patchHtml, toast } from '../ui/index.js';
 
 const isGithub = (url) => /^https:\/\/github\.com\//.test(url ?? '');
-
-function patchHtml(node, html) {
-  if (!node) return;
-  if (node.dataset.html !== html) {
-    node.innerHTML = html;
-    node.dataset.html = html;
-  }
-}
 
 function itemHtml(r, g) {
   const badge = g.installed?.tag === r.tag

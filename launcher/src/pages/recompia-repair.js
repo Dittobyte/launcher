@@ -7,7 +7,7 @@ import { fromBackend } from '../backend-text.js';
 import { gamePhase } from '../action.js';
 import { ALL_GROUP_IDS, GAME_GROUPS, canReview, groupLabels, groupsPayload } from '../repair-model.js';
 import { store } from '../store.js';
-import { button, confirm, errText, esc, icon, problem, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, metaJoin, problem, toast } from '../ui/index.js';
 
 const CHOICES = [
   {
@@ -143,7 +143,7 @@ export async function render(host, ctx) {
       ${busy ? problem({ tone: 'warn', body: reason }) : ''}
       ${errorMsg ? problem({ tone: 'danger', icon: 'circle-x', body: errorMsg }) : ''}
       ${infoMsg ? problem({ tone: 'info', body: infoMsg }) : ''}
-      ${undoLines ? problem({ tone: 'ok', title: t('Undo last repair'), body: undoLines.join(' · ') }) : ''}
+      ${undoLines ? problem({ tone: 'ok', title: t('Undo last repair'), bodyHtml: `<p class="problem-body">${metaJoin(undoLines)}</p>` }) : ''}
       ${choiceListHtml(busy || working)}
       <div class="acts">
         ${button(t('Review'), {
@@ -221,7 +221,7 @@ export async function render(host, ctx) {
         ${launcherReset ? button(t('Reload'), { variant: 'primary', icon: 'refresh-cw', attrs: { 'data-repair': 'reload' } }) : ''}
         ${button(t('Back'), { variant: launcherReset ? '' : 'primary', attrs: { 'data-repair': 'done' } })}
         ${repairBackup ? undoButtonHtml(busy, reason) : ''}
-        ${button(t('Repair and reset'), { variant: 'quiet', attrs: { 'data-repair': 'again' } })}
+        ${button(t('Repair and reset'), { attrs: { 'data-repair': 'again' } })}
       </div>
     </section>`;
   }

@@ -19,7 +19,7 @@ import {
   sharingText,
   totals,
 } from '../achievements-model.js';
-import { button, confirm, errText, esc, icon, progress, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, metaJoin, progress, toast } from '../ui/index.js';
 
 const pictureHtml = (item) =>
   `<span class="ach-pic">${item.picture ? `<img src="${esc(item.picture)}" alt="" draggable="false">` : icon('trophy')}</span>`;
@@ -123,7 +123,7 @@ export async function render(host, _ctx) {
       ${pictureHtml(a)}
       <span class="ach-name">${esc(a.name)}</span>
       ${status}
-      <span class="ach-desc">${esc(subParts.join(' · '))}</span>
+      <span class="ach-desc">${metaJoin(subParts)}</span>
     </li>`;
   }
 

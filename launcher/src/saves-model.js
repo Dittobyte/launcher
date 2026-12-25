@@ -39,17 +39,27 @@ export function backupDetailText(status, lang = language) {
     : '';
 }
 
+/** Detail parts for a single backup row: reason, size, and profile name if recorded. */
+export function backupEntryParts(entry) {
+  if (!entry) return [];
+  return [backupKindLabel(entry.kind), formatBytes(entry.bytes), entry.profile || ''].filter(Boolean);
+}
+
 /** Detail line for a single backup row: reason, size, and profile name if recorded. */
 export function backupEntryMeta(entry) {
-  if (!entry) return '';
-  return [backupKindLabel(entry.kind), formatBytes(entry.bytes), entry.profile || ''].filter(Boolean).join(' · ');
+  return backupEntryParts(entry).join(' · ');
+}
+
+/** Subtitle parts for a profile row: active badge + play time if known. */
+export function profileDetailParts(profile, activeId, playTimes) {
+  if (!profile) return [];
+  const on = profile.id === activeId;
+  return [on ? t('Playing') : '', playTimeLine(playTimes, profile.id)].filter(Boolean);
 }
 
 /** Subtitle line for a profile row: active badge + play time if known. */
 export function profileDetailLine(profile, activeId, playTimes) {
-  if (!profile) return '';
-  const on = profile.id === activeId;
-  return [on ? t('Playing') : '', playTimeLine(playTimes, profile.id)].filter(Boolean).join(' · ');
+  return profileDetailParts(profile, activeId, playTimes).join(' · ');
 }
 
 /** Active profile's display name, or '' when profiles are not loaded yet. */

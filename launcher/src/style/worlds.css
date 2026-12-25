@@ -133,9 +133,9 @@
 
 .world-code {
   display: block;
-  font-size: 26px;
+  font-family: var(--font-mono);
+  font-size: 24px;
   font-weight: 700;
-  font-stretch: 85%;
   line-height: 1.2;
   user-select: text;
   overflow-wrap: anywhere;

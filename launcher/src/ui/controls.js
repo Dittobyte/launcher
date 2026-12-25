@@ -61,18 +61,32 @@ export function iconButton(iconName, label, opts = {}) {
   return `<button class="${cls}" type="button"${idAttr}${busyAttr} aria-label="${esc(label)}" title="${esc(tip)}"${disabledAttrs(disabled, disabled ? reason : '')}${attrsOf(attrs)}>${icon(iconName, busy ? 'spin' : '')}</button>`;
 }
 
+/** Joins non-empty metadata parts with the standard `.meta-dot` separator (safe HTML). */
+export function metaJoin(parts) {
+  return (parts ?? [])
+    .filter(Boolean)
+    .map((p) => `<span>${esc(p)}</span>`)
+    .join('<span class="meta-dot" aria-hidden="true">·</span>');
+}
+
 /** One row: label + optional detail left, control right. Disabled reason shows under the detail if provided. */
 export function row(label, control, opts = {}) {
-  const { detail = '', reason = '', id = '' } = opts;
+  const { detail = '', detailHtml = '', detailCls = '', reason = '', id = '' } = opts;
   const labelId = id || `row-${++seq}`;
   const target = /<(?:input|select|button)\b[^>]*?\bid="([^"]+)"/.exec(control)?.[1];
   const tag = target ? 'label' : 'span';
   const forAttr = target ? ` for="${esc(target)}"` : '';
   const body = control.replaceAll('aria-labelledby="@"', `aria-labelledby="${labelId}"`);
+  const dCls = ['row-detail', detailCls].filter(Boolean).join(' ');
+  const detailNode = detailHtml
+    ? `<small class="${esc(dCls)}">${detailHtml}</small>`
+    : detail
+      ? `<small class="${esc(dCls)}">${esc(detail)}</small>`
+      : '';
   return `<div class="row">
     <div class="row-text">
       <${tag} class="row-label" id="${labelId}"${forAttr}>${esc(label)}</${tag}>
-      ${detail ? `<small class="row-detail">${esc(detail)}</small>` : ''}
+      ${detailNode}
       ${reason ? `<small class="disabled-why">${esc(reason)}</small>` : ''}
     </div>
     <div class="row-control">${body}</div>
@@ -195,10 +209,13 @@ function focusSelectorOf(el) {
   const cssEsc = (s) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'));
   if (el.dataset?.focusKey) return `[data-focus-key="${cssEsc(el.dataset.focusKey)}"]`;
   if (el.id) return `#${cssEsc(el.id)}`;
+  if (el.dataset?.step && el.dataset?.delta !== undefined) {
+    return `[data-step="${cssEsc(el.dataset.step)}"][data-delta="${cssEsc(el.dataset.delta)}"]`;
+  }
   if (el.dataset?.act) {
     return `[data-act="${cssEsc(el.dataset.act)}"]${el.dataset.arg ? `[data-arg="${cssEsc(el.dataset.arg)}"]` : ''}`;
   }
-  for (const attr of ['lg', 'ab', 'st', 'acc', 'ov', 'ver', 'gameAct', 'noticeAct', 'noticeDismiss', 'openFile', 'subpage', 'openTab']) {
+  for (const attr of ['lg', 'ab', 'st', 'acc', 'ov', 'ver', 'tag', 'gameAct', 'noticeAct', 'noticeDismiss', 'openFile', 'subpage', 'openTab']) {
     if (el.dataset?.[attr]) {
       const kebab = attr.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
       return `[data-${kebab}="${cssEsc(el.dataset[attr])}"]`;

@@ -5,14 +5,14 @@ import '../style/worlds.css';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { FIELDS, makeSource, readField, writeField } from '../settings-schema.js';
-import { button, confirm, errText, esc, icon, row, segmented, select, textField, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, patchHtml, row, segmented, select, textField, toast } from '../ui/index.js';
 import {
   DEFAULT_PORT, EXIT_STUCK, MAX_PLAYERS, MIN_PLAYERS, PUBLIC_WORLD_RELAY, newServerId, parseMaxPlayers, parsePort,
   worldFit,
 } from '../world-server-model.js';
 import {
   allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, folderName, formatBackupStamp,
-  formatBytes, handleCommonWorldClick, patchHtml, relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
+  formatBytes, handleCommonWorldClick, relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
 } from './world-shared.js';
 import { coopStore, isStopping, lastPlayTarget } from './world-state.js';
 
@@ -305,7 +305,7 @@ export function render(host, ctx) {
       statusHtml = `<p class="world-status-line">${icon('info')}<strong>${esc(t('Needs one-time setup'))}</strong></p>`;
     } else {
       const codePart = st?.worldDir === worldPath && st.exitCode && st.exitCode !== EXIT_STUCK
-        ? ` · <span class="world-tag danger">${esc(t('Stopped with code {code}', { code: st.exitCode }))}</span>`
+        ? `<span class="meta-dot" aria-hidden="true">·</span><span class="world-tag danger">${esc(t('Stopped with code {code}', { code: st.exitCode }))}</span>`
         : '';
       statusHtml = `<p class="world-status-line"><span class="world-dot"></span><strong>${esc(t('Server stopped'))}</strong>${codePart}</p>`;
     }
@@ -318,7 +318,7 @@ export function render(host, ctx) {
       ? `<div class="world-share">
           <div class="world-share-id">
             <small>${esc(t('Server ID'))}</small>
-            <span class="world-code" id="w-share-code">${esc(sid || t('Enter a Server ID below'))}</span>
+            <span class="world-code mono" id="w-share-code">${esc(sid || t('Enter a Server ID below'))}</span>
           </div>
           <div class="acts">
             ${button(t('Copy ID'), { variant: 'sm', icon: 'copy', disabled: !sid, reason: sid ? '' : t('Enter a Server ID below'), attrs: { 'data-w-act': 'copy-sid' } })}

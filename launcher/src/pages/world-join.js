@@ -2,12 +2,12 @@
 // pick Join as profile, and either Join right away (saving the world) or save for later.
 import '../style/worlds.css';
 import { t } from '../i18n.js';
-import { button, errText, esc, icon, segmented, select, textField, toast } from '../ui/index.js';
+import { button, errText, esc, icon, patchHtml, segmented, select, textField, toast } from '../ui/index.js';
 import {
   DEFAULT_PORT, PUBLIC_WORLD_RELAY, parsePort, parseShareText, validateServerEntry,
 } from '../world-server-model.js';
 import {
-  clientExitBannersHtml, coopSetupBannerHtml, entryErrorText, handleCommonWorldClick, patchHtml, saveFailsBannerHtml,
+  clientExitBannersHtml, coopSetupBannerHtml, entryErrorText, handleCommonWorldClick, saveFailsBannerHtml,
 } from './world-shared.js';
 import { coopStore } from './world-state.js';
 

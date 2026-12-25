@@ -3,7 +3,7 @@
 import { t } from '../i18n.js';
 import { getGame } from '../games/index.js';
 import * as launcherSettings from '../pages/launcher-settings.js';
-import { button, errText, esc, icon, patchHtml, segmented } from '../ui/index.js';
+import { button, errText, esc, icon, metaJoin, patchHtml, segmented } from '../ui/index.js';
 import { heroObjectPosition, renderStageArt, renderStageTitle } from './art.js';
 import { dismissNotice, raiseNotice } from './notices.js';
 import { store } from '../store.js';
@@ -139,8 +139,7 @@ export function mountGameView(host, router) {
     const metaEl = host.querySelector('#stage-meta');
     if (metaEl) {
       const parts = game.meta(state, mode).filter(Boolean);
-      const html = parts.map((p) => `<span>${esc(p)}</span>`).join('<span class="meta-dot" aria-hidden="true">·</span>');
-      patchHtml(metaEl, html);
+      patchHtml(metaEl, metaJoin(parts));
       metaEl.hidden = !parts.length;
     }
 
@@ -213,6 +212,7 @@ export function mountGameView(host, router) {
           'data-ctl-primary': '',
           'data-focus-key': 'ctl-primary',
           'data-hero-play': pri.play ? 'play' : '',
+          'data-running': game.running?.(state) ? 'true' : false,
         },
       });
       patchHtml(priEl, priHtml, { fallback: () => barFocusFallback(false) });

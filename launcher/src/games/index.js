@@ -1,7 +1,7 @@
 // Registry of every game shown in the Marquee shell.
 // Adding a game is adding one file in src/games/<id>.js and listing it in GAMES_LIST below.
 import { t } from '../i18n.js';
-import { mountStub } from '../pages/_stub.js';
+import { esc } from '../ui/index.js';
 import * as gamePictures from '../pages/game-pictures.js';
 import * as gamePicturesBrowse from '../pages/game-pictures-browse.js';
 import { recompia } from './recompia.js';
@@ -38,8 +38,13 @@ function devExtraGames() {
     ['#e4572e', '#ffd9a0'], ['#1f4e8c', '#f3c9d4'], ['#f0b429', '#7a1f3d'], ['#6b2d5c', '#f7b267'],
     ['#2a7f86', '#fbe8c8'], ['#d98cae', '#3b1c4a'], ['#3a3f58', '#e8d26a'], ['#b8c24a', '#23402f'],
   ];
-  const stubOverview = { render: (host, ctx) => mountStub(host, ctx, { title: t('Overview') }) };
-  const stubSettings = { render: (host, ctx) => mountStub(host, ctx, { title: t('Settings') }) };
+  const demoPage = (title) => ({
+    render: (host) => {
+      host.innerHTML = `<div class="one"><section class="stub-page"><h2>${esc(title)}</h2><p class="dim">${esc(t('Not built yet'))}</p></section></div>`;
+    },
+  });
+  const stubOverview = demoPage(t('Overview'));
+  const stubSettings = demoPage(t('Settings'));
   return names.slice(0, count - BASE_GAMES.length).map((name, i) => {
     const isNew = i % 5 === 1;
     const hasUpd = !isNew && i % 7 === 3;

@@ -7,7 +7,7 @@ import { saveLogs } from '../log-bundle.js';
 import { REPORT_URL } from '../settings-schema.js';
 import { formatWhen } from '../saves-model.js';
 import { store } from '../store.js';
-import { button, confirm, errText, esc, icon, progress, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, metaJoin, progress, toast } from '../ui/index.js';
 import { EXIT_STUCK, MAX_PLAYERS, isDisplayFailure } from '../world-server-model.js';
 
 export function formatBytes(b) {
@@ -210,7 +210,7 @@ export function clientExitBannersHtml(status, profiles = [], opts = {}) {
       <h2>${esc(clientExitText(exit, profiles))}</h2>
       ${hint}
       ${log}
-      ${exit.logPath ? `<span class="prob-meta selectable">${esc(exit.logPath)}</span>` : ''}
+      ${exit.logPath ? `<span class="prob-meta mono selectable">${esc(exit.logPath)}</span>` : ''}
       ${retry}
     </div>`;
   }).join('');
@@ -228,7 +228,7 @@ export function coopSetupBannerHtml(coop, appState) {
     return `<div class="prob prob-info" role="status">
       ${icon('loader-circle', 'spin')}
       <h2>${esc(title)}</h2>
-      <p class="num">${esc(stepLine)}${fromBackend(p.message) ? ` · ${esc(fromBackend(p.message))}` : ''}</p>
+      <p class="num">${metaJoin([stepLine, fromBackend(p.message)])}</p>
       ${progress(pct, { label: t('Setup progress') })}
       <div class="acts">
         ${button(t('Pause'), { variant: 'sm', icon: 'pause', attrs: { 'data-world-common': 'pause-setup' } })}
@@ -330,13 +330,5 @@ export function handleCommonWorldClick(target, ctx, coopStore) {
       return true;
     default:
       return false;
-  }
-}
-
-export function patchHtml(node, html) {
-  if (!node) return;
-  if (node.dataset.html !== html) {
-    node.innerHTML = html;
-    node.dataset.html = html;
   }
 }

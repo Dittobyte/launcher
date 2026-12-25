@@ -2,13 +2,13 @@
 // pick Join as profile, and remove world. Shows client exit errors at top with Try again.
 import '../style/worlds.css';
 import { t } from '../i18n.js';
-import { button, confirm, errText, esc, segmented, select, textField, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, patchHtml, segmented, select, textField, toast } from '../ui/index.js';
 import {
   DEFAULT_PORT, PUBLIC_WORLD_RELAY, entryUsesRelay, formatConnectAddress, parsePort, parseShareText,
   validateServerEntry,
 } from '../world-server-model.js';
 import {
-  clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, entryErrorText, handleCommonWorldClick, patchHtml,
+  clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, entryErrorText, handleCommonWorldClick,
   saveFailsBannerHtml,
 } from './world-shared.js';
 import { coopStore, lastPlayTarget } from './world-state.js';

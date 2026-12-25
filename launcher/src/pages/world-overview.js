@@ -2,10 +2,10 @@
 // Mounted by src/pages/recompia-overview.js when Recompia is ready and in Co-op mode.
 import '../style/worlds.css';
 import { t } from '../i18n.js';
-import { button, esc, icon, select } from '../ui/index.js';
+import { button, esc, icon, metaJoin, patchHtml, select } from '../ui/index.js';
 import { EXIT_STUCK, PUBLIC_WORLD_RELAY, entryUsesRelay, formatConnectAddress, worldFit } from '../world-server-model.js';
 import {
-  allOwnWorlds, clientExitBannersHtml, coopBetaBannerHtml, coopSetupBannerHtml, handleCommonWorldClick, patchHtml,
+  allOwnWorlds, clientExitBannersHtml, coopBetaBannerHtml, coopSetupBannerHtml, handleCommonWorldClick,
   relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
 } from './world-shared.js';
 import { coopStore, isStopping } from './world-state.js';
@@ -42,7 +42,7 @@ function ownWorldSubtitle(w, coop) {
       }
     }
   }
-  return parts.join(' · ');
+  return metaJoin(parts);
 }
 
 function ownWorldRowHtml(w, coop) {
@@ -106,7 +106,7 @@ function ownWorldRowHtml(w, coop) {
   return `<div class="row">
     <div class="row-text">
       <span class="row-label">${esc(w.name)}<span class="world-tag">${esc(t('Yours'))}</span>${tag}</span>
-      <small class="row-detail">${esc(ownWorldSubtitle(w, coop))}</small>
+      <small class="row-detail">${ownWorldSubtitle(w, coop)}</small>
     </div>
     <div class="row-control">
       ${button(t('Open'), {
@@ -125,9 +125,9 @@ function ownWorldRowHtml(w, coop) {
 function friendWorldRowHtml(s, coop) {
   const usesRelay = entryUsesRelay(s);
   const customRelay = usesRelay && s.relay && s.relay.trim() && s.relay.trim() !== PUBLIC_WORLD_RELAY;
-  const addr = usesRelay
-    ? (customRelay ? `${s.server_id} · ${s.relay}` : s.server_id)
-    : formatConnectAddress(s.address, s.port);
+  const addrHtml = usesRelay
+    ? (customRelay ? metaJoin([s.server_id, s.relay]) : esc(s.server_id))
+    : esc(formatConnectAddress(s.address, s.port));
   const isJoining = coop.joiningId === s.id;
   const setupNotReady = Boolean(coop.setup && coop.setup.state !== 'ready');
   const tags = `<span class="world-tag">${esc(usesRelay ? t('Relay') : t('Direct'))}</span>`
@@ -136,7 +136,7 @@ function friendWorldRowHtml(s, coop) {
   return `<div class="row">
     <div class="row-text">
       <span class="row-label">${esc(s.name)}${tags}</span>
-      <small class="row-detail mono">${esc(addr)}</small>
+      <small class="row-detail mono">${addrHtml}</small>
     </div>
     <div class="row-control">
       ${button(t('Open'), {

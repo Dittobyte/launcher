@@ -9,7 +9,7 @@ import {
   griddbSrc,
   onArtLoaded,
 } from '../shell/art.js';
-import { button, errText, esc, icon, textField, toast } from '../ui/index.js';
+import { button, errText, esc, icon, patchHtml, textField, toast } from '../ui/index.js';
 import {
   STEAMGRIDDB_KEY_URL,
   artistLine,
@@ -66,13 +66,6 @@ export function render(host, ctx) {
   const statusSlot = host.querySelector('#pb-status-slot');
   const moreSlot = host.querySelector('#pb-more-slot');
   const footerSlot = host.querySelector('#pb-key-footer');
-
-  function patchHtml(node, html) {
-    if (node && node.dataset.html !== html) {
-      node.innerHTML = html;
-      node.dataset.html = html;
-    }
-  }
 
   function renderError() {
     if (!loadError) {

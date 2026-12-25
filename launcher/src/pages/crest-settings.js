@@ -114,7 +114,7 @@ function filesTabHtml(s) {
         ${button(t('Choose game folder'), { variant: 'sm', icon: 'folder', disabled: locked || !c?.installed, reason: sectionWhy, attrs: { 'data-cfile': 'folder' } })}
         ${button(t('Choose .nup file'), { variant: 'sm', icon: 'file-archive', disabled: locked || !c?.installed, reason: sectionWhy, attrs: { 'data-cfile': 'package' } })}
       </span>`,
-      { detail: c?.dump || t('Not chosen yet') },
+      c?.dump ? { detail: c.dump, detailCls: 'mono selectable' } : { detail: t('Not chosen yet') },
     ),
     row(
       t('Set up again'),
@@ -124,7 +124,7 @@ function filesTabHtml(s) {
     row(
       t('Install folder'),
       button(t('Open folder'), { variant: 'sm', icon: 'folder-open', disabled: !c?.installed || isBusy, reason: !c?.installed ? t('Crest is not installed yet.') : isBusy ? lockReason : '', attrs: { 'data-cfile': 'open-dir' } }),
-      { detail: c?.installed?.path || t('Not installed') },
+      c?.installed?.path ? { detail: c.installed.path, detailCls: 'mono selectable' } : { detail: t('Not installed') },
     ),
   ];
 

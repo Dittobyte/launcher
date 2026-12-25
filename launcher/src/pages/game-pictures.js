@@ -11,7 +11,7 @@ import {
   resolveLayout,
   resolvePicture,
 } from '../shell/art.js';
-import { button, confirm, errText, esc, icon, row, segmented, stepper, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, metaJoin, patchHtml, row, segmented, stepper, toast } from '../ui/index.js';
 import {
   BG_POSITIONS,
   SLOTS,
@@ -58,13 +58,6 @@ export function render(host, ctx) {
     }
   }
 
-  function patchHtml(node, html) {
-    if (node && node.dataset.html !== html) {
-      node.innerHTML = html;
-      node.dataset.html = html;
-    }
-  }
-
   function renderSlots() {
     const gp = gamePicturesOf(game.id);
     const html = SLOTS.map((slot) => {
@@ -72,7 +65,7 @@ export function render(host, ctx) {
       const isCustom = !!custom;
       const busy = busySlot === slot.id || busySlot === 'all';
       const credit = custom?.source === 'griddb' && custom.artist
-        ? `<small class="row-detail">${esc(`${artistLine(custom.artist)} · SteamGridDB`)}</small>`
+        ? `<small class="row-detail">${metaJoin([artistLine(custom.artist), 'SteamGridDB'])}</small>`
         : '';
       return `<div class="row" data-slot-row="${esc(slot.id)}">
         ${renderSlotPreview(game, slot.id)}

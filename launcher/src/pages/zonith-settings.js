@@ -56,13 +56,18 @@ export function render(host, ctx) {
       ? (isBusy ? t('Zonith is downloading. Let it finish first.') : t('Zonith is not downloaded yet.'))
       : '';
 
+    const hasPath = Boolean(z?.game?.path || z?.installed?.path);
     const folderPath = z?.game?.path || z?.installed?.path || t('Not installed');
     const builtVer = z?.game?.ready && z.game.release ? versionOf(z.game.release) : '';
     const setupVer = z?.installed?.tag ? versionOf(z.installed.tag) : '';
 
-    const filesDetail = z?.installed?.path && z.installed.path !== z?.game?.path
-      ? `${t("Chosen in Zonith's setup window.")} ${setupVer ? `${t('Version {version}', { version: setupVer })} · ` : ''}${z.installed.path}`
-      : t("Chosen in Zonith's setup window.");
+    const dot = '<span class="meta-dot" aria-hidden="true">·</span>';
+    const folderDetailHtml = hasPath
+      ? `<span class="mono selectable">${esc(folderPath)}</span>${builtVer ? `${dot}<span>${esc(t('Version {version}', { version: builtVer }))}</span>` : ''}`
+      : esc(folderPath);
+    const filesDetailHtml = z?.installed?.path && z.installed.path !== z?.game?.path
+      ? `${esc(t("Chosen in Zonith's setup window."))} ${setupVer ? `<span>${esc(t('Version {version}', { version: setupVer }))}</span>${dot}` : ''}<span class="mono selectable">${esc(z.installed.path)}</span>`
+      : esc(t("Chosen in Zonith's setup window."));
 
     const stale = !!(z?.installed && z?.game?.ready && z.game.stale);
     const setupLabel = stale ? t('Finish update') : t('Set up again');
@@ -80,7 +85,7 @@ export function render(host, ctx) {
           reason: openReason,
           attrs: { 'data-zset': 'open-dir' },
         }),
-        { detail: builtVer ? `${folderPath} · ${t('Version {version}', { version: builtVer })}` : folderPath },
+        { detailHtml: folderDetailHtml },
       ),
       row(
         t('Game files'),
@@ -91,7 +96,7 @@ export function render(host, ctx) {
           reason: setupReason,
           attrs: { 'data-zset': 'setup-files' },
         }),
-        { detail: filesDetail },
+        { detailHtml: filesDetailHtml },
       ),
       row(
         t('Set up again'),

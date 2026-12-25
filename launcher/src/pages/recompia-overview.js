@@ -10,7 +10,7 @@ import { playTimeText } from '../play-time-model.js';
 import { isNotReadyOverview, isSetupRunning } from '../setup-model.js';
 import { store } from '../store.js';
 import { dismissNotice, getNotices, onNoticesChange, renderNoticesHtml } from '../shell/notices.js';
-import { button, errText, esc, icon, patchHtml, problem, progress, select, toast } from '../ui/index.js';
+import { button, errText, esc, icon, metaJoin, patchHtml, problem, progress, select, toast, toggleSwitch } from '../ui/index.js';
 import { mountSetupView } from './setup-view.js';
 import { mountCoopOverview } from './world-overview.js';
 
@@ -47,7 +47,7 @@ function crashBlock(game, s, meta) {
       attrs: { 'data-ov': 'play-without-mods' },
     }),
     meta?.backups && !lastBackup
-      ? button(t('Open Saves'), { variant: 'quiet sm', attrs: { 'data-open-tab': 'saves' } })
+      ? button(t('Open Saves'), { variant: 'sm', attrs: { 'data-open-tab': 'saves' } })
       : '',
   ].join('');
   return problem({
@@ -96,7 +96,7 @@ function releaseSection(s) {
       <p class="dim">${esc(t('Release notes are unavailable while offline.'))}</p>
       <div class="acts">
         ${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-ov': 'refresh-news' } })}
-        ${button(t('Versions'), { variant: 'quiet sm', attrs: { 'data-subpage': 'versions' } })}
+        ${button(t('Versions'), { variant: 'sm', attrs: { 'data-subpage': 'versions' } })}
       </div>
     </section>`;
   }
@@ -109,12 +109,12 @@ function releaseSection(s) {
 
   return `<section>
     <h2>${esc(heading)}</h2>
-    ${metaParts.length ? `<p class="news-meta num cut" title="${esc(metaParts.join(' · '))}">${metaParts.map(esc).join('<span class="meta-dot" aria-hidden="true">·</span>')}</p>` : ''}
+    ${metaParts.length ? `<p class="news-meta num cut" title="${esc(metaParts.join(' · '))}">${metaJoin(metaParts)}</p>` : ''}
     ${lines.length
       ? `<ul class="news-list">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
       : `<p class="dim">${esc(target.name || version)}</p>`}
     <div class="acts">
-      ${button(t('Versions'), { variant: 'sm quiet', attrs: { 'data-subpage': 'versions' } })}
+      ${button(t('Versions'), { variant: 'sm', attrs: { 'data-subpage': 'versions' } })}
     </div>
   </section>`;
 }

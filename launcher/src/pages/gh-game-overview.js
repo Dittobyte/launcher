@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { formatDate, highlights } from '../markdown.js';
 import { notesOf, versionOf } from '../release-model.js';
 import { store } from '../store.js';
-import { button, esc, icon, patchHtml, problem, progress, steps } from '../ui/index.js';
+import { button, esc, icon, metaJoin, patchHtml, problem, progress, steps } from '../ui/index.js';
 
 function renderAlert(alert) {
   if (!alert) return '';
@@ -82,12 +82,12 @@ function renderReleaseSection(g, spec) {
 
   return `<section>
     <h2>${esc(heading)}</h2>
-    ${metaParts.length ? `<p class="news-meta num cut" title="${esc(metaParts.join(' · '))}">${metaParts.map(esc).join('<span class="meta-dot" aria-hidden="true">·</span>')}</p>` : ''}
+    ${metaParts.length ? `<p class="news-meta num cut" title="${esc(metaParts.join(' · '))}">${metaJoin(metaParts)}</p>` : ''}
     ${lines.length
       ? `<ul class="news-list">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
       : `<p class="dim">${esc(target.name || ver)}</p>`}
     <div class="acts">
-      ${button(t('Releases'), { variant: 'sm quiet', attrs: { 'data-subpage': spec.notesSubpage || 'notes', 'data-focus-key': 'ov-notes' } })}
+      ${button(t('Releases'), { variant: 'sm', attrs: { 'data-subpage': spec.notesSubpage || 'notes', 'data-focus-key': 'ov-notes' } })}
     </div>
   </section>`;
 }

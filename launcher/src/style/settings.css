@@ -68,9 +68,8 @@
 }
 
 .set-search {
-  flex: 1 1 220px;
-  max-width: 420px;
-  min-width: 180px;
+  flex: 1 1 200px;
+  min-width: 170px;
 }
 
 /* Status banners (write errors, first-start controls notice, busy/game running notice) */
@@ -435,10 +434,9 @@
   font-size: 14px;
 }
 
-@media (max-width: 940px) {
+@media (max-width: 720px) {
   .set-search {
     flex: 1 1 100%;
-    max-width: none;
   }
 
   .set-pathrow .row-control,

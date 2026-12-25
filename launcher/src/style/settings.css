@@ -138,8 +138,17 @@
   flex: none;
 }
 
+.set-pathrow {
+  gap: 8px 16px;
+}
+
+.set-pathrow .row-text {
+  flex: 1 1 100%;
+}
+
 .set-pathrow .row-control {
-  flex: 1 1 320px;
+  flex: 1 1 100%;
+  justify-content: flex-start;
 }
 
 .set-path {
@@ -147,10 +156,11 @@
   align-items: center;
   gap: 8px;
   width: 100%;
+  max-width: 720px;
 }
 
 .set-path .field {
-  flex: 1 1 160px;
+  flex: 1 1 240px;
   min-width: 0;
 }
 
@@ -170,7 +180,6 @@
 .set-value {
   color: var(--dim);
   font-size: var(--text-detail);
-  max-width: 340px;
 }
 
 .set-progress {

@@ -29,8 +29,8 @@ export function mountGeneral(host, ctx) {
       ${row(t('Minimise while playing'), toggleSwitch('launcher-minimize', false, { label: t('Minimise while playing') }))}
       ${row(t('Show on Discord while playing'), toggleSwitch('launcher-discord', false, { label: t('Show on Discord while playing') }))}
       ${row(
-        t('Update mods by themselves'),
-        toggleSwitch('launcher-mods-auto', false, { label: t('Update mods by themselves') }),
+        t('Update mods automatically'),
+        toggleSwitch('launcher-mods-auto', false, { label: t('Update mods automatically') }),
         { detail: t('Once each time the launcher starts, from the mod hub. Mods you switched off stay off.') },
       )}
     </div>

@@ -28,7 +28,7 @@ function noteHtml(r, env) {
   return `<div class="mod-extra-note" data-row="${esc(r.id)}"><p>${esc(n.text)}</p></div>`;
 }
 
-function fieldRowHtml(r, value, disabled, isChild) {
+function fieldRowHtml(r, value, disabled, isChild, detail = '') {
   let ctl = '';
   if (r.type === 'toggle') {
     ctl = toggleSwitch(`extra-${r.id}`, !!value, {
@@ -43,7 +43,7 @@ function fieldRowHtml(r, value, disabled, isChild) {
       attrs: { 'data-extra-select': r.id },
     });
   }
-  const html = row(r.label, ctl, { id: `extra-label-${r.id}`, reason: disabled ? t('Not ready') : '' });
+  const html = row(r.label, ctl, { id: `extra-label-${r.id}`, detail, reason: disabled ? t('Not ready') : '' });
   return html.replace('<div class="row">', `<div class="row${isChild ? ' mod-sub-row' : ''}" data-row="${esc(r.id)}">`);
 }
 
@@ -151,7 +151,8 @@ export function mountBuiltin(host, ctx, { coop = false, focusRowId = '' } = {}) 
     }
 
     const items = [];
-    for (const r of rows) {
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
       if (r.type === 'note') {
         if (r.id === 'gameplay_note') {
           items.push(`<div class="mod-extra-intro" data-row="${esc(r.id)}"><p class="dim">${esc(r.note(env).text)}</p></div>`);
@@ -160,8 +161,13 @@ export function mountBuiltin(host, ctx, { coop = false, focusRowId = '' } = {}) 
         }
         continue;
       }
+      const notes = [];
+      while (i + 1 < rows.length && rows[i + 1].type === 'note' && rows[i + 1].id !== 'gameplay_note') {
+        const txt = rows[++i].note(env)?.text;
+        if (txt) notes.push(txt);
+      }
       const disabled = !isEnabled(r, src, env);
-      items.push(fieldRowHtml(r, values[r.id], disabled, !!rowParent(r)));
+      items.push(fieldRowHtml(r, values[r.id], disabled, !!rowParent(r), notes.join(' ')));
     }
     parts.push(`<div class="rows mods-builtin-rows">${items.join('')}</div>`);
     const html = parts.join('');

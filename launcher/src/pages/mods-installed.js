@@ -449,7 +449,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
 
     const autoRow = !scope && !coop
       ? `<div class="mods-pref-rows"><div class="rows">${row(
-          t('Update mods by themselves'),
+          t('Update mods automatically'),
           toggleSwitch('mods-auto-update', autoUpdate, {
             disabled: dis,
             reason: busyReason(),

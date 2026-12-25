@@ -789,6 +789,7 @@ function handle(cmd, args) {
       readiness = { kind: 'setup', detail: 'Press Set up to build the game and prepare its shaders.' };
       return null;
     case 'saved_game_build': return params.get('build') || '';
+    case 'best_package': return args.paths[args.paths.length - 1];
     case 'import_package':
       unpackStop = false;
       return runTicks('unpack-progress', (i, n) => {
@@ -1031,7 +1032,9 @@ function handle(cmd, args) {
       mockWorldServer.logTail.push(`> ${args?.command || ''}`);
       return null;
     }
-    case 'world_server_join': return null;
+    case 'world_server_join':
+      mockWorldServer.runningClients = [args?.profileId || 'default'];
+      return null;
     case 'world_server_open_dir': return null;
     case 'world_server_backups': return structuredClone(mockWorldBackups.get(args?.worldDir) || []);
     case 'world_server_backup_now': {

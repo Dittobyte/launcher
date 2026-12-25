@@ -18,6 +18,7 @@ export function mountLibrary(host, router, makeCtx) {
   let mode = null;      // 'cards' | 'grid'
   let cardOrderKey = '';
   let gridItemsKey = '';
+  let initialFocused = false;
 
   function cardActionOf(g, state, gameMode) {
     if (g.hasCrash?.(state)) {
@@ -262,9 +263,25 @@ export function mountLibrary(host, router, makeCtx) {
     renderGridItems(state);
   }
 
+  function ensureInitialFocus() {
+    if (initialFocused || typeof document === 'undefined') return;
+    if (document.querySelector('dialog[open]')) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement) {
+      initialFocused = true;
+      return;
+    }
+    const first = host.querySelector('.card:first-child [data-card-play]:not(:disabled), .lib-item:first-child [data-card-play]:not(:disabled)');
+    if (first) {
+      first.focus({ preventScroll: true });
+      initialFocused = true;
+    }
+  }
+
   function update(state) {
     if (getGames().length <= 5) renderCards(state);
     else renderGrid(state);
+    ensureInitialFocus();
   }
 
   function refreshArt(state) {

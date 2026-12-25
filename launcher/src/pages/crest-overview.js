@@ -240,6 +240,7 @@ function setupCard(c, starting) {
           sz
             ? t('First install Crest ({size}), then choose your game files and run Set up.', { size: sz })
             : t('First install Crest, then choose your game files and run Set up.'),
+          t('Building the game and preparing shaders needs about 30 GB free and can take an hour or more.'),
         ],
         steps: { items: [t('Install'), t('Choose game files'), t('Set up')], current: 0 },
       };

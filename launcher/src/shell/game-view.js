@@ -118,8 +118,8 @@ export function mountGameView(host, router) {
 
   function patchGameBar(game, state, route) {
     const mode = router.modeOf(game.id);
-    // Keep one header height across all tabs of a game; only entering a game or a sub-page changes it (X11).
-    const slim = !!route.subpage || !!game.slimHeader?.(state, mode);
+    // Slim 76 px header on every tab except Overview (and on sub-pages or not-ready setup views).
+    const slim = route.tab !== 'overview' || !!route.subpage || !!game.slimHeader?.(state, mode);
     const stage = host.querySelector('#stage');
     if (stage) stage.classList.toggle('slim', slim);
 

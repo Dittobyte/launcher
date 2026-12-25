@@ -66,6 +66,7 @@ export async function startShell() {
   function renderAll(meta = {}) {
     const route = router.route;
     const state = store.state;
+    document.body.classList.toggle('view-library', route.view === 'library');
     syncDocumentTitle(route);
     topbar.update(state, route);
     countdown.update(state);
@@ -161,8 +162,26 @@ export async function startShell() {
 
     if (typing) return;
 
-    // Horizontal arrow navigation inside top bar, tab bar, segmented pickers and library cards
+    // Horizontal arrow navigation inside top bar, tab bar, segmented pickers, filters and library cards
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const cardsEl = active?.closest?.('.cards, .lib-grid');
+      if (cardsEl) {
+        const isOpen = active.matches?.('[data-open-game], .lib-item-open');
+        const raw = isOpen
+          ? [...cardsEl.querySelectorAll('[data-open-game]:not(:disabled), .lib-item-open:not(:disabled)')]
+          : [...cardsEl.querySelectorAll('.card, .lib-item')].flatMap((card) => {
+              const acts = [...card.querySelectorAll('[data-card-play]:not(:disabled), [data-card-update]:not(:disabled)')];
+              return acts.length ? acts : [...card.querySelectorAll('[data-open-game]:not(:disabled), .lib-item-open:not(:disabled)')];
+            });
+        const items = raw.filter((b) => b.offsetParent !== null);
+        const idx = items.indexOf(active);
+        if (idx >= 0 && items.length > 1) {
+          e.preventDefault();
+          const next = items[(idx + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length];
+          next.focus();
+          return;
+        }
+      }
       const group = active?.closest?.('.sws, .topbar-tools, .nav, .seg, .lib-filters');
       if (group) {
         const items = [...group.querySelectorAll('button:not(:disabled)')].filter((b) => b.offsetParent !== null);
@@ -227,6 +246,11 @@ export async function startShell() {
 
   if (!devRouted && reopen?.view === 'launcher') {
     router.openLauncher(reopen.section || '');
+  }
+
+  // Start without a visible focus ring until a key or controller is pressed (first card's Play still holds focus).
+  if (!document.body.classList.contains('pad-nav')) {
+    document.body.classList.add('pointer-nav');
   }
 
   renderAll({});

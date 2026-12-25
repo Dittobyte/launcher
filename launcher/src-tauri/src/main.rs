@@ -66,6 +66,8 @@ mod online;
 mod pad;
 mod open;
 mod paths;
+mod pictures;
+mod pictures_cmds;
 mod play;
 mod play_run;
 mod play_time;
@@ -167,6 +169,7 @@ fn main() {
         // the themes (themes.rs): their pictures, read only, from the player's themes folder or the community packs' folder
         .register_uri_scheme_protocol(themes::PROTOCOL, |_, request| themes::respond(&request))
         .register_uri_scheme_protocol(griddb::PROTOCOL, |_, request| griddb::respond(&request))
+        .register_uri_scheme_protocol(pictures::PROTOCOL, |_, request| pictures::respond(&request))
         .setup(|app| {
             themes::init_default();
             if let Some(window) = app.get_webview_window("main") {
@@ -275,8 +278,17 @@ fn main() {
             griddb_cmds::griddb_hero,
             griddb_cmds::griddb_thumb,
             griddb_cmds::griddb_heroes,
+            griddb_cmds::griddb_asset,
+            griddb_cmds::griddb_assets,
+            griddb_cmds::griddb_search,
             griddb_cmds::griddb_has_key,
             griddb_cmds::griddb_set_key,
+            pictures_cmds::pictures_list,
+            pictures_cmds::pictures_pick_file,
+            pictures_cmds::pictures_set_file,
+            pictures_cmds::pictures_set_griddb,
+            pictures_cmds::pictures_set_layout,
+            pictures_cmds::pictures_reset,
             themes_cmds::add_theme,
             themes_cmds::remove_theme_pack,
             themes_cmds::set_theme,

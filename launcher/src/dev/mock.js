@@ -460,7 +460,7 @@ const PREFLIGHT = {
   warn: {
     checks: [
       check('disk', 'ok', 'Disk space', '112 GB free'),
-      check('cpu', 'warn', 'This CPU runs hot under a long build', 'Use fewer cores keeps it cooler. Setup takes longer.'),
+      check('cpu', 'warn', 'This CPU runs hot under a long build', 'Turn on "Slower, keeps the PC usable" below to keep it cooler. Setup takes longer.'),
       check('av', 'warn', 'Windows Security is scanning the game folder', 'Setup can take much longer. You can add the folder as an exclusion.'),
     ],
     blocked: false, warnings: 2, need_bytes: 38e9, suggest_gentle: true,

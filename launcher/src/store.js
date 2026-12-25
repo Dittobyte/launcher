@@ -7,6 +7,7 @@ import { fromBackend } from './backend-text.js';
 import { confirm, errCode, errText, esc, icon, toast } from './ui.js';
 import { keptLine, updatedLine } from './mods-model.js';
 import { canInstall, canUpdate, gamePhase, needsFinish, taskOf } from './action.js';
+import { needsWarningDialog } from './setup-model.js';
 import { askOnlineOnce } from './online.js';
 import { offer300 } from './update-300.js';
 import { feedNativePad } from './gamepad-nav.js';
@@ -70,10 +71,7 @@ async function passPreflight({ seenWarnings = [] } = {}) {
     return { go: false };
   }
   if (pre.warnings) {
-    const warnIds = (pre.checks ?? []).filter((c) => c.level === 'warn').map((c) => c.id);
-    const seen = new Set(seenWarnings);
-    const alreadyShown = warnIds.length > 0 && warnIds.every((id) => seen.has(id));
-    if (alreadyShown) {
+    if (!needsWarningDialog(pre, seenWarnings)) {
       return { go: true, gentle: pre.suggest_gentle || undefined };
     }
     const go = await confirm({ title: t('Check these before you start'), html: preflightList(pre), ok: t('Set up anyway') });

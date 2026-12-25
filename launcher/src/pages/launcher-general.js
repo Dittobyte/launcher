@@ -21,6 +21,7 @@ export function mountGeneral(host, ctx) {
   let checking = false;
   let checked = false;
   let saving = new Set();
+  let saveQueue = Promise.resolve();
   let alive = true;
 
   const langOptions = [
@@ -106,25 +107,27 @@ export function mountGeneral(host, ctx) {
     patchHtml(updatesHost, html);
   }
 
-  async function saveToggle(key, next) {
+  function saveToggle(key, next) {
     if (saving.has(key)) return;
     const prev = !!cfg[key];
     cfg = { ...cfg, [key]: next };
     saving.add(key);
     syncSwitches();
-    try {
-      const fresh = await api.getConfig();
-      const updated = { ...fresh, [key]: next };
-      await api.saveConfig({ config: updated });
-      cfg = updated;
-      toast(t('Saved'), 'ok');
-    } catch (e) {
-      cfg = { ...cfg, [key]: prev };
-      toast(errText(e), 'error');
-    } finally {
-      saving.delete(key);
-      if (alive) syncSwitches();
-    }
+    saveQueue = saveQueue.then(async () => {
+      try {
+        const fresh = await api.getConfig();
+        const updated = { ...fresh, [key]: next };
+        await api.saveConfig({ config: updated });
+        cfg = updated;
+        toast(t('Saved'), 'ok');
+      } catch (e) {
+        cfg = { ...cfg, [key]: prev };
+        toast(errText(e), 'error');
+      } finally {
+        saving.delete(key);
+        if (alive) syncSwitches();
+      }
+    });
   }
 
   const onChange = (e) => {

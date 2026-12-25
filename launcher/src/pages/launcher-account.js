@@ -215,7 +215,20 @@ export function mountAccount(host, subHost, { onSigninMode }) {
   let drawnSubKey = '';
   let nameTimer = 0;
   let saving = new Set();
+  let configQueue = Promise.resolve();
   let alive = true;
+
+  const enqueueConfig = (patchFn) => {
+    const run = configQueue.then(async () => {
+      const fresh = await api.getConfig();
+      const updated = patchFn(fresh);
+      await api.saveConfig({ config: updated });
+      cfg = updated;
+      return updated;
+    });
+    configQueue = run.catch(() => {});
+    return run;
+  };
 
   const cloudRowHtml = row(
     t('Cloud Islands'),
@@ -398,10 +411,7 @@ export function mountAccount(host, subHost, { onSigninMode }) {
       if (!on && accountState?.state === 'waiting') {
         await api.cloudSigninCancel().catch(() => {});
       }
-      const fresh = await api.getConfig();
-      const updated = { ...fresh, cloud_islands: on };
-      await api.saveConfig({ config: updated });
-      cfg = updated;
+      await enqueueConfig((fresh) => ({ ...fresh, cloud_islands: on }));
       note = '';
       await watch.poll();
       await store.refreshNotices().catch(() => {});
@@ -458,10 +468,7 @@ export function mountAccount(host, subHost, { onSigninMode }) {
     const trimmed = String(value ?? '').slice(0, 32);
     if (trimmed === (cfg.online_name || '')) return;
     try {
-      const fresh = await api.getConfig();
-      const updated = { ...fresh, online_name: trimmed };
-      await api.saveConfig({ config: updated });
-      cfg = updated;
+      await enqueueConfig((fresh) => ({ ...fresh, online_name: trimmed }));
       toast(t('Saved'), 'ok');
     } catch (e) {
       toast(errText(e), 'error');
@@ -477,10 +484,7 @@ export function mountAccount(host, subHost, { onSigninMode }) {
     });
     if (!yes) return;
     try {
-      const fresh = await api.getConfig();
-      const updated = { ...fresh, online_salt: '' };
-      await api.saveConfig({ config: updated });
-      cfg = updated;
+      await enqueueConfig((fresh) => ({ ...fresh, online_salt: '' }));
       toast(t('Online ID reset'), 'ok');
     } catch (e) {
       toast(errText(e), 'error');

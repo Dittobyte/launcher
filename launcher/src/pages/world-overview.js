@@ -181,9 +181,18 @@ function renderCoopMain(coop, appState) {
         <p>${esc(t("Host a shared persistent world on this PC, or join a friend's world."))}</p>
       </div>`;
 
+  const hasOtherDisabled = Boolean(coop.status?.running && own.some((w) => w.path !== coop.status.worldDir));
+  const waitingStart = Boolean(coop.status?.running && !coop.status.ready && !isStopping(coop));
+  const listWhy = hasOtherDisabled
+    ? t('Stop the world server first.')
+    : waitingStart
+      ? t('Waiting for the world server to finish starting before joining...')
+      : '';
+
   return `${warnings}
     <section>
       <h2>${esc(t('Worlds'))}</h2>
+      ${listWhy ? `<p class="disabled-why">${esc(listWhy)}</p>` : ''}
       ${rowsHtml}
       <div class="acts">
         ${button(t('New world'), { variant: 'sm', icon: 'plus', attrs: { 'data-subpage': 'world-new', 'data-focus-key': 'coop-new-world' } })}

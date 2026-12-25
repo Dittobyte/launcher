@@ -21,7 +21,8 @@ const questionHtml = (q) => q.lines.map((l) => `<p>${esc(l)}</p>`).join('');
 
 function chipHtml(b) {
   const cls = b.kind ? `mod-tag ${b.kind}` : 'mod-tag';
-  return `<span class="${cls}">${esc(b.text)}</span>`;
+  const ic = b.icon ? icon(b.icon) : '';
+  return `<span class="${cls}">${ic}<span>${esc(b.text)}</span></span>`;
 }
 
 function linkBtn(url, label, ic = 'external-link') {
@@ -132,6 +133,10 @@ export function render(host, ctx) {
       parts.push(`<div class="alert-block info" role="status">
         <div class="alert-head">${icon('info')}<h2>${esc(t('Close the game to change your mods.'))}</h2></div>
       </div>`);
+    } else if (!coop && !catalog?.offline && s.task) {
+      parts.push(`<div class="alert-block info" role="status">
+        <div class="alert-head">${icon('info')}<h2>${esc(s.task.label || t('One moment'))}</h2></div>
+      </div>`);
     }
     if (catalog?.offline) {
       parts.push(`<div class="alert-block warn" role="status">
@@ -207,7 +212,7 @@ export function render(host, ctx) {
     }
 
     const chips = c.soon ? [] : [scopeBadge(c)];
-    if (runsCode(c)) chips.push({ text: t('Runs code on your PC'), kind: 'warn' });
+    if (runsCode(c)) chips.push({ text: t('Runs code on your PC'), kind: '' });
     if (c.network?.length || c.warnings?.includes('network')) chips.push({ text: t('Goes online'), kind: '' });
     if (c.installed && c.newer) chips.push({ text: t('{version} installed', { version: c.installed }), kind: 'upd' });
 
@@ -301,9 +306,11 @@ export function render(host, ctx) {
       return;
     }
     const ratedNote = !ratings ? ''
-      : ratings.available
-        ? t('Rate a mod with thumbs up or down; you do not need to install it. Counts update within a few minutes.')
-        : t('Ratings are not available in this build.');
+      : ratings.offline
+        ? t('Ratings are offline.')
+        : ratings.available
+          ? t('Rate a mod with thumbs up or down; you do not need to install it. Counts update within a few minutes.')
+          : t('Ratings are not available in this build.');
     const links = [
       linkBtn(catalog.hub, t('Mod hub')),
       linkBtn(catalog.hub, t('Submit a mod')),
@@ -485,7 +492,7 @@ export function render(host, ctx) {
   host.addEventListener('change', onChange);
 
   const offStore = ctx?.on?.((_s, why) => {
-    if (['app', 'game', 'task', 'setup'].includes(why)) drawAll();
+    if (['app', 'game', 'task', 'setup', 'update', 'storage'].includes(why)) drawAll();
   });
 
   loadCatalog(false);

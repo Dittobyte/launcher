@@ -23,7 +23,8 @@ const questionHtml = (q) => q.lines.map((l) => `<p>${esc(l)}</p>`).join('');
 
 function chipHtml(b) {
   const cls = b.kind ? `mod-tag ${b.kind}` : 'mod-tag';
-  return `<span class="${cls}">${esc(b.text)}</span>`;
+  const ic = b.icon ? icon(b.icon) : '';
+  return `<span class="${cls}">${ic}<span>${esc(b.text)}</span></span>`;
 }
 
 export function mountInstalled(host, ctx, { coop = false, initialScope = null } = {}) {
@@ -115,6 +116,10 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
     if (gameActive(s)) {
       parts.push(`<div class="alert-block info" role="status">
         <div class="alert-head">${icon('info')}<h2>${esc(t('Close the game to change your mods.'))}</h2></div>
+      </div>`);
+    } else if (s.task) {
+      parts.push(`<div class="alert-block info" role="status">
+        <div class="alert-head">${icon('info')}<h2>${esc(s.task.label || t('One moment'))}</h2></div>
       </div>`);
     }
     patchNode(bannersEl, parts.join(''));
@@ -209,7 +214,11 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
     if (scope) hints.push(s.overridden ? t('Override') : t('Inherited'));
     if (hints.length) detail = detail ? `${detail} · ${hints.join(' · ')}` : hints.join(' · ');
 
-    return row(s.label, ctl + extraBtns, { detail, id: `mod-${mi}-set-lbl-${si}` });
+    return row(s.label, ctl + extraBtns, {
+      detail,
+      reason: s.locked ? t('Sharing is locked on. Unlock it to switch sharing off.') : '',
+      id: `mod-${mi}-set-lbl-${si}`,
+    });
   }
 
   function modItemHtml(m, mi, list) {
@@ -280,9 +289,6 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
       const achHtml = m.id === view.achievements_mod
         ? `<p class="mod-detail-text">${esc(modLine(modState(view, m.id)))}</p><p class="dim mod-detail-note">${esc(sharingText())}</p>`
         : '';
-      const lockNote = m.locked
-        ? `<p class="dim mod-detail-note">${esc(t('Locked: the launcher keeps it on, so your achievements and stats are recorded. Unlock it to switch it off or remove it.'))}</p>`
-        : '';
       const tagChips = (m.tags || []).map((tg) => chipHtml({ text: tagLabel(tg), kind: '' })).join('');
       const facts = [
         byLine(m),
@@ -305,7 +311,6 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
         <p class="dim mod-detail-meta selectable">${esc(facts.join(' · '))}</p>
         ${allBadges.length || tagChips ? `<div class="mod-chips">${allBadges.map(chipHtml).join('')}${tagChips}</div>` : ''}
         ${achHtml}
-        ${lockNote}
         ${setsHtml}
         <div class="acts mod-actions">
           ${!scope && !coop ? button(t('Earlier'), {
@@ -355,6 +360,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
               ${compactChips.map(chipHtml).join('')}
             </span>
             <small class="row-detail num">${esc(metaLine)}</small>
+            ${m.locked ? `<small class="disabled-why">${esc(t('Locked: the launcher keeps it on, so your achievements and stats are recorded. Unlock it to switch it off or remove it.'))}</small>` : ''}
           </span>
         </button>
         <div class="row-control mod-row-controls">
@@ -724,7 +730,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null } 
   ctx?.beforePlay?.(flush);
 
   const offStore = ctx?.on?.((_s, why) => {
-    if (['app', 'game', 'task', 'setup'].includes(why)) drawAll();
+    if (['app', 'game', 'task', 'setup', 'update', 'storage'].includes(why)) drawAll();
   });
 
   api.getConfig()

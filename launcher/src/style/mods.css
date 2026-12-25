@@ -96,6 +96,12 @@
   white-space: nowrap;
 }
 
+.mod-tag svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
 .mod-tag.ok {
   color: var(--ok);
 }

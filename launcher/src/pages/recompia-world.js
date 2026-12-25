@@ -5,7 +5,7 @@ import '../style/worlds.css';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { FIELDS, makeSource, readField, writeField } from '../settings-schema.js';
-import { button, errText, esc, icon, row, segmented, select, textField, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, row, segmented, select, textField, toast } from '../ui/index.js';
 import {
   DEFAULT_PORT, EXIT_STUCK, MAX_PLAYERS, MIN_PLAYERS, PUBLIC_WORLD_RELAY, newServerId, parseMaxPlayers, parsePort,
   worldFit,
@@ -58,15 +58,20 @@ export function render(host, ctx) {
         <div id="w-status-line"></div>
         <div id="w-share"></div>
         <div class="acts" id="w-main-acts"></div>
+        <p class="disabled-why" id="w-main-why" hidden></p>
       </section>
       <section id="w-settings-sec">
-        <h2>${esc(t('Server settings'))}</h2>
+        <div class="world-sec-head">
+          <h2>${esc(t('Server settings'))}</h2>
+          <span class="world-tag">${esc(t('For all your worlds'))}</span>
+        </div>
         <p class="dim" id="w-settings-note">${esc(t('Changes apply the next time the server starts.'))}</p>
         <div class="rows world-settings" id="w-settings-rows"></div>
         <div id="w-adv-slot"></div>
       </section>
       <section id="w-console-sec" hidden>
         <h2>${esc(t('Server console'))}</h2>
+        <p class="disabled-why" id="w-console-why" hidden></p>
         <div class="acts" id="w-console-acts"></div>
         <pre class="world-log selectable" id="ws-log"></pre>
         <div class="world-console-input">
@@ -82,9 +87,12 @@ export function render(host, ctx) {
   const statusLineEl = host.querySelector('#w-status-line');
   const shareEl = host.querySelector('#w-share');
   const mainActsEl = host.querySelector('#w-main-acts');
+  const mainWhyEl = host.querySelector('#w-main-why');
+  const settingsNoteEl = host.querySelector('#w-settings-note');
   const settingsRowsEl = host.querySelector('#w-settings-rows');
   const advSlotEl = host.querySelector('#w-adv-slot');
   const consoleSecEl = host.querySelector('#w-console-sec');
+  const consoleWhyEl = host.querySelector('#w-console-why');
   const consoleActsEl = host.querySelector('#w-console-acts');
   const logEl = host.querySelector('#ws-log');
   const cmdInputEl = host.querySelector('#ws-cmd-input');
@@ -251,7 +259,17 @@ export function render(host, ctx) {
         ? `<div class="prob prob-info" role="status">
             ${icon('info')}
             <h2>${esc(t('One-time fresh world setup'))}</h2>
-            <p>${esc(t('1. Click Set up fresh world above to launch the game into this isolated world (your single-player save is never touched). 2. Pick your language and play until you arrive on the island. 3. Close the game — Start & Join will unlock automatically.'))}</p>
+            <p>${esc(t('1. Press Set up fresh world to launch the game into this isolated world (your single-player save is never touched). 2. Pick your language and play until you arrive on the island. 3. Close the game — Start & Join will unlock automatically.'))}</p>
+            <div class="acts">
+              ${button(coop.busy ? t('Launching...') : t('Set up fresh world'), {
+                variant: 'primary sm',
+                icon: coop.busy ? 'loader-circle' : 'play',
+                busy: coop.busy,
+                disabled: coop.busy || otherLive || setupNotReady,
+                reason: otherLive ? t('Stop the world server first.') : setupNotReady ? t('Co-op is not set up yet') : '',
+                attrs: { 'data-w-act': 'init-world' },
+              })}
+            </div>
           </div>`
         : '',
       !isLive && fit !== 'ok'
@@ -302,8 +320,10 @@ export function render(host, ctx) {
             <small>${esc(t('Server ID'))}</small>
             <span class="world-code" id="w-share-code">${esc(sid || t('Enter a Server ID below'))}</span>
           </div>
-          ${button(t('Copy ID'), { variant: 'sm', icon: 'copy', disabled: !sid, reason: sid ? '' : t('Enter a Server ID below'), attrs: { 'data-w-act': 'copy-sid' } })}
-          ${button(t('Copy details'), { variant: 'sm', icon: 'copy', disabled: !sid, reason: sid ? '' : t('Enter a Server ID below'), attrs: { 'data-w-act': 'copy-share' } })}
+          <div class="acts">
+            ${button(t('Copy ID'), { variant: 'sm', icon: 'copy', disabled: !sid, reason: sid ? '' : t('Enter a Server ID below'), attrs: { 'data-w-act': 'copy-sid' } })}
+            ${button(t('Copy details'), { variant: 'sm', icon: 'copy', disabled: !sid, reason: sid ? '' : t('Enter a Server ID below'), attrs: { 'data-w-act': 'copy-share' } })}
+          </div>
         </div>
         <p class="world-lead">${esc(t('Friends open Co-op, choose Join a world, pick Relay, and enter this Server ID (plus your password if you set one).'))}</p>`
       : `<div class="prob prob-warn" role="status">
@@ -360,14 +380,7 @@ export function render(host, ctx) {
           : '',
       ].join('');
     } else if (needsInit) {
-      actsHtml = button(coop.busy ? t('Launching...') : t('Set up fresh world'), {
-        variant: 'primary sm',
-        icon: coop.busy ? 'loader-circle' : 'play',
-        busy: coop.busy,
-        disabled: coop.busy || otherLive || setupNotReady,
-        reason: otherLive ? t('Stop the world server first.') : setupNotReady ? t('Co-op is not set up yet') : '',
-        attrs: { 'data-w-act': 'init-world' },
-      });
+      actsHtml = '';
     } else if (fit === 'copy') {
       actsHtml = button(t('Copy for game {version}…', { version: coop.game }), {
         variant: 'primary sm',
@@ -413,8 +426,25 @@ export function render(host, ctx) {
       ].join('');
     }
     patchHtml(mainActsEl, actsHtml);
+    mainActsEl.hidden = !actsHtml;
+    const mainWhy = isLive && !stopping
+      ? (!st.ready && !barStartsThis
+          ? t('Waiting for the world server to finish starting before joining...')
+          : !isDirect ? t('Stop the world server first.') : '')
+      : '';
+    if (mainWhyEl) {
+      mainWhyEl.textContent = mainWhy;
+      mainWhyEl.hidden = !mainWhy;
+    }
 
     // Server settings inputs
+    const settingsNote = st?.running
+      ? t('Stop the world server first.')
+      : t('Changes apply the next time the server starts.');
+    if (settingsNoteEl) {
+      if (settingsNoteEl.textContent !== settingsNote) settingsNoteEl.textContent = settingsNote;
+      settingsNoteEl.className = st?.running ? 'disabled-why' : 'dim';
+    }
     mountSettingsFields(coop);
 
     // Server console & log
@@ -423,6 +453,10 @@ export function render(host, ctx) {
     if (showConsole) {
       const cmdOff = !isLive || stopping;
       const cmdReason = !isLive ? t('Server stopped') : t('Stopping...');
+      if (consoleWhyEl) {
+        consoleWhyEl.textContent = cmdOff ? cmdReason : '';
+        consoleWhyEl.hidden = !cmdOff;
+      }
       patchHtml(consoleActsEl, [
         button(t('Players'), { variant: 'sm', icon: 'users', disabled: cmdOff, reason: cmdReason, attrs: { 'data-w-cmd': 'list' } }),
         button(t('Save'), { variant: 'sm', icon: 'save', disabled: cmdOff, reason: cmdReason, attrs: { 'data-w-cmd': 'save' } }),
@@ -568,9 +602,18 @@ export function render(host, ctx) {
         return;
       }
       case 'regen-sid': {
+        const yes = await confirm({
+          title: t('Generate a new Server ID?'),
+          body: t('Friends using the old Server ID will need the new one to join.'),
+          ok: t('New ID'),
+          danger: true,
+          focusCancel: true,
+        });
+        if (!yes) return;
         const h = { ...readHostInputs(), server_id: newServerId() };
         coopStore.setHostFields(h);
         await coopStore.persistConfig({ host: h }).catch((err) => toast(errText(err), 'error'));
+        toast(t('New Server ID created'), 'ok');
         return;
       }
       case 'copy-log': {

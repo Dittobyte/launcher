@@ -43,7 +43,7 @@ function fieldRowHtml(r, value, disabled, isChild) {
       attrs: { 'data-extra-select': r.id },
     });
   }
-  const html = row(r.label, ctl, { id: `extra-label-${r.id}` });
+  const html = row(r.label, ctl, { id: `extra-label-${r.id}`, reason: disabled ? t('Not ready') : '' });
   return html.replace('<div class="row">', `<div class="row${isChild ? ' mod-sub-row' : ''}" data-row="${esc(r.id)}">`);
 }
 

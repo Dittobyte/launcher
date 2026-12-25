@@ -239,6 +239,7 @@ globalThis.window = fakeWindow;
 // ---- Boot mock & modules ----
 await import('../src/dev/mock.js');
 const { store } = await import('../src/store.js');
+const { api } = await import('../src/api.js');
 const { recompia } = await import('../src/games/recompia.js');
 const { coopStore } = await import('../src/pages/world-state.js');
 const overviewMod = await import('../src/pages/recompia-overview.js');
@@ -247,6 +248,7 @@ const friendMod = await import('../src/pages/world-friend.js');
 const newMod = await import('../src/pages/world-new.js');
 const joinMod = await import('../src/pages/world-join.js');
 const shared = await import('../src/pages/world-shared.js');
+const { formatWhen } = await import('../src/saves-model.js');
 
 await store.start();
 await coopStore.ensureLoaded();
@@ -260,8 +262,10 @@ const tick = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 const makeCtx = (overrides = {}) => {
   const nav = [];
   const subs = [];
+  let leaveGuard = null;
   return {
     nav,
+    get leaveGuard() { return leaveGuard; },
     ctx: {
       game: recompia,
       tab: 'overview',
@@ -270,12 +274,13 @@ const makeCtx = (overrides = {}) => {
       mode: 'coop',
       get state() { return store.state; },
       on(fn) { const off = store.subscribe(fn); subs.push(off); return off; },
+      beforeLeave(fn) { leaveGuard = fn; return () => { if (leaveGuard === fn) leaveGuard = null; }; },
       openTab: (tab) => nav.push(['tab', tab]),
       openSubpage: (id, params = {}) => nav.push(['sub', id, params]),
       back: () => nav.push(['back']),
       ...overrides,
     },
-    cleanup() { for (const off of subs) off(); },
+    cleanup() { for (const off of subs) off(); leaveGuard = null; },
   };
 };
 
@@ -286,6 +291,9 @@ for (const r of ['no_answer', 'password', 'full', 'other_package', 'server_newer
 check(shared.relayFaultText('unreachable').length > 0 && shared.relayFaultText('id_in_use').length > 0, 'relayFaultText covers both faults');
 check(shared.saveFailsBannerHtml({ running: true, saveFails: true }).includes('The world is not being saved.'), 'saveFails warning text present');
 check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes('The server stopped by itself.'), 'EXIT_STUCK warning text present');
+// V24: backup stamp uses shared formatWhen date formatter, never raw YYYY-MM-DD HH:MM:SS
+const expectedStamp = formatWhen(new Date(2026, 10, 8, 14, 30, 0));
+check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.formatBackupStamp('20261108-143000').includes('2026-11-08 14:30:00'), 'formatBackupStamp uses shared date formatter (V24)');
 
 // 2. Co-op Overview (worlds list, Link Play, beta notice, navigation)
 {
@@ -341,6 +349,24 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   await tick();
   check(host.textContent.includes('demo-world-7f3k'), 'World page shows Server ID');
   check(host.textContent.includes('World backups') && host.textContent.includes('2'), 'World page shows backups count');
+  check(host.textContent.includes(expectedStamp) && !host.textContent.includes('2026-11-08 14:30:00'), 'World page formats backup date with shared formatter (V24)');
+  check(host.querySelector('#w-settings-sec')?.textContent.includes('For all your worlds'), 'World page labels Server settings block "For all your worlds" (E5)');
+  check(Boolean(host.querySelector('.world-share .acts [data-w-act="copy-sid"]')) && Boolean(host.querySelector('.world-share .acts [data-w-act="copy-share"]')), 'World page groups Copy ID and Copy details inside one .acts (V12)');
+
+  // E6: New ID confirms before changing Server ID (cancel keeps old ID, confirm generates new ID)
+  const oldSid = store.state.coop.host.server_id;
+  host.querySelector('[data-w-act="regen-sid"]')?.click();
+  await tick(20);
+  const sidDlg1 = bodyEl.querySelector('dialog.dlg');
+  check(Boolean(sidDlg1), 'New ID opens confirmation dialog (E6)');
+  sidDlg1?.querySelector('[data-answer=""]')?.click();
+  await tick(20);
+  check(store.state.coop.host.server_id === oldSid, 'Cancelling New ID keeps current Server ID (E6)');
+  host.querySelector('[data-w-act="regen-sid"]')?.click();
+  await tick(20);
+  bodyEl.querySelector('dialog.dlg [data-answer="ok"]')?.click();
+  await tick(40);
+  check(store.state.coop.host.server_id !== oldSid, 'Confirming New ID generates a new Server ID (E6)');
 
   // Own world is the bar's Play target -> page omits duplicate Start & Join
   check(!host.querySelector('[data-w-act="start-join"]'), 'World page omits Start & Join when bar Play already starts this world');
@@ -360,6 +386,29 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   check(recompia.primary(store.state, 'coop').label === 'Join world', 'Co-op primary switches to Join world while server ready');
   check(!host.querySelector('[data-w-act="join-local"]'), 'Running world page omits duplicate Join world when bar already shows Join world');
   check(!host.querySelector('#w-console-sec').hidden, 'Server console becomes visible when running');
+  check(host.querySelector('#w-settings-note')?.textContent.includes('Stop the world server first.') && host.querySelector('#w-settings-note')?.classList.contains('disabled-why'), 'Running world page shows visible disabled reason on Server settings (U8)');
+  check(!host.querySelector('#w-main-why').hidden && host.querySelector('#w-main-why').textContent.includes('Stop the world server first.'), 'Running world page shows visible disabled reason for disabled New ID (U8)');
+
+  // U8 on Co-op Overview: when one world is running and another own world exists, Worlds section shows visible disabled reason
+  {
+    const prevWorlds = store.state.coop.worlds;
+    store.patch({
+      coop: {
+        ...store.state.coop,
+        worlds: [...prevWorlds, { name: 'Second Island', path: 'D:/WorldServers/Second Island', has_save: true, game: '3.0.0' }],
+      },
+    }, 'coop');
+    const ovHost = fakeDocument.createElement('div');
+    bodyEl.appendChild(ovHost);
+    const ov = makeCtx();
+    const disposeOv = overviewMod.render(ovHost, ov.ctx);
+    await tick(20);
+    check(Boolean(ovHost.querySelector('.disabled-why')) && ovHost.querySelector('.disabled-why').textContent.includes('Stop the world server first.'), 'Co-op Overview shows visible disabled reason when another world is running (U8)');
+    disposeOv?.();
+    ov.cleanup();
+    ovHost.remove();
+    store.patch({ coop: { ...store.state.coop, worlds: prevWorlds } }, 'coop');
+  }
 
   // Send console command without losing input element
   const cmdInput = host.querySelector('#ws-cmd-input');
@@ -373,10 +422,19 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   await tick(20);
   check(host.textContent.includes('The world is not being saved.'), 'World page displays impossible-to-miss saveFails alert');
 
-  // Stop server
+  // E6: Stop server confirms before stopping (cancel keeps running, confirm stops)
   host.querySelector('[data-w-act="stop"]')?.click();
+  await tick(20);
+  const stopDlg1 = bodyEl.querySelector('dialog.dlg');
+  check(Boolean(stopDlg1), 'Stop server opens confirmation dialog (E6)');
+  stopDlg1?.querySelector('[data-answer=""]')?.click();
+  await tick(40);
+  check(store.state.coop.status.running === true, 'Cancelling Stop server keeps world server running (E6)');
+  host.querySelector('[data-w-act="stop"]')?.click();
+  await tick(20);
+  bodyEl.querySelector('dialog.dlg [data-answer="ok"]')?.click();
   await tick(80);
-  check(store.state.coop.status.running === false, 'Stop server stops world server');
+  check(store.state.coop.status.running === false, 'Confirming Stop server stops world server (E6)');
 
   // Back up now (stopped)
   const beforeBackups = (store.state.coop.backupsByWorld['D:/WorldServers/Demo World'] || []).length;
@@ -390,11 +448,35 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   host.remove();
 }
 
-// 5. Friend's world: hydrate, paste Copy details, validate, save
+// 4b. E25: Fresh world needing one-time setup puts Set up fresh world button inside the guide block (no "above")
+{
+  const prevWorlds = store.state.coop.worlds;
+  const freshWorlds = [{ name: 'Fresh Island', path: 'D:/WorldServers/Fresh Island', has_save: false, game: '3.0.0' }, ...prevWorlds];
+  const origWorldsApi = api.worldServerWorlds;
+  api.worldServerWorlds = async () => freshWorlds;
+  store.patch({ coop: { ...store.state.coop, worlds: freshWorlds } }, 'coop');
+  const host = fakeDocument.createElement('div');
+  bodyEl.appendChild(host);
+  const { ctx, cleanup } = makeCtx({ subpage: 'world', params: { path: 'D:/WorldServers/Fresh Island', name: 'Fresh Island' } });
+  const dispose = worldMod.render(host, ctx);
+  await tick();
+  const guideBlock = host.querySelector('#w-banners .prob');
+  check(Boolean(guideBlock?.querySelector('[data-w-act="init-world"]')), 'Fresh world guide puts Set up fresh world button inside the guide block (E25)');
+  check(guideBlock && !guideBlock.textContent.includes('above'), 'Fresh world guide text does not say "above" (E25)');
+  check(!host.querySelector('#w-main-acts [data-w-act="init-world"]'), 'Fresh world does not duplicate Set up fresh world in #w-main-acts (E25)');
+  dispose?.();
+  cleanup();
+  host.remove();
+  api.worldServerWorlds = origWorldsApi;
+  store.patch({ coop: { ...store.state.coop, worlds: prevWorlds } }, 'coop');
+}
+
+// 5. Friend's world: hydrate, paste Copy details, validate, save, unsaved guard (U14), remove copy (U15)
 {
   const host = fakeDocument.createElement('div');
   bodyEl.appendChild(host);
-  const { ctx, cleanup } = makeCtx({ subpage: 'world-friend', params: { id: 'srv-moss', name: 'Moss Hollow' } });
+  const helper = makeCtx({ subpage: 'world-friend', params: { id: 'srv-moss', name: 'Moss Hollow' } });
+  const { ctx, cleanup } = helper;
   const dispose = friendMod.render(host, ctx);
   await tick();
   check(host.querySelector('#wf-name').value === 'Moss Hollow', 'Friend page hydrates World name');
@@ -406,7 +488,10 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   coopStore.rememberLastWorld({ kind: 'own', path: 'D:/WorldServers/Demo World' });
   await tick(20);
 
-  // Paste Copy details into Server ID
+  // U14: clean form allows leaving immediately without prompting
+  check(Boolean(helper.leaveGuard) && (await helper.leaveGuard()) === true, 'Friend page allows leaving when clean (U14)');
+
+  // Paste Copy details into Server ID (makes form dirty)
   const sidInput = host.querySelector('#wf-sid');
   sidInput.dispatchEvent(new FakeEvent('paste', {
     bubbles: true,
@@ -416,10 +501,32 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   check(host.querySelector('#wf-relay').value === 'relay.example:47621', 'Pasting Copy details fills Relay');
   check(host.querySelector('#wf-pass').value === 'birch', 'Pasting Copy details fills Password');
 
-  // Save changes
+  // U14: leaving while dirty asks before discarding edits
+  const guardP1 = helper.leaveGuard();
+  await tick(10);
+  const unsavedDlg = bodyEl.querySelector('dialog.dlg');
+  check(Boolean(unsavedDlg) && unsavedDlg.textContent.includes('Unsaved changes'), 'Friend page asks before leaving with unsaved edits (U14)');
+  unsavedDlg?.querySelector('[data-answer=""]')?.click();
+  check((await guardP1) === false, 'Choosing Stay keeps user on Friend page (U14)');
+
+  // Save changes clears dirty state so leaving no longer prompts
   host.querySelector('[data-wf-act="save"]')?.click();
   await tick(50);
   check(store.state.coop.servers.find((s) => s.id === 'srv-moss')?.server_id === 'pine-cove-99', 'Friend page saves updated Server ID');
+  check((await helper.leaveGuard()) === true, 'Friend page allows leaving after Save changes (U14)');
+
+  // U15: Remove friend's world dialog explains what is forgotten and that the world stays
+  host.querySelector('[data-wf-act="remove"]')?.click();
+  await tick(15);
+  const rmDlg = bodyEl.querySelector('dialog.dlg');
+  check(
+    Boolean(rmDlg)
+      && rmDlg.textContent.includes('Remove Moss Hollow from your list?')
+      && rmDlg.textContent.includes('Its Server ID and password are forgotten. The world itself stays.'),
+    'Remove friend world dialog uses clear U15 wording',
+  );
+  rmDlg?.querySelector('[data-answer=""]')?.click();
+  await tick(15);
 
   dispose?.();
   cleanup();
@@ -444,17 +551,27 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   host.remove();
 }
 
-// 7. Join a world: validation, mode switch, add saved world
+// 7. Join a world: validation, draft kept across Escape/unmount (E22), mode switch, add saved world
 {
   const host = fakeDocument.createElement('div');
   bodyEl.appendChild(host);
   const { ctx, nav, cleanup } = makeCtx({ subpage: 'world-join' });
-  const dispose = joinMod.render(host, ctx);
+  let dispose = joinMod.render(host, ctx);
   await tick();
 
   // Empty Server ID -> inline error
   host.querySelector('[data-wj-act="save"]')?.click();
   check(!host.querySelector('#wj-err').hidden, 'Join page rejects empty Server ID with inline error');
+
+  // E22: half-filled join form survives Escape/unmount and remount
+  host.querySelector('#wj-sid').value = 'cedar-bay-42';
+  host.querySelector('#wj-sid').dispatchEvent(new FakeEvent('input', { bubbles: true }));
+  host.querySelector('#wj-name').value = 'Cedar Bay';
+  host.querySelector('#wj-name').dispatchEvent(new FakeEvent('input', { bubbles: true }));
+  dispose?.();
+  dispose = joinMod.render(host, ctx);
+  await tick();
+  check(host.querySelector('#wj-sid')?.value === 'cedar-bay-42' && host.querySelector('#wj-name')?.value === 'Cedar Bay', 'Join page keeps draft after leaving/remounting (E22)');
 
   // Direct mode
   host.querySelector('[data-seg="wj-mode"][data-value="direct"]')?.click();
@@ -466,6 +583,12 @@ check(shared.stoppedItselfBannerHtml({ running: false, exitCode: 75 }).includes(
   await tick(60);
   check(store.state.coop.servers.some((s) => s.name === 'LAN Island' && s.address === '192.0.2.50'), 'Join page adds Direct world to saved servers');
   check(nav.some((n) => n[0] === 'back'), 'Add world returns to Worlds overview');
+
+  // E22: draft is cleared once the world is added
+  dispose?.();
+  dispose = joinMod.render(host, ctx);
+  await tick();
+  check(host.querySelector('#wj-sid')?.value === '' && host.querySelector('#wj-name')?.value === '', 'Join page clears draft after world is added (E22)');
 
   dispose?.();
   cleanup();

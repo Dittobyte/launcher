@@ -29,6 +29,8 @@ export function render(host, ctx) {
   };
   let renderedMode = '';
   let formError = '';
+  let savedSnapshot = null;
+  let removed = false;
 
   host.innerHTML = `<div class="one">
     <div id="wf-banners"></div>
@@ -69,6 +71,18 @@ export function render(host, ctx) {
     return list.find((s) => s.id === serverIdParam) || null;
   }
 
+  function snapshotOf(f) {
+    return JSON.stringify({
+      mode: f.mode === 'direct' ? 'direct' : 'relay',
+      name: String(f.name ?? '').trim(),
+      address: String(f.address ?? '').trim(),
+      port: String(f.port ?? DEFAULT_PORT).trim(),
+      password: String(f.password ?? ''),
+      relay: String(f.relay ?? '').trim(),
+      server_id: String(f.server_id ?? '').trim(),
+    });
+  }
+
   function hydrateFromEntry(entry) {
     if (!entry) return;
     form = {
@@ -80,10 +94,42 @@ export function render(host, ctx) {
       relay: entry.relay || '',
       server_id: entry.server_id || '',
     };
+    savedSnapshot = snapshotOf(form);
     nameInputEl.value = form.name;
     const heading = host.closest?.('.page-host')?.querySelector?.('.subpage-head h2');
     if (heading && entry.name && heading.textContent !== entry.name) heading.textContent = entry.name;
     renderModeFields(true);
+  }
+
+  function isDirty() {
+    if (!initialized || removed || savedSnapshot === null) return false;
+    readInputs();
+    return snapshotOf(form) !== savedSnapshot;
+  }
+
+  async function saveCurrent({ quiet = false } = {}) {
+    const entry = buildValidatedEntry();
+    if (!entry) return null;
+    try {
+      await coopStore.saveFriend(entry, serverIdParam || null);
+      serverIdParam = entry.id;
+      savedSnapshot = snapshotOf({
+        mode: entryUsesRelay(entry) ? 'relay' : 'direct',
+        name: entry.name,
+        address: entry.address,
+        port: String(entry.port),
+        password: entry.password,
+        relay: entry.relay,
+        server_id: entry.server_id,
+      });
+      const heading = host.closest?.('.page-host')?.querySelector?.('.subpage-head h2');
+      if (heading) heading.textContent = entry.name;
+      if (!quiet) toast(t('World updated'), 'ok');
+      return entry;
+    } catch (err) {
+      toast(errText(err), 'error');
+      return null;
+    }
   }
 
   function readInputs() {
@@ -252,6 +298,10 @@ export function render(host, ctx) {
     if (!actBtn || actBtn.disabled) return;
     switch (actBtn.dataset.wfAct) {
       case 'join': {
+        if (isDirty()) {
+          const saved = await saveCurrent({ quiet: true });
+          if (!saved) return;
+        }
         if ((await ctx?.runBeforePlay?.()) === false) return;
         const entry = findEntry(coopStore.state);
         if (entry) await coopStore.joinFriend(entry);
@@ -265,31 +315,25 @@ export function render(host, ctx) {
         return;
       }
       case 'save': {
-        const entry = buildValidatedEntry();
-        if (!entry) return;
-        try {
-          await coopStore.saveFriend(entry, serverIdParam || null);
-          serverIdParam = entry.id;
-          const heading = host.closest?.('.page-host')?.querySelector?.('.subpage-head h2');
-          if (heading) heading.textContent = entry.name;
-          toast(t('World updated'), 'ok');
-        } catch (err) {
-          toast(errText(err), 'error');
-        }
+        await saveCurrent();
         return;
       }
       case 'remove': {
         const entry = findEntry(coopStore.state);
         if (!entry) return;
         const yes = await confirm({
-          title: t('Remove'),
-          body: entry.name,
+          title: t('Remove {name} from your list?', { name: entry.name }),
+          body: entryUsesRelay(entry)
+            ? t('Its Server ID and password are forgotten. The world itself stays.')
+            : t('Its address and password are forgotten. The world itself stays.'),
           ok: t('Remove'),
           danger: true,
+          focusCancel: true,
         });
         if (!yes) return;
         try {
           await coopStore.removeFriend(entry.id);
+          removed = true;
           ctx?.back?.();
         } catch (err) {
           toast(errText(err), 'error');
@@ -321,6 +365,21 @@ export function render(host, ctx) {
   host.addEventListener('click', onClick);
   host.addEventListener('paste', onPaste);
   host.addEventListener('change', onChange);
+  ctx?.beforeLeave?.(async () => {
+    if (!isDirty()) return true;
+    return confirm({
+      title: t('Unsaved changes'),
+      body: t('Leave without saving your changes to this world?'),
+      ok: t('Leave'),
+      cancel: t('Stay'),
+      danger: true,
+      focusCancel: true,
+    });
+  });
+  ctx?.beforePlay?.(async () => {
+    if (!isDirty()) return true;
+    return Boolean(await saveCurrent({ quiet: true }));
+  });
 
   const offStore = ctx?.on?.((s) => draw(s));
   coopStore.ensureLoaded().then(() => { if (alive) draw(ctx.state); });

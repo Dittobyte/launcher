@@ -5,6 +5,7 @@ import { fromBackend } from '../backend-text.js';
 import { t } from '../i18n.js';
 import { saveLogs } from '../log-bundle.js';
 import { REPORT_URL } from '../settings-schema.js';
+import { formatWhen } from '../saves-model.js';
 import { store } from '../store.js';
 import { button, confirm, errText, esc, icon, progress, toast } from '../ui/index.js';
 import { EXIT_STUCK, MAX_PLAYERS, isDisplayFailure } from '../world-server-model.js';
@@ -19,7 +20,8 @@ export function formatBytes(b) {
 export function formatBackupStamp(name) {
   const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(String(name ?? ''));
   if (!m) return String(name ?? '');
-  return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}`;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]));
+  return Number.isNaN(+d) ? String(name ?? '') : formatWhen(d);
 }
 
 export function folderName(path) {

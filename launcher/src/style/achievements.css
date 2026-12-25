@@ -78,10 +78,11 @@
 .ach-item {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
   gap: 2px 12px;
   padding: 10px 0;
   border-top: 1px solid var(--line);
-  align-items: center;
+  align-items: start;
 }
 
 .ach-pic {
@@ -130,6 +131,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding-top: 2px;
 }
 
 .ach-item.got .ach-status {

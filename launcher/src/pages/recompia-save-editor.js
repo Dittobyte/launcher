@@ -3,6 +3,7 @@
 // Write to the game (with before-edit backup first via Rust saveedit.rs), and leaving with unsaved changes.
 import '../style/saves.css';
 import { convertFileSrc } from '@tauri-apps/api/core';
+import { emit as tauriEmit } from '@tauri-apps/api/event';
 import frameCss from '../style/saves-editor-frame.css?inline';
 import fontCss from '@fontsource-variable/instrument-sans/wdth.css?url';
 import { api } from '../api.js';
@@ -11,7 +12,9 @@ import { store } from '../store.js';
 import {
   activeProfileName, isGameBusy, isPokoHexHtml, parseEditorFrameState, preparePercent,
 } from '../saves-model.js';
-import { button, confirm, errText, esc, problem, progress, toast } from '../ui/index.js';
+import { button, confirm, errCode, errText, esc, problem, progress, toast } from '../ui/index.js';
+
+const SAVE_CHANGED = 'save_changed';
 
 const FRAME = 'pokohex/index.html';
 const TOKENS = [...new Set([...frameCss.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))];
@@ -65,10 +68,20 @@ export async function render(el, ctx) {
   let frameObserver = null;
   let dirtyFlag = null;   // explicit boolean from pokohex.setDirty when hooked, else null (DOM-inferred)
   let editorState = { loaded: false, dirty: false, busy: false };
+  let openedFingerprint = '';
+  let saveChangedOnDisk = false;
+  let lastReportedDirty = false;
   let gameBusy = isGameBusy(ctx?.state ?? store.state);
   let profileName = '';
   let activeHost = null;
   let restoreConfirm = null;
+
+  const reportDirty = (dirty) => {
+    const next = Boolean(dirty);
+    if (next === lastReportedDirty) return;
+    lastReportedDirty = next;
+    Promise.resolve(tauriEmit('editor-dirty', { dirty: next })).catch(() => {});
+  };
 
   const clearConfirmBypass = () => {
     if (!restoreConfirm) return;
@@ -95,8 +108,21 @@ export async function render(el, ctx) {
     });
   };
 
+  const playGuard = async () => {
+    if (!editorState.dirty) return true;
+    return confirm({
+      title: t('Play with unsaved save edits?'),
+      body: t('You have unsaved changes in the save editor. Starting the game will not include them, and saving in the game will make them out of date.'),
+      ok: t('Play anyway'),
+      cancel: t('Cancel'),
+      danger: true,
+      focusCancel: true,
+    });
+  };
+
   const cleanup = () => {
     gone = true;
+    reportDirty(false);
     clearConfirmBypass();
     themeObserver?.disconnect();
     frameObserver?.disconnect();
@@ -110,6 +136,7 @@ export async function render(el, ctx) {
     window.addEventListener('beforeunload', onBeforeUnload);
   }
   ctx?.beforeLeave?.(leaveGuard);
+  ctx?.beforePlay?.(playGuard);
 
   // Load active profile name in parallel so the heading names whose save is being edited
   api.profilesList().then((p) => {
@@ -126,9 +153,21 @@ export async function render(el, ctx) {
   }
 
   function syncToolbar() {
+    reportDirty(editorState.dirty);
     const warnEl = el.querySelector('#ed-busy-warn');
     if (warnEl) {
       warnEl.hidden = !gameBusy;
+    }
+    const changedEl = el.querySelector('#ed-changed-warn');
+    if (changedEl) {
+      changedEl.hidden = !saveChangedOnDisk;
+    }
+    const reloadBtn = el.querySelector('#ed-reload-save');
+    if (reloadBtn) {
+      const off = editorState.busy || gameBusy;
+      const why = gameBusy ? t('The game must be closed.') : editorState.busy ? t('One moment') : '';
+      reloadBtn.disabled = off;
+      reloadBtn.title = off ? why : '';
     }
     const statusEl = el.querySelector('#ed-status');
     if (statusEl) {
@@ -270,6 +309,8 @@ export async function render(el, ctx) {
       try {
         const r = await api.saveEditRead();
         hostBridge.opened = r.bags ?? [];
+        openedFingerprint = r.fingerprint ?? '';
+        saveChangedOnDisk = false;
         dirtyFlag = false;
         editorState = { loaded: true, dirty: false, busy: false };
         syncToolbar();
@@ -279,11 +320,18 @@ export async function render(el, ctx) {
       }
     },
     async write(files) {
+      let written;
       try {
-        await api.saveEditWrite({ files });
+        written = await api.saveEditWrite({ files, fingerprint: openedFingerprint });
       } catch (e) {
+        if (errCode(e) === SAVE_CHANGED) {
+          saveChangedOnDisk = true;
+          syncToolbar();
+        }
         throw asError(e);
       }
+      if (written?.fingerprint) openedFingerprint = written.fingerprint;
+      saveChangedOnDisk = false;
       dirtyFlag = false;
       editorState = { loaded: true, dirty: false, busy: false };
       syncToolbar();
@@ -307,6 +355,15 @@ export async function render(el, ctx) {
         hidden: !gameBusy,
         title: t('The game must be closed.'),
         body: t('The game is running. Close it first, then edit the save.'),
+      })}
+      ${problem({
+        tone: 'warn',
+        role: 'alert',
+        id: 'ed-changed-warn',
+        hidden: !saveChangedOnDisk,
+        title: t('Your save changed on disk'),
+        body: t('Another change was saved since you opened this save. Nothing was written so your newer progress is kept.'),
+        actions: button(t('Reload save'), { variant: 'sm', icon: 'refresh-cw', id: 'ed-reload-save' }),
       })}
       <div class="ed-tools">
         <span class="ed-title" id="ed-title">${esc(profileName ? t('Edit save: {name}', { name: profileName }) : t('Save Editor'))}</span>
@@ -360,6 +417,21 @@ export async function render(el, ctx) {
         focusCancel: true,
       });
       if (!yes || gone) return;
+      triggerHostButton(frame, 0, { bypassConfirm: true });
+    });
+
+    el.querySelector('#ed-reload-save')?.addEventListener('click', async () => {
+      if (editorState.busy || gameBusy) return;
+      if (editorState.dirty) {
+        const yes = await confirm({
+          title: t('Reload the latest save?'),
+          body: t('Your unsaved edits in the editor will be lost. The latest save on disk will be loaded.'),
+          ok: t('Reload save'),
+          danger: true,
+          focusCancel: true,
+        });
+        if (!yes || gone) return;
+      }
       triggerHostButton(frame, 0, { bypassConfirm: true });
     });
 

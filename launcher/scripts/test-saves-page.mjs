@@ -464,9 +464,13 @@ check(model.importResultState({ files: 12, backup: null }).path === '', 'importR
 
 // ---- 2. Mock Tauri IPC + trace command order ----
 const { mockIPC } = await import('@tauri-apps/api/mocks');
+const { listen } = await import('@tauri-apps/api/event');
 const calls = [];
 let mockReady = false;
 let prepareShouldFail = false;
+let mockSaveFingerprint = 'fp-v1';
+let mockSaveChangedOnDisk = false;
+const editorDirtyEvents = [];
 let mockProfiles = { active: 'default', profiles: [{ id: 'default', name: 'Player', uid: '', nickname: 'Player', net_uid: '' }] };
 let mockPlayTimes = { default: 13104 };
 let mockPkp = { 'fs.save_dir': '', 'backup.interval_minutes': '0', 'backup.keep': '10' };
@@ -517,8 +521,13 @@ mockIPC((cmd, args) => {
       if (prepareShouldFail) throw 'Missing tools/pokohex';
       mockReady = true;
       return null;
-    case 'save_edit_read': return { files: [{ path: 'G00/CMNDAT.BIN', data: 'AA==' }], bags: [] };
-    case 'save_edit_write': return { files: args.files.length, safety: null };
+    case 'save_edit_read': return { files: [{ path: 'G00/CMNDAT.BIN', data: 'AA==' }], bags: [], fingerprint: mockSaveFingerprint };
+    case 'save_edit_write':
+      if (mockSaveChangedOnDisk || (args.fingerprint && args.fingerprint !== mockSaveFingerprint)) {
+        throw { code: 'save_changed', message: 'The save on disk changed since you opened it in the editor. Nothing was written. Reload the save to edit the latest version.' };
+      }
+      mockSaveFingerprint = 'fp-v2';
+      return { files: args.files.length, safety: null, fingerprint: mockSaveFingerprint };
     case 'world_server_worlds': return structuredClone(mockWorlds);
     case 'world_server_open_dir': return null;
     case 'saved_game_build': return '';
@@ -526,6 +535,10 @@ mockIPC((cmd, args) => {
     default: return null;
   }
 }, { shouldMockEvents: true });
+
+await listen('editor-dirty', (ev) => {
+  editorDirtyEvents.push(Boolean(ev.payload?.dirty));
+});
 
 const { store } = await import('../src/store.js');
 const savesPage = await import('../src/pages/recompia-saves.js');
@@ -718,10 +731,12 @@ function openDialogs() {
   const host2 = fakeDocument.createElement('div');
   fakeDocument.body.appendChild(host2);
   let guardFn = null;
+  let playGuardFn = null;
   const dispose2 = await editorPage.render(host2, {
     get state() { return store.state; },
     on: () => () => {},
     beforeLeave: (fn) => { guardFn = fn; return () => {}; },
+    beforePlay: (fn) => { playGuardFn = fn; return () => {}; },
   });
   await tick();
   check(host2.textContent.includes('Missing tools/pokohex') && !!host2.querySelector('#saveedit-retry'), 'Prepare error shows error and Try again button');
@@ -768,13 +783,29 @@ function openDialogs() {
   check(frameWin.pokohex.setDirty instanceof frameWin.Function, 'pokohex.setDirty remains an iframe-realm Function for Blazor');
   check(await guardFn() === true, 'Clean editor allows leaving without dialog');
 
-  // Mark dirty via PokoHex setDirty (which sets this.dirty)
+  // Mark dirty via PokoHex setDirty (which sets this.dirty) -> emits editor-dirty: true (X2)
+  editorDirtyEvents.length = 0;
   frameWin.pokohex.setDirty(true);
   await tick();
   check(frameWin.pokohex.dirty === true, 'pokohex.dirty reflects true after setDirty(true)');
+  check(editorDirtyEvents.at(-1) === true, 'X2: dirty transition emits editor-dirty: true');
   check(host2.querySelector('#ed-status').textContent === 'Unsaved changes', 'Toolbar displays Unsaved changes when dirty');
   check(!host2.querySelector('#ed-discard').disabled, 'Discard enabled when dirty');
   check(!host2.querySelector('#ed-write').disabled, 'Write to the game enabled when loaded');
+
+  // X3: beforePlay guard asks before launching with unsaved edits
+  check(typeof playGuardFn === 'function', 'X3: save editor registers ctx.beforePlay');
+  const playCancelPromise = playGuardFn();
+  await tick();
+  const playDlg = openDialogs()[0];
+  check(!!playDlg && playDlg.textContent.includes('Play with unsaved save edits?'), 'X3: beforePlay opens confirmation when dirty');
+  playDlg.querySelector('[data-answer=""]').click();
+  check((await playCancelPromise) === false, 'X3: cancelling beforePlay blocks Play');
+
+  const playAllowPromise = playGuardFn();
+  await tick();
+  openDialogs()[0].querySelector('[data-answer="ok"]').click();
+  check((await playAllowPromise) === true, 'X3: Play anyway allows Play');
 
   // Discard bypasses PokoHex confirm using an iframe-realm Function (no native confirm popup)
   let discardConfirmInRealm = false;
@@ -795,6 +826,8 @@ function openDialogs() {
   check(discardConfirmResult === true && !nativeConfirmCalled, 'Discard bypass returns true without calling native confirm');
   check(frameWin.confirm === origConfirm, 'Discard restores original iframe confirm after host read');
   check(frameWin.pokohex.dirty === false && host2.querySelector('#ed-status').textContent === 'No pending changes', 'Discard clears dirty state');
+  check(editorDirtyEvents.at(-1) === false, 'X2: clean transition emits editor-dirty: false');
+  check((await playGuardFn()) === true, 'X3: clean editor allows Play without dialog');
 
   // Mark dirty again to test leave guard
   frameWin.pokohex.setDirty(true);
@@ -813,15 +846,45 @@ function openDialogs() {
   openDialogs()[0].querySelector('[data-answer="ok"]').click();
   check((await leavePromise) === true, 'Confirming leave guard allows leaving');
 
-  // Write via host bridge clears dirty state and calls save_edit_write
+  // Write via host bridge sends fingerprint, clears dirty state, and updates stored fingerprint
   frameWin.pokohex.setDirty(true);
   const writeReply = await window.pokohexHost.write([{ path: 'G00/CMNDAT.BIN', data: 'AA==' }]);
   check(writeReply.includes('backup was made first'), 'pokohexHost.write confirms backup first');
-  check(calls.some((c) => c.cmd === 'save_edit_write'), 'pokohexHost.write calls save_edit_write');
+  const lastWrite = calls.filter((c) => c.cmd === 'save_edit_write').at(-1);
+  check(!!lastWrite && lastWrite.args.fingerprint === 'fp-v1', 'X3: pokohexHost.write passes opened fingerprint');
   check(host2.querySelector('#ed-status').textContent === 'No pending changes', 'Write clears dirty status');
   check(toastRoot.textContent.includes('Saves > Backups') && !toastRoot.textContent.includes('Settings > Saves > Backups'), 'Write toast directs user to Saves > Backups');
 
+  // X3: If save changed on disk, write refuses, shows #ed-changed-warn with Reload save, and stays dirty
+  mockSaveFingerprint = 'fp-newer-on-disk';
+  frameWin.pokohex.setDirty(true);
+  await tick();
+  let conflictErr = null;
+  try {
+    await window.pokohexHost.write([{ path: 'G00/CMNDAT.BIN', data: 'AA==' }]);
+  } catch (e) {
+    conflictErr = e;
+  }
+  check(!!conflictErr && conflictErr.message.includes('changed since you opened it'), 'X3: conflict rejects write with message');
+  check(!host2.querySelector('#ed-changed-warn').hidden, 'X3: save-changed warning banner becomes visible');
+  check(host2.querySelector('#ed-status').textContent === 'Unsaved changes', 'X3: failed write keeps dirty status');
+
+  // Clicking Reload save confirms (when dirty), reloads latest save, and clears warning
+  host2.querySelector('#ed-reload-save').click();
+  await tick();
+  const reloadDlg = openDialogs()[0];
+  check(!!reloadDlg && reloadDlg.textContent.includes('Reload the latest save?'), 'X3: Reload save confirms discarding unsaved edits');
+  reloadDlg.querySelector('[data-answer="ok"]').click();
+  await tick();
+  check(host2.querySelector('#ed-changed-warn').hidden, 'X3: reloading clears save-changed warning');
+  check(host2.querySelector('#ed-status').textContent === 'No pending changes', 'X3: reloading clears dirty state');
+
+  // Mark dirty before unmount to confirm cleanup resets editor-dirty: false (X2)
+  frameWin.pokohex.setDirty(true);
+  await tick();
+  check(editorDirtyEvents.at(-1) === true, 'X2: dirty before cleanup');
   dispose2();
+  check(editorDirtyEvents.at(-1) === false, 'X2: cleanup resets editor-dirty: false');
   check(!window.pokohexHost, 'Cleanup removes window.pokohexHost');
   host2.remove();
 }

@@ -49,6 +49,16 @@ pub fn job_running() -> bool {
     CREST.running()
 }
 
+/// Crest's Set up (`crest_prepare`) is currently running.
+pub fn preparing() -> bool {
+    CREST.running() && lock(&PREPARE).as_ref().is_some_and(PrepareProgress::running)
+}
+
+/// A Crest release download is currently running (not Set up).
+pub fn downloading() -> bool {
+    CREST.running() && !preparing()
+}
+
 fn forget_status() {
     *lock(&STATUS) = None;
 }
@@ -222,13 +232,28 @@ pub fn crest_prepare(app: AppHandle) -> Result<(), String> {
         return Err("Choose your game files for Crest first.".into());
     }
     let claim = CREST.claim().ok_or("Crest is busy downloading or setting up. Let it finish first.")?;
-    emit_prepare(&app, &PrepareProgress { state: "running".into(), pct: Some(0.0), ..Default::default() });
+    let mut taskbar = crate::window::TaskbarProgress::default();
+    let mut guard = crate::window::TaskbarGuard::new(app.clone());
+    let start = PrepareProgress { state: "running".into(), pct: Some(0.0), ..Default::default() };
+    if let Some(action) = taskbar.update_pct(start.running(), start.pct) {
+        crate::window::apply_taskbar(&app, action);
+    }
+    emit_prepare(&app, &start);
     std::thread::spawn(move || {
-        let end = crest_host::prepare(&install, &dump, CREST.cancel_flag(), &mut |p| emit_prepare(&app, p));
+        let mut on_progress = |p: &PrepareProgress| {
+            if let Some(action) = taskbar.update_pct(p.running(), p.pct) {
+                if action == crate::window::TaskbarAction::ClearAndNotify {
+                    guard.mark_cleared();
+                }
+                crate::window::apply_taskbar(&app, action);
+            }
+            emit_prepare(&app, p);
+        };
+        let end = crest_host::prepare(&install, &dump, CREST.cancel_flag(), &mut |p| on_progress(p));
         let end = end.unwrap_or_else(|e| PrepareProgress { state: "error".into(), kind: Some("setup".into()), message: e, pct: None });
         forget_status();
         drop(claim);
-        emit_prepare(&app, &end);
+        on_progress(&end);
     });
     Ok(())
 }

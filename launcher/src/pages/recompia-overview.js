@@ -566,7 +566,7 @@ export function render(host, ctx) {
     }
 
     if (meta.online !== null) {
-      rows.push(`<div class="facts-row"><dt>${esc(t('Online'))}</dt><dd class="facts-switch">
+      rows.push(`<div class="facts-row"><dt>${esc(t('Share that I am online'))}</dt><dd class="facts-switch">
         ${toggleSwitch('ov-online', meta.online, {
           label: t('Share that I am online'),
           cls: 'sm',

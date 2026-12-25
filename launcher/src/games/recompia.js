@@ -513,7 +513,7 @@ export const recompia = {
       out.push({
         id: 'shader-compact',
         icon: 'hard-drive',
-        text: t('Shader files can be packed to free {size}. Nothing is translated again.', { size: formatGb(compact.free) }),
+        text: t('Free up {size}. The game runs the same.', { size: formatGb(compact.free) }),
         actionLabel: t('Free up space'),
         action: () => askCompact(),
         onDismiss: () => rememberCompactDismiss(version),

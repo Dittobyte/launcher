@@ -156,7 +156,7 @@ export function preflightBlockBannerHtml(pre, flow, { canOpenSettings = true } =
   return problem({
     tone: 'danger',
     icon: 'triangle-alert',
-    title: t('Set up cannot start yet'),
+    title: t("Setup can't start yet"),
     bodyHtml: `<p class="problem-body">${esc(t('Your saves and game files were not changed.'))}</p>${failsHtml}`,
     actions: button(t('Check again'), { variant: 'sm', icon: 'refresh-cw', busy: flow.checkingPreflight, disabled: flow.checkingPreflight, attrs: { 'data-setup-act': 'recheck-preflight' } }),
   });

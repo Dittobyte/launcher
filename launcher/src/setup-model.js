@@ -216,8 +216,8 @@ export function preflightFixFor(check, { gentle = false, canOpenSettings = true 
 export function blockingReason(preflight) {
   if (!preflight?.blocked) return '';
   const first = (preflight.checks ?? []).find((c) => c.level === 'fail');
-  if (!first) return t('Set up cannot start yet');
-  return fromBackend(first.title) || fromBackend(first.detail) || t('Set up cannot start yet');
+  if (!first) return t("Setup can't start yet");
+  return fromBackend(first.title) || fromBackend(first.detail) || t("Setup can't start yet");
 }
 
 /** Heading for the `setup` view according to readiness kind and whether the player clicked Set up again. */

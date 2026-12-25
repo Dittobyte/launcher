@@ -74,7 +74,7 @@ async function passPreflight({ seenWarnings = [] } = {}) {
     return { go: true };
   }
   if (pre.blocked) {
-    await confirm({ title: t('Set up cannot start yet'), html: preflightList(pre), ok: t('Close'), alert: true });
+    await confirm({ title: t("Setup can't start yet"), html: preflightList(pre), ok: t('Close'), alert: true });
     return { go: false };
   }
   if (pre.warnings) {

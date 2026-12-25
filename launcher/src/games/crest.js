@@ -7,13 +7,14 @@ import { crestStore } from '../crest-store.js';
 import { busy, crestTask, heroAction, playable, updateAction } from '../crest-model.js';
 import { sizeLine, versionOf } from '../release-model.js';
 import * as overview from '../pages/crest-overview.js';
-import * as settings from '../pages/crest-settings-page.js';
+import * as notes from '../pages/crest-notes.js';
+import * as settings from '../pages/crest-settings.js';
 
-function runCrest(run) {
+function runCrest(run, ctx) {
   switch (run) {
     case 'play': return crestStore.play();
     case 'prepare': return crestStore.prepare();
-    case 'dump': return crestStore.chooseDump('folder');
+    case 'dump': return ctx?.openGame ? ctx.openGame('crest', { tab: 'overview' }) : crestStore.chooseDump('folder');
     case 'download': return crestStore.download();
     case 'check': return crestStore.refresh({ check: true });
     case 'retry': return crestStore.refresh({ refresh: true });
@@ -57,6 +58,7 @@ export const crest = {
   meta(s) {
     const c = s.crest;
     if (!c) return [this.kind];
+    if (!c.supported) return [this.kind, t('Not available')];
     const parts = [];
     const ver = c.host?.version || (c.installed?.tag ? versionOf(c.installed.tag) : '') || (c.latest?.tag ? versionOf(c.latest.tag) : '');
     if (ver) parts.push(ver);
@@ -78,6 +80,7 @@ export const crest = {
   status(s) {
     const c = s.crest;
     if (!c) return { text: t('Loading'), tone: 'normal' };
+    if (!c.supported) return { text: t('Not available'), tone: 'normal' };
     const tk = crestTask(c);
     if (tk) {
       const pct = tk.pct == null ? '' : ` ${tk.pct}%`;
@@ -89,8 +92,13 @@ export const crest = {
       return { text: ver ? `${t('Update')} ${ver}` : t('Update'), tone: 'update' };
     }
     if (playable(c)) return { text: t('Ready to play'), tone: 'normal' };
+    if (c.installed && !c.dump) return { text: t('Choose game files'), tone: 'normal' };
+    if (c.installed && c.host_error) return { text: t('Not ready'), tone: 'error' };
+    if (c.installed && c.host?.state === 'no_game') return { text: t('These game files will not work'), tone: 'error' };
     if (c.installed) return { text: t('Set up'), tone: 'normal' };
     if (c.release_error === 'not_public') return { text: t('Coming soon'), tone: 'normal' };
+    if (c.release_error) return { text: t('Offline'), tone: 'error' };
+    if (!c.latest) return { text: t('Not available yet'), tone: 'normal' };
     return { text: t('Not set up yet'), tone: 'new' };
   },
 
@@ -113,8 +121,9 @@ export const crest = {
       disabled: a.disabled || !!s.crestStarting,
       busy: a.busy || !!s.crestStarting,
       reason: a.hint || (a.disabled ? a.label : ''),
+      hideOnOverview: a.run === 'dump',
       play: a.run === 'play',
-      action: () => runCrest(a.run),
+      action: (ctx) => runCrest(a.run, ctx),
     };
   },
 
@@ -128,7 +137,7 @@ export const crest = {
       kind: 'update',
       disabled: !!s.crestStarting,
       reason: s.crestStarting ? t('One moment') : '',
-      action: () => runCrest(u.run),
+      action: (ctx) => runCrest(u.run, ctx),
     };
   },
 
@@ -139,5 +148,6 @@ export const crest = {
   overview,
   pages: {
     settings: { title: t('Settings'), mod: settings },
+    notes: { title: t('Releases'), parentTab: 'overview', mod: notes },
   },
 };

@@ -120,6 +120,10 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   flex: none;
 }
 
+.sws .dot.err {
+  background: var(--danger);
+}
+
 .sws.many .nm {
   display: none;
 }
@@ -408,6 +412,10 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   flex: none;
 }
 
+.ctl-actions > :empty {
+  display: none;
+}
+
 .ctl .btn.primary {
   min-width: 150px;
 }
@@ -453,6 +461,11 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   padding: 16px 0 12px;
   border-bottom: 1px solid var(--line);
   flex: none;
+}
+
+.subpage-head > .btn.quiet:first-child,
+.acts > .btn.quiet:first-child {
+  margin-inline-start: -13px;
 }
 
 .subpage-head h2 {
@@ -531,12 +544,12 @@ body.pad-nav .hints {
 
   .ctl {
     gap: 8px;
-    padding-right: 16px;
+    padding-right: var(--pad-x);
   }
 
   .nav {
     gap: 14px;
-    padding: 0 16px;
+    padding: 0 var(--pad-x);
   }
 
   .ctl-actions {

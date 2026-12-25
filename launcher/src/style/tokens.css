@@ -27,6 +27,7 @@
   --off: #7d5c71;
   --focus: #fbeef4;
   --danger: #ff7a8a;
+  --danger-on-card: #ffc7ce;
   --danger-bg: #361321;
   --danger-border: #ff7a8a80;
   --warn: #f0cc6e;
@@ -117,6 +118,11 @@ img {
 /* Common utilities */
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+.meta-dot {
+  display: inline-block;
+  margin-inline: 6px;
 }
 
 .dim {

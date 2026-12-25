@@ -115,6 +115,7 @@ export const store = {
     starting: false,      // a start click is on its way to Rust
     playError: null,      // last Play failure for Recompia (kept on Overview until next Play or dismissed)
     crashDismissed: false, // whether the current crash alert on Overview was dismissed
+    backupErrorDismissed: false, // whether the current backup failure alert on Overview was dismissed
     dragging: false,      // files are being dragged over the window
     dropped: null,        // the paths of the drop that fired why 'drop'
     loadError: null,
@@ -144,6 +145,10 @@ export const store = {
         const patch = { game: p };
         if (p?.state === 'running') patch.playError = null;
         if (p?.state !== 'exited' || p?.crashed) patch.crashDismissed = false;
+        if (p?.state === 'exited' && p?.backup_error) {
+          patch.backupErrorDismissed = false;
+          toast(recompiaSays(fromBackend(p.backup_error)), 'error');
+        }
         set(patch, 'game');
       }),
       on('setup-status', onSetupEvent),

@@ -16,7 +16,8 @@ check(modScope({ scope: 'host', gameplay: false }) === 'host' && modScope({ game
 check(scopeBadge({ scope: 'client', tags: ['camera'] }).text === 'Client only', 'camera tag is client-only');
 check(tagLabel('time') === 'Time' && tagLabel('future_tag') === 'future_tag', 'tag labels translate known and preserve unknown');
 check(texts({ ...mod, state: 'error' })[0] === 'Problem', 'a broken mod says so first');
-check(texts({ ...mod, needs_yes: false, locked: true })[0] === 'Locked', 'a locked mod says so');
+const lockedBadge = badges({ ...mod, needs_yes: false, locked: true })[0];
+check(lockedBadge?.text === 'Locked' && lockedBadge.kind === '' && lockedBadge.icon === 'lock', 'a locked mod has a neutral Locked badge with a lock icon');
 
 check(byLine(mod) === 'By A, B. Licence: MIT.', 'by line from the core');
 check(byLine({ authors: ['A', 'B'], license: '' }) === 'By A, B. Licence: not stated.', 'by line from the catalog, licence missing');

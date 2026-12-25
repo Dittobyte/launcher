@@ -127,11 +127,11 @@ export function scopeSummary(kind, scopes, scope) {
   return t('Editing mods for {name}. Unchanged mods follow Global defaults; this does not change the profile used by Play.', { name });
 }
 
-/** The small labels on an installed mod's row: [{ text, kind: '' | 'ok' | 'warn' | 'danger' }]. */
+/** The small labels on an installed mod's row: [{ text, kind: '' | 'ok' | 'warn' | 'danger', icon?: string }]. */
 export function badges(mod) {
   const out = [];
   if (mod.state === 'error') out.push({ text: t('Problem'), kind: 'danger' });
-  if (mod.locked) out.push({ text: t('Locked'), kind: 'ok' });
+  if (mod.locked) out.push({ text: t('Locked'), kind: '', icon: 'lock' });
   if (mod.needs_yes) out.push({ text: t('Not allowed yet'), kind: 'warn' });
   out.push(scopeBadge(mod));
   if (mod.network) out.push({ text: t('Goes online'), kind: '' });

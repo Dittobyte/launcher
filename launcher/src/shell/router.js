@@ -37,6 +37,7 @@ export function createRouter() {
     view: 'library',
     gameId: defaultGame().id,
     tab: 'overview',
+    params: {},
     subpage: null,
     launcherSection: '',
   };
@@ -74,7 +75,7 @@ export function createRouter() {
 
   function commit(next, { push = false, restore = false, animate = false, focusFallback = null } = {}) {
     captureCurrent();
-    if (push) history.push({ ...route, subpage: route.subpage ? { ...route.subpage } : null });
+    if (push) history.push({ ...route, params: { ...(route.params || {}) }, subpage: route.subpage ? { ...route.subpage } : null });
     route = next;
     transition(() => {
       notify({ restore, focusFallback });
@@ -137,7 +138,7 @@ export function createRouter() {
       history.length = 0;
       const fallback = `[data-focus-key="lib-open:${CSS.escape(route.gameId)}"]`;
       commit(
-        { view: 'library', gameId: route.gameId, tab: 'overview', subpage: null, launcherSection: '' },
+        { view: 'library', gameId: route.gameId, tab: 'overview', params: {}, subpage: null, launcherSection: '' },
         { restore, animate: true, focusFallback: fallback },
       );
     },
@@ -148,9 +149,11 @@ export function createRouter() {
       const validTabs = g.tabs(store.state, modes.get(g.id)).map((tb) => tb.id);
       let nextTab = tab;
       let nextSub = null;
+      let tabParams = params || {};
       if (subpage && g.pages?.[subpage]) {
-        nextSub = { id: subpage, params };
+        nextSub = { id: subpage, params: params || {} };
         nextTab = g.pages[subpage].parentTab || nextTab;
+        tabParams = {};
       }
       if (!validTabs.includes(nextTab)) nextTab = validTabs[0] || 'overview';
       if (remember) rememberLastGame(g.id);
@@ -158,19 +161,20 @@ export function createRouter() {
       const animate = route.view !== 'game' || route.gameId !== g.id;
       const push = !!nextSub;
       commit(
-        { view: 'game', gameId: g.id, tab: nextTab, subpage: nextSub, launcherSection: '' },
+        { view: 'game', gameId: g.id, tab: nextTab, params: tabParams, subpage: nextSub, launcherSection: '' },
         { push, animate },
       );
     },
 
-    openTab(tabId) {
+    openTab(tabId, params = {}) {
       if (route.view !== 'game') return;
       const g = getGame(route.gameId);
       if (!g) return;
       const validTabs = g.tabs(store.state, modes.get(g.id)).map((tb) => tb.id);
       if (!validTabs.includes(tabId)) return;
-      if (route.tab === tabId && !route.subpage) return;
-      commit({ ...route, tab: tabId, subpage: null }, { restore: false });
+      const nextParams = params || {};
+      if (route.tab === tabId && !route.subpage && JSON.stringify(route.params || {}) === JSON.stringify(nextParams)) return;
+      commit({ ...route, tab: tabId, params: nextParams, subpage: null }, { restore: false });
     },
 
     openSubpage(subpageId, params = {}) {
@@ -209,7 +213,7 @@ export function createRouter() {
         return true;
       }
       if (route.view === 'game' && route.tab !== 'overview') {
-        commit({ ...route, tab: 'overview', subpage: null }, { restore: true });
+        commit({ ...route, tab: 'overview', params: {}, subpage: null }, { restore: true });
         return true;
       }
       if (route.view === 'game') {

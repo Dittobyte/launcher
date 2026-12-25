@@ -29,7 +29,7 @@ export function mountGameView(host, router) {
       game,
       tab: route.tab,
       subpage: route.subpage?.id ?? null,
-      params: route.subpage?.params ?? {},
+      params: route.subpage ? (route.subpage.params ?? {}) : (route.params ?? {}),
       section: route.launcherSection || '',
       mode,
       get state() { return store.state; },
@@ -39,7 +39,7 @@ export function mountGameView(host, router) {
         leaving.push(off);
         return off;
       },
-      openTab: (tabId) => router.openTab(tabId),
+      openTab: (tabId, params = {}) => router.openTab(tabId, params),
       openSubpage: (subId, params = {}) => router.openSubpage(subId, params),
       openLauncher: (section = '') => router.openLauncher(section),
       openGame: (gameId, opts = {}) => router.openGame(gameId, opts),
@@ -52,7 +52,7 @@ export function mountGameView(host, router) {
         if (target === 'launcher') return router.openLauncher(opts.section || '');
         if (!game) return;
         if (target === 'home' || target === 'overview') return router.openTab('overview');
-        if (game.tabs(store.state, mode).some((tb) => tb.id === target)) return router.openTab(target);
+        if (game.tabs(store.state, mode).some((tb) => tb.id === target)) return router.openTab(target, opts);
         if (game.pages?.[target]) return router.openSubpage(target, opts);
       },
     };
@@ -198,10 +198,12 @@ export function mountGameView(host, router) {
         mountedKey = `game:${game.id}:${route.tab}:${route.subpage.id}:${mode ?? ''}:${JSON.stringify(route.subpage.params || {})}`;
       } else if (route.tab === 'overview') {
         mod = game.overview;
-        mountedKey = `game:${game.id}:overview:${mode ?? ''}`;
+        const tabP = Object.keys(route.params || {}).length ? `:${JSON.stringify(route.params)}` : '';
+        mountedKey = `game:${game.id}:overview:${mode ?? ''}${tabP}`;
       } else {
         mod = game.pages?.[route.tab]?.mod ?? null;
-        mountedKey = `game:${game.id}:${route.tab}:${mode ?? ''}`;
+        const tabP = Object.keys(route.params || {}).length ? `:${JSON.stringify(route.params)}` : '';
+        mountedKey = `game:${game.id}:${route.tab}:${mode ?? ''}${tabP}`;
       }
     }
 
@@ -263,9 +265,10 @@ export function mountGameView(host, router) {
     patchGameBar(game, state, route);
 
     const mode = router.modeOf(game.id);
+    const tabP = Object.keys(route.params || {}).length ? `:${JSON.stringify(route.params)}` : '';
     const key = route.subpage
       ? `game:${game.id}:${route.tab}:${route.subpage.id}:${mode ?? ''}:${JSON.stringify(route.subpage.params || {})}`
-      : `game:${game.id}:${route.tab}:${mode ?? ''}`;
+      : `game:${game.id}:${route.tab}:${mode ?? ''}${tabP}`;
 
     if (mountedKey !== key) {
       mountPage(game, route, meta);

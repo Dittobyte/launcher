@@ -111,7 +111,6 @@ function renderReleaseSection(g, spec) {
       : `<p class="dim">${esc(target.name || ver)}</p>`}
     <div class="acts">
       ${showUpdateOffer ? button(t('Update and play'), { variant: 'sm', icon: 'play', attrs: { 'data-game-act': 'update-and-play', 'data-focus-key': 'ov-update-and-play' } }) : ''}
-      ${showUpdateOffer ? button(t('Update'), { variant: 'sm', icon: 'download', attrs: { 'data-game-act': 'download', 'data-focus-key': 'ov-update-only' } }) : ''}
       ${button(t('Releases'), { variant: 'sm', attrs: { 'data-subpage': spec.notesSubpage || 'notes', 'data-focus-key': 'ov-notes' } })}
     </div>
   </section>`;

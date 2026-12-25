@@ -503,7 +503,7 @@ await tick();
 // 2. RECOMPIA: UPDATE AND PLAY + PLAY WHEN IT'S DONE (Update & Shader packing)
 // =========================================================================
 check(!!host.querySelector('[data-ov="update-and-play"]'), 'Update offer shows Update and play button');
-check(!!host.querySelector('[data-ov="install-update"]'), 'Update offer keeps Update alone button');
+check(!host.querySelector('[data-ov="install-update"]'), 'Update offer omits duplicate Update button (kept in game bar)');
 check(recompia.secondary(store.state)?.label?.includes('Update'), 'Game bar keeps Update alone button');
 
 // Click Update and play -> calls install_update({ playAfter: true }) and shows switch ON beside update progress
@@ -674,7 +674,8 @@ ctx = makeCtx(zonith);
 dispose = zonithOverview.render(host, ctx);
 await tick(40);
 check(!!host.querySelector('[data-game-act="update-and-play"]'), 'Zonith update offer shows Update and play');
-check(!!host.querySelector('[data-game-act="download"]'), 'Zonith update offer keeps Update alone');
+check(!host.querySelector('[data-game-act="download"]'), 'Zonith update offer omits duplicate Update button');
+check(zonith.secondary(store.state)?.label?.includes('Update'), 'Zonith game bar keeps Update button');
 await emit('zonith-game', { state: 'exited', code: -1073741819 });
 await tick();
 check(zonith.hasCrash(store.state) === true, 'Zonith records abnormal exit as crash');
@@ -692,6 +693,8 @@ ctx = makeCtx(crest);
 dispose = crestOverview.render(host, ctx);
 await tick(40);
 check(!!host.querySelector('[data-game-act="update-and-play"]'), 'Crest update offer shows Update and play');
+check(!host.querySelector('[data-game-act="download"]'), 'Crest update offer omits duplicate Update button');
+check(crest.secondary(store.state)?.label?.includes('Update'), 'Crest game bar keeps Update button');
 await emit('crest-game', { state: 'exited', code: 4, message: 'AVX2 required.', setup: true });
 await tick();
 check(crest.hasCrash(store.state) === true, 'Crest records crash');

@@ -194,6 +194,10 @@
   overflow-wrap: anywhere;
 }
 
+.facts dl:has(.facts-link) dd:not(:has(.facts-link, .facts-select)):not(.facts-switch) {
+  padding-inline-end: 19px;
+}
+
 .facts-link {
   display: inline-flex;
   align-items: center;

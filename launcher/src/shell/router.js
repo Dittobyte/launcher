@@ -32,6 +32,8 @@ export function createRouter() {
   const listeners = new Set();
   const modes = new Map();   // gameId -> mode id
   const history = [];
+  let leaveGuard = null;     // optional () => boolean | Promise<boolean> registered by active page
+  let guarding = false;
 
   let route = {
     view: 'library',
@@ -45,6 +47,27 @@ export function createRouter() {
   const notify = (meta = {}) => {
     for (const fn of [...listeners]) fn(route, meta);
   };
+
+  function runGuarded(action) {
+    if (!leaveGuard) return action();
+    if (guarding) return true;
+    const guard = leaveGuard;
+    guarding = true;
+    Promise.resolve()
+      .then(() => guard())
+      .then((allow) => {
+        guarding = false;
+        if (allow !== false) {
+          if (leaveGuard === guard) leaveGuard = null;
+          action();
+        }
+      })
+      .catch((e) => {
+        guarding = false;
+        console.error(e);
+      });
+    return true;
+  }
 
   function captureCurrent() {
     const key = routeKey(route);
@@ -107,12 +130,21 @@ export function createRouter() {
       return ensureMode(g);
     },
 
+    setLeaveGuard(fn) {
+      leaveGuard = typeof fn === 'function' ? fn : null;
+      return () => {
+        if (leaveGuard === fn) leaveGuard = null;
+      };
+    },
+
     setMode(gameId, modeId) {
       const g = getGame(gameId);
       if (!g?.modes?.some((m) => m.id === modeId)) return;
       if (modes.get(gameId) === modeId) return;
-      modes.set(gameId, modeId);
-      notify({ modeChanged: true });
+      runGuarded(() => {
+        modes.set(gameId, modeId);
+        notify({ modeChanged: true });
+      });
     },
 
     subscribe(fn) {
@@ -134,12 +166,14 @@ export function createRouter() {
 
     openLibrary({ restore = true } = {}) {
       if (route.view === 'library') return;
-      history.length = 0;
-      const fallback = `[data-focus-key="lib-open:${CSS.escape(route.gameId)}"]`;
-      commit(
-        { view: 'library', gameId: route.gameId, tab: 'overview', subpage: null, launcherSection: '' },
-        { restore, animate: true, focusFallback: fallback },
-      );
+      runGuarded(() => {
+        history.length = 0;
+        const fallback = `[data-focus-key="lib-open:${CSS.escape(route.gameId)}"]`;
+        commit(
+          { view: 'library', gameId: route.gameId, tab: 'overview', subpage: null, launcherSection: '' },
+          { restore, animate: true, focusFallback: fallback },
+        );
+      });
     },
 
     openGame(gameId, { tab = 'overview', subpage = null, params = {}, remember = false } = {}) {
@@ -153,14 +187,17 @@ export function createRouter() {
         nextTab = g.pages[subpage].parentTab || nextTab;
       }
       if (!validTabs.includes(nextTab)) nextTab = validTabs[0] || 'overview';
-      if (remember) rememberLastGame(g.id);
-      else lastGameId = g.id;
-      const animate = route.view !== 'game' || route.gameId !== g.id;
-      const push = !!nextSub;
-      commit(
-        { view: 'game', gameId: g.id, tab: nextTab, subpage: nextSub, launcherSection: '' },
-        { push, animate },
-      );
+      if (route.view === 'game' && route.gameId === g.id && route.tab === nextTab && !route.subpage && !nextSub) return;
+      runGuarded(() => {
+        if (remember) rememberLastGame(g.id);
+        else lastGameId = g.id;
+        const animate = route.view !== 'game' || route.gameId !== g.id;
+        const push = !!nextSub;
+        commit(
+          { view: 'game', gameId: g.id, tab: nextTab, subpage: nextSub, launcherSection: '' },
+          { push, animate },
+        );
+      });
     },
 
     openTab(tabId) {
@@ -170,7 +207,9 @@ export function createRouter() {
       const validTabs = g.tabs(store.state, modes.get(g.id)).map((tb) => tb.id);
       if (!validTabs.includes(tabId)) return;
       if (route.tab === tabId && !route.subpage) return;
-      commit({ ...route, tab: tabId, subpage: null }, { restore: false });
+      runGuarded(() => {
+        commit({ ...route, tab: tabId, subpage: null }, { restore: false });
+      });
     },
 
     openSubpage(subpageId, params = {}) {
@@ -179,38 +218,48 @@ export function createRouter() {
       const entry = g?.pages?.[subpageId];
       if (!entry) return;
       const parentTab = entry.parentTab || route.tab;
-      commit(
-        { ...route, tab: parentTab, subpage: { id: subpageId, params } },
-        { push: true },
-      );
+      runGuarded(() => {
+        commit(
+          { ...route, tab: parentTab, subpage: { id: subpageId, params } },
+          { push: true },
+        );
+      });
     },
 
     openLauncher(section = '') {
       if (route.view === 'launcher' && route.launcherSection === section) return;
-      commit(
-        { ...route, view: 'launcher', subpage: null, launcherSection: section },
-        { push: route.view !== 'launcher', animate: true },
-      );
+      runGuarded(() => {
+        commit(
+          { ...route, view: 'launcher', subpage: null, launcherSection: section },
+          { push: route.view !== 'launcher', animate: true },
+        );
+      });
     },
 
     back() {
       if (route.view === 'game' && route.subpage) {
-        const prev = history.pop();
-        const target = prev && prev.view === 'game' && prev.gameId === route.gameId
-          ? prev
-          : { ...route, subpage: null };
-        commit(target, { restore: true });
-        return true;
+        return runGuarded(() => {
+          const prev = history.pop();
+          const target = prev && prev.view === 'game' && prev.gameId === route.gameId
+            ? prev
+            : { ...route, subpage: null };
+          commit(target, { restore: true });
+          return true;
+        });
       }
       if (route.view === 'launcher') {
-        const prev = history.pop();
-        if (prev) commit(prev, { restore: true, animate: true });
-        else router.openLibrary({ restore: true });
-        return true;
+        return runGuarded(() => {
+          const prev = history.pop();
+          if (prev) commit(prev, { restore: true, animate: true });
+          else router.openLibrary({ restore: true });
+          return true;
+        });
       }
       if (route.view === 'game' && route.tab !== 'overview') {
-        commit({ ...route, tab: 'overview', subpage: null }, { restore: true });
-        return true;
+        return runGuarded(() => {
+          commit({ ...route, tab: 'overview', subpage: null }, { restore: true });
+          return true;
+        });
       }
       if (route.view === 'game') {
         router.openLibrary({ restore: true });

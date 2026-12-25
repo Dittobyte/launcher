@@ -113,3 +113,5 @@ New functions, in this order of worth:
 5. **Backups from the start.** A copy of the save is made when the game closes unless the player switched backups off.
 6. **Find anything.** Ctrl+K, or the search button in the top bar: games, pages, settings and common actions by name, in the player's language and in English.
 7. **Activity.** Everything that runs or ended since the launcher started, with its result and the button that belongs to it, one press from the top bar.
+8. **Updates always arrive** (owner). The launcher looks for updates while it stays open, not only at start; a check that fails is visible and tried again; a new launcher never shows an old page; and there is always a way
+   to update, however old the version. Nothing restarts or installs by itself while a game, setup or server runs.

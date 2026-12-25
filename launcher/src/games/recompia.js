@@ -5,7 +5,7 @@ import heroUrl from '../art/recompia-hero.webp';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
-import { canUpdate, gamePhase, primaryAction } from '../action.js';
+import { canUpdate, gamePhase, primaryAction, setupOverallPct } from '../action.js';
 import { parseReleaseName } from '../markdown.js';
 import { englishFor } from '../find-model.js';
 import { builtInExtras, recompiaGroups, savesLinks } from '../settings-places.js';
@@ -193,15 +193,16 @@ export const recompia = {
 
   primary(s, mode) {
     if (s.setup?.progress?.state === 'running') {
+      const pct = setupOverallPct(s.setup.progress);
       return {
-        label: t('Pause'),
-        icon: 'pause',
+        label: pct == null ? t('Setting up') : t('Setting up {pct}%', { pct }),
+        icon: 'loader-circle',
         disabled: false,
-        busy: false,
+        busy: true,
         hideOnOverview: true,
         hideOnSubpage: 'setup',
         play: false,
-        action: () => store.pauseSetup(),
+        action: (ctx) => ctx?.openGame?.('recompia', { tab: 'overview' }),
       };
     }
     const a = primaryAction(s);
@@ -353,7 +354,9 @@ export const recompia = {
           play: false,
           action: (ctx) => ctx.openGame('recompia', { tab: 'settings', params: { row: 'game_dir' } }),
         };
-      case 'setup':
+      case 'setup': {
+        const isContinue = s.app?.readiness?.kind === 'resume'
+          || (s.app?.readiness?.kind === 'setup' && ['cancelled', 'error'].includes(s.setup?.progress?.state));
         return {
           label: a.label,
           icon: a.icon,
@@ -363,8 +366,11 @@ export const recompia = {
           hideOnSubpage: 'setup',
           play: false,
           install: true,
-          action: (ctx) => (ctx?.openGame ? ctx.openGame('recompia', { tab: 'overview' }) : store.startSetup()),
+          action: (ctx) => (isContinue
+            ? store.startSetup()
+            : (ctx?.openGame ? ctx.openGame('recompia', { tab: 'overview' }) : store.startSetup())),
         };
+      }
       case 'refresh':
         return {
           label: a.label,

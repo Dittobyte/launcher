@@ -179,11 +179,15 @@ export function renderGameOverview(host, ctx, spec) {
     const actsEl = liveEl.querySelector('#ov-task-acts');
     if (actsEl) {
       const jobKey = tk.pwdJobKey || '';
+      const cancelAct = tk.cancelAct || '';
       const swId = jobKey ? `ov-pwd-${jobKey.replace(/[^a-z0-9]/gi, '-')}` : '';
       const existingSw = swId ? actsEl.querySelector(`#${swId}`) : null;
-      if (actsEl.dataset.actKey !== jobKey) {
-        actsEl.dataset.actKey = jobKey;
-        patchHtml(actsEl, jobKey ? playWhenDoneSwitchHtml(jobKey, swId) : '');
+      const actKey = `${jobKey}:${cancelAct}`;
+      if (actsEl.dataset.actKey !== actKey) {
+        actsEl.dataset.actKey = actKey;
+        const html = (jobKey ? playWhenDoneSwitchHtml(jobKey, swId) : '')
+          + (cancelAct ? button(t('Cancel'), { variant: 'sm', icon: 'x', attrs: { 'data-game-act': cancelAct } }) : '');
+        patchHtml(actsEl, html);
       } else if (existingSw) {
         existingSw.setAttribute('aria-checked', isPlayWhenDone(jobKey) ? 'true' : 'false');
       }

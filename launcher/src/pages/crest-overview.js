@@ -70,6 +70,7 @@ function taskInfo(c) {
       pct,
       message: c.prepare.message || t('Setting up Crest'),
       pwdJobKey: 'crest:prepare',
+      cancelAct: 'cancel',
       steps: hostSteps(c) || { items: [t('Install'), t('Choose game files'), t('Set up')], current: 2 },
     };
   }

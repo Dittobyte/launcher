@@ -5,7 +5,7 @@ import { api } from '../api.js';
 import { language, t } from '../i18n.js';
 import { LOOKS } from '../games.js';
 import { crestStore } from '../crest-store.js';
-import { busy, crestTask, fieldsOf, heroAction, playable, textOf, updateAction } from '../crest-model.js';
+import { busy, crestTask, downloading, fieldsOf, heroAction, playable, preparing, textOf, updateAction } from '../crest-model.js';
 import { sizeLine, versionOf } from '../release-model.js';
 import { errText, toast } from '../ui/index.js';
 import * as overview from '../pages/crest-overview.js';
@@ -116,7 +116,19 @@ export const crest = {
 
   primary(s) {
     const c = s.crest;
-    if (busy(c)) {
+    if (preparing(c)) {
+      const pct = c.prepare.pct == null ? null : Math.max(0, Math.min(100, Math.round(c.prepare.pct)));
+      return {
+        label: pct == null ? t('Setting up') : t('Setting up {pct}%', { pct }),
+        icon: 'loader-circle',
+        disabled: false,
+        busy: true,
+        hideOnOverview: true,
+        play: false,
+        action: (ctx) => ctx?.openGame?.('crest', { tab: 'overview' }),
+      };
+    }
+    if (downloading(c)) {
       return {
         label: t('Cancel'),
         icon: 'x',

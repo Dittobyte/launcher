@@ -360,6 +360,7 @@ const check = (ok, msg) => {
 };
 
 let openedTab = '';
+let openedTabParams = null;
 function makeCtx(params = {}) {
   const offs = [];
   return {
@@ -369,7 +370,7 @@ function makeCtx(params = {}) {
     params,
     get state() { return store.state; },
     on(fn) { const off = store.subscribe(fn); offs.push(off); return off; },
-    openTab(id) { openedTab = id; },
+    openTab(id, p = {}) { openedTab = id; openedTabParams = p; },
     openSubpage() {},
     cleanup() { offs.forEach((f) => f()); },
   };
@@ -378,14 +379,16 @@ function makeCtx(params = {}) {
 const host = fakeDocument.createElement('div');
 bodyEl.appendChild(host);
 
-// 1. First run (no_files): tall header, single column, bar primary hidden, typing path validates & transitions to setup-check
+// 1. First run (no_files): tall header, single column, bar primary hidden, folder guidance + time/space (U11/E10/E11)
 let ctx = makeCtx();
 let dispose = overviewMod.render(host, ctx);
-await tick();
+await tick(60);
 check(!recompia.slimHeader(store.state), 'first-run keeps tall header');
 check(recompia.primary(store.state).hideOnOverview === true, 'first-run hides duplicate bar button');
 check(host.querySelector('#ov-layout')?.className === 'one', 'not-ready Overview uses .one layout');
 check(host.textContent.includes('Choose your game files'), 'first-run shows Choose your game files');
+check(host.textContent.includes('Game_v3.0.0') && host.textContent.includes('base/'), 'E11/U11: first-run explains which folder to pick with an example');
+check(host.querySelector('#setup-choose-fact')?.textContent.includes('2 hours') && host.querySelector('#setup-choose-fact')?.textContent.includes('14 GB'), 'U11/E10: first-run shows real setup time and preflight space');
 
 // Click "Enter a path", submit a bad path -> shows bad-files + slim header + What was found
 host.querySelector('[data-setup-act="type"]')?.click();
@@ -409,6 +412,9 @@ check(host.textContent.includes('Set up the game'), 'valid path moves to setup v
 check(host.textContent.includes('Update 3.0.0') && host.textContent.includes('Will be used'), 'shows chosen update verdict');
 check(host.textContent.includes('Base game') && host.textContent.includes('Not needed'), 'shows unneeded base verdict');
 check(host.textContent.includes('Add-on content: 1 found'), 'shows found DLC count');
+check(!host.querySelector('.files')?.textContent.includes('0100F4300BF2D001'), 'U9: hides raw hex DLC id from main files list');
+check(host.querySelector('#setup-details')?.textContent.includes('0100F4300BF2D001'), 'U9: keeps raw hex DLC id under Show details');
+check(host.innerHTML.indexOf('setup-primary-slot') < host.innerHTML.indexOf('rows files'), 'V19: setup action row appears above the file list');
 check(host.textContent.includes('About 2 hours. Needs 14 GB free.'), 'shows space and time estimate');
 check(recompia.slimHeader(store.state), 'setup-check uses slim header');
 check(recompia.primary(store.state).hideOnOverview === true, 'setup-check hides duplicate Set up in bar');
@@ -432,7 +438,7 @@ host.querySelector('[data-setup-act="dlc"]')?.click();
 await tick();
 check(calls.some(([c]) => c === 'import_dlc'), 'Add DLC calls import_dlc');
 
-// 2. Preflight block: shows blocking check, Must be fixed tag, fix button, disables primary Set up
+// 2. Preflight block: shows blocking check inside problem banner (V2), U19 copy, danger tag/icon (V16), fix opens Files > game_dir (U3/E7)
 mockPreflight = {
   checks: [
     { id: 'disk', level: 'fail', title: 'Not enough disk space', detail: 'Needs 36 GB free, 11 GB free.' },
@@ -442,13 +448,16 @@ mockPreflight = {
 };
 host.querySelector('#setup-opt-small')?.click(); // triggers preflight refresh
 await tick(60);
-check(host.textContent.includes('Set up cannot start yet'), 'preflight-block shows problem banner');
-check(host.textContent.includes('Not enough disk space') && host.textContent.includes('Must be fixed'), 'preflight-block shows blocking check and tag');
+const blockBanner = host.querySelector('#setup-preflight-banner .problem.danger');
+check(!!blockBanner && blockBanner.textContent.includes('Set up cannot start yet'), 'V3: preflight-block uses unified danger problem block');
+check(blockBanner?.textContent.includes('Setup can start when the items below are fixed.'), 'U19: preflight-block says Setup can start when the items below are fixed.');
+check(blockBanner?.querySelector('.setup-block-fails')?.textContent.includes('Not enough disk space') && blockBanner?.querySelector('.setup-block-fails')?.textContent.includes('Needs 36 GB free'), 'V2: failed check name and detail appear inside the preflight-block banner');
+check(!!host.querySelector('.setup-check-icon.fail') && !!host.querySelector('.tag.danger'), 'V16: failed preflight icon and Must be fixed tag use danger colour');
 check(host.querySelector('#setup-primary-btn')?.disabled === true, 'preflight-block disables Set up button');
 host.querySelector('[data-setup-act="open-settings"]')?.click();
-check(openedTab === 'settings', 'disk fix button opens Settings tab');
+check(openedTab === 'settings' && openedTabParams?.row === 'game_dir', 'U3/E7: disk fix button opens Settings directly to game_dir row');
 
-// 3. Preflight warn: shows warnings and fix buttons
+// 3. Preflight warn: shows warnings, fix buttons, and skips duplicate warning dialog (E17)
 mockPreflight = {
   checks: [
     { id: 'disk', level: 'ok', title: 'Disk space', detail: '112 GB free' },
@@ -462,20 +471,27 @@ check(host.textContent.includes('Windows Security is scanning the game folder'),
 check(host.querySelector('#setup-primary-btn')?.disabled === false, 'preflight-warn keeps Set up enabled');
 host.querySelector('[data-setup-act="open-game-dir"]')?.click();
 check(calls.some(([c]) => c === 'open_game_dir'), 'AV fix button calls open_game_dir');
+const startCallsBefore = calls.filter(([c]) => c === 'start_setup').length;
+host.querySelector('#setup-primary-btn')?.click();
+await tick(60);
+check(!fakeDocument.querySelector('dialog[open]'), 'E17: clicking Set up skips duplicate warning dialog when page already shows the same warnings');
+check(calls.filter(([c]) => c === 'start_setup').length === startCallsBefore + 1, 'E17: setup starts immediately without second warning prompt');
 
-// 4. Running setup: patches in place without losing focus on Pause button
-store.patch({ setup: { ...mockSetupStatus, progress: { state: 'running', phase: 'compile', done: 100, total: 284, message: 'Compiling: 100 of 284' } } }, 'setup');
+// 4. Running setup: patches in place without losing focus on Pause button, Pause beside pct (E20), plain lift text (U9)
+store.patch({ setup: { ...mockSetupStatus, progress: { state: 'running', phase: 'lift', done: 100, total: 280000, message: 'Translating the game code: main (1 of 4), working out the flags' } } }, 'setup');
 await tick();
 check(host.textContent.includes('Setting up'), 'running shows Setting up');
 const pauseBtn = host.querySelector('#setup-pause-btn');
-check(!!pauseBtn, 'running shows Pause button');
+check(!!pauseBtn && !!pauseBtn.closest('.setup-pc-row')?.querySelector('#setup-pct'), 'E20: Pause button sits beside percentage in .setup-pc-row');
+check(!host.querySelector('#setup-msg')?.textContent.includes('working out the flags'), 'U9: running lift progress hides technical jargon from headline');
+check(host.querySelector('#setup-raw-msg')?.textContent.includes('working out the flags'), 'U9: raw lift text available under Show details');
 pauseBtn.focus();
 store.patch({ setup: { ...mockSetupStatus, progress: { state: 'running', phase: 'compile', done: 142, total: 284, message: 'Compiling: 142 of 284' } } }, 'setup');
 await tick();
 check(host.querySelector('#setup-pause-btn') === pauseBtn && fakeDocument.activeElement === pauseBtn, 'running ticks keep Pause button node and focus');
 check(host.querySelector('#setup-msg')?.textContent === 'Compiling: 142 of 284', 'running tick patches message in place');
 
-// 5. Paused and Error states
+// 5. Paused and Error states (U9 plain error summary + os error 112 under Show details)
 store.patch({
   app: { ...store.state.app, readiness: { kind: 'resume', detail: 'Setup has not finished.' } },
   setup: { ...mockSetupStatus, progress: { state: 'cancelled', phase: 'compile', done: 142, total: 284, message: 'Paused.' } },
@@ -484,10 +500,12 @@ await tick();
 check(host.textContent.includes('Setup paused') && host.textContent.includes('Finished work is kept.'), 'paused shows paused screen');
 
 store.patch({
-  setup: { ...mockSetupStatus, progress: { state: 'error', phase: 'translate', done: 0, total: 0, message: 'Disk is full.' } },
+  setup: { ...mockSetupStatus, progress: { state: 'error', phase: 'translate', done: 0, total: 0, message: 'unique.tsv could not be read: The disk is full. (os error 112)' } },
 }, 'setup');
 await tick();
-check(host.textContent.includes('Setup stopped') && host.textContent.includes('Disk is full.'), 'error shows problem block and error message');
+check(host.textContent.includes('Setup stopped'), 'error shows problem block');
+check(!host.querySelector('.problem-body')?.textContent.includes('os error 112'), 'U9: setup error shows plain sentence first without os error 112');
+check(host.querySelector('.tech-details-pre')?.textContent.includes('os error 112'), 'U9: raw os error 112 tucked under Show details');
 
 // 6. Rebuild, retranslate, rebase, mixed_release, no_exe, api-down
 for (const [kind, expectText] of [
@@ -529,6 +547,29 @@ host.querySelector('[data-setup-act="not-again"]')?.click();
 await tick();
 check(host.textContent.includes('Ready to play'), 'Cancel returns from Set up again');
 
+dispose();
+ctx.cleanup();
+
+// 8. Ready Overview checks: U10/E13 notices above body, U16 Last backup None turn on, U9/E19 crash & running plain text
+ctx = makeCtx();
+dispose = overviewMod.render(host, ctx);
+await tick(60);
+check(host.innerHTML.indexOf('id="ov-notices"') < host.innerHTML.indexOf('id="ov-body"'), 'U10/E13: #ov-notices renders above #ov-body');
+const backupFact = host.querySelector('[data-focus-key="fact-saves"]');
+check(!!backupFact && backupFact.textContent.includes('None, turn on') && backupFact.dataset.openTab === 'saves', 'U16: At a glance always shows Last backup with None, turn on linking to Saves');
+
+store.patch({ game: { state: 'running', code: null, crashed: false, files: [], message: 'pkp.exe started (process 18244)' } }, 'game');
+await tick(20);
+check(!host.querySelector('#ov-body').textContent.includes('18244') && !host.querySelector('#ov-body .problem'), 'U9/E26: a game that simply runs shows no banner and no process number');
+
+
+store.patch({ game: { state: 'exited', code: -1073741819, crashed: true, files: [{ name: 'pkp_crash.txt', fresh: true }], message: 'pkp.exe exited with code -1073741819 (0xC0000005).' } }, 'game');
+await tick(20);
+const crashBody = host.querySelector('#ov-alerts .problem-body')?.textContent || '';
+check(crashBody.includes('last in-game save') && crashBody.includes('Saves') && !crashBody.includes('0xC0000005'), 'U9/E19: crash block leads with plain save/backup info, not hex code');
+check(host.querySelector('#ov-alerts .tech-details-pre')?.textContent.includes('0xC0000005'), 'U9/E19: crash exit code is under Show details');
+
+store.patch({ game: { state: 'idle', code: null, crashed: false, files: [], message: '' } }, 'game');
 dispose();
 ctx.cleanup();
 

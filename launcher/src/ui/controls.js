@@ -234,6 +234,64 @@ export function patchHtml(node, html, { fallback = null } = {}) {
   return true;
 }
 
+/**
+ * Unified problem / status block (tones: 'danger' | 'warn' | 'warning' | 'info' | 'ok').
+ * Shows what happened, what it means for player data, optional expandable raw details, and actions.
+ */
+export function problem(opts = {}) {
+  const {
+    tone = 'danger',
+    title = '',
+    body = '',
+    bodyHtml = '',
+    details = '',
+    detailsLabel = '',
+    actions = '',
+    dismiss = null,
+    icon: iconName = '',
+    iconSpin = false,
+    role = '',
+    headingTag = 'h2',
+    id = '',
+    cls = '',
+    hidden = false,
+    attrs = {},
+  } = opts;
+  const normTone = tone === 'warning' ? 'warn' : tone;
+  const defaultIcon = normTone === 'warn'
+    ? 'triangle-alert'
+    : normTone === 'info'
+      ? 'info'
+      : normTone === 'ok'
+        ? 'circle-check'
+        : 'circle-alert';
+  const ic = icon(iconName || defaultIcon, iconSpin ? 'spin' : '');
+  const ariaRole = role || (normTone === 'danger' ? 'alert' : 'status');
+  const tag = headingTag === 'h3' ? 'h3' : 'h2';
+  const classes = ['problem', normTone, cls].filter(Boolean).join(' ');
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  const hiddenAttr = hidden ? ' hidden' : '';
+  const dismissBtn = dismiss
+    ? iconButton('x', dismiss.label || t('Dismiss'), { variant: 'quiet', attrs: dismiss.attrs || {} })
+    : '';
+  const headHtml = title
+    ? `<div class="problem-head"><${tag}>${esc(title)}</${tag}>${dismissBtn}</div>`
+    : '';
+  const bodyBlock = bodyHtml
+    ? bodyHtml
+    : body
+      ? `<p class="problem-body${title ? '' : ' problem-solo'}">${esc(body)}</p>`
+      : '';
+  const detailsBlock = details
+    ? `<details class="tech-details"><summary>${icon('chevron-right')}<span>${esc(detailsLabel || t('Show details'))}</span></summary><pre class="tech-details-pre selectable">${esc(details)}</pre></details>`
+    : '';
+  const actionsBlock = actions ? `<div class="acts">${actions}</div>` : '';
+  return `<div class="${classes}" role="${esc(ariaRole)}"${idAttr}${hiddenAttr}${attrsOf(attrs)}>
+    <span class="problem-ic" aria-hidden="true">${ic}</span>
+    <div class="problem-content">${headHtml}${bodyBlock}${detailsBlock}${actionsBlock}</div>
+  </div>`;
+}
+
 // Keep every slider's visual fill and output synced globally
 if (typeof document !== 'undefined') {
   document.addEventListener('input', (e) => {

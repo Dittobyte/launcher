@@ -652,7 +652,7 @@ export const SECTIONS = [
         rows: [
           {
             id: 'backup_note', type: 'note',
-            note: () => ({ text: t('Copies your save every few minutes while you play, so you can go back if a bug stops your progress. It is off until you pick a time. A copy is also made when the game closes. Restoring needs the game closed, and your current save is copied first.') }),
+            note: () => ({ text: t('Copies your save every few minutes while you play, so you can go back if a bug stops your progress. It is off until you pick a time. While this is on, a copy is also made when the game closes. Restoring needs the game closed, and your current save is copied first.') }),
           },
           {
             id: 'backup_minutes', label: t('Back up automatically'), type: 'select', at: pkp('backup', 'interval_minutes'), def: '0',

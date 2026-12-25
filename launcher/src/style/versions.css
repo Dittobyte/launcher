@@ -45,7 +45,7 @@
 
 .ver-note-line {
   margin-top: 10px;
-  font-size: 14px;
+  font-size: var(--text-detail);
   color: var(--dim);
   max-width: 68ch;
   line-height: 1.5;
@@ -105,7 +105,7 @@
 
 .ver-foot {
   margin-top: 16px;
-  font-size: 14px;
+  font-size: var(--text-detail);
   color: var(--dim);
   max-width: 68ch;
 }
@@ -132,7 +132,7 @@
 }
 
 .ver-tick span {
-  font-size: 14px;
+  font-size: var(--text-body);
   color: var(--ink);
   line-height: 1.45;
 }
@@ -142,7 +142,7 @@
   max-width: 68ch;
   overflow-wrap: anywhere;
   line-height: 1.6;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .md > * + * {
@@ -155,13 +155,13 @@
 
 .md h3 {
   margin-top: 18px;
-  font-size: 16px;
+  font-size: var(--text-section);
   font-weight: 700;
 }
 
 .md h4 {
   margin-top: 14px;
-  font-size: 15px;
+  font-size: var(--text-body);
   font-weight: 600;
 }
 

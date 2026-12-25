@@ -11,7 +11,7 @@ import { createBackupHandlers, renderBackupListHtml, renderBackupSettingsHtml } 
 import {
   createFolderImportHandlers, renderImportHtml, saveFolderShellHtml, syncSaveFolderInput,
 } from './saves-folder-import.js';
-import { button, errText, esc, icon, patchHtml, row, select, toast } from '../ui/index.js';
+import { button, errText, esc, icon, patchHtml, problem, row, select, toast } from '../ui/index.js';
 
 const SAVE_DIR_DEBOUNCE_MS = 600;
 const SAVED_SHOW_MS = 1400;
@@ -24,7 +24,7 @@ function renderCoopSaves(host, ctx) {
 
   host.innerHTML = `<div class="one">
     <section>
-      <h2>${esc(t('Saves'))}</h2>
+      <h2 class="page-title">${esc(t('Saves'))}</h2>
       <p class="saves-note">${esc(t('Your single-player saves are not changed: co-op worlds are kept apart, and a world made from a save uses a copy.'))}</p>
       <p class="saves-note">${esc(t('Each co-op world keeps its own save and backups on its page under Worlds. Switch to Solo for your single-player saves, backups, import and Save Editor.'))}</p>
       <div class="acts">
@@ -60,7 +60,7 @@ function renderCoopSaves(host, ctx) {
     patchHtml(joinEl, joinHtml);
 
     const errHtml = loadError
-      ? `<div class="alert-block saves-banner" role="alert"><div class="alert-head">${icon('circle-x')}<h2>${esc(t('Worlds'))}</h2></div><p class="alert-detail selectable">${esc(loadError)}</p></div>`
+      ? problem({ tone: 'danger', icon: 'circle-x', title: t('Worlds'), body: loadError, cls: 'saves-banner' })
       : '';
     const worldsHtml = worlds.length
       ? `<div class="rows saves-wrap-rows">${worlds.map((w) => {
@@ -158,25 +158,25 @@ export async function render(host, ctx) {
 
   host.innerHTML = `<div class="one">
     <div id="saves-busy-banner"></div>
-    <section>
+    <section id="saves-sec-profiles">
       <div class="saves-sec-head">
-        <h2>${esc(t('Saves'))}</h2>
+        <h2 class="page-title">${esc(t('Saves'))}</h2>
         <span class="saves-saved" id="saves-saved" role="status"></span>
       </div>
       <div id="saves-profiles"></div>
     </section>
-    <section>
+    <section id="saves-sec-backups">
       <h2>${esc(t('Backups'))}</h2>
-      <p class="saves-note">${esc(t('Copies your save every few minutes while you play, so you can go back if a bug stops your progress. It is off until you pick a time. A copy is also made when the game closes. Restoring needs the game closed, and your current save is copied first.'))}</p>
+      <p class="saves-note">${esc(t('Copies your save every few minutes while you play, so you can go back if a bug stops your progress. It is off until you pick a time. While this is on, a copy is also made when the game closes. Restoring needs the game closed, and your current save is copied first.'))}</p>
       <div id="saves-backup-settings"></div>
       <div id="saves-backup-list"></div>
     </section>
-    <section>
+    <section id="saves-sec-folder">
       <h2>${esc(t('Save folder'))}</h2>
       <div id="saves-folder-host"></div>
       <p class="saves-note">${esc(t('Changes apply next time the game starts'))}</p>
     </section>
-    <section>
+    <section id="saves-sec-import">
       <h2>${esc(t('Import a save'))}</h2>
       <div id="saves-import"></div>
     </section>
@@ -203,7 +203,12 @@ export async function render(host, ctx) {
   function draw() {
     if (!alive) return;
     const busyHtml = st.gameBusy
-      ? `<div class="alert-block info saves-banner" role="status"><div class="alert-head">${icon('info')}<h2>${esc(t('Changes apply next time the game starts'))}</h2></div><p class="alert-detail">${esc(t('The game must be closed.'))}</p></div>`
+      ? problem({
+          tone: 'info',
+          title: t('Close the game to change saves.'),
+          body: t('Switch profiles, restore backups, and import saves after closing the game. Save folder changes apply next time the game starts.'),
+          cls: 'saves-banner',
+        })
       : '';
     patchHtml(busyEl, busyHtml);
     patchHtml(profilesEl, renderProfilesHtml(st));
@@ -416,6 +421,20 @@ export async function render(host, ctx) {
       draw();
     }).catch((e) => console.warn('save_sources', e)),
   ]);
+
+  if (alive && (ctx?.params?.section || ctx?.params?.row)) {
+    const secId = ctx.params.section ? `saves-sec-${ctx.params.section}` : '';
+    const secEl = secId ? host.querySelector(`#${secId}`) : null;
+    const rowCtl = ctx.params.row ? host.querySelector(`#${ctx.params.row}`) : null;
+    const target = (rowCtl && !rowCtl.disabled ? rowCtl : null)
+      || secEl?.querySelector('select:not(:disabled), input:not(:disabled), button:not(:disabled)')
+      || secEl;
+    if (secEl) secEl.scrollIntoView({ block: 'nearest' });
+    if (target) {
+      if (target === secEl) secEl.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    }
+  }
 
   return () => {
     alive = false;

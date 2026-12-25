@@ -326,7 +326,7 @@ export function handleCommonWorldClick(target, ctx, coopStore) {
       coopStore.stopServer();
       return true;
     case 'open-language':
-      ctx?.openTab?.('settings');
+      ctx?.openTab?.('settings', { row: 'game_language' });
       return true;
     default:
       return false;

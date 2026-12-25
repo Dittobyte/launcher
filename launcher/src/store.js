@@ -51,8 +51,9 @@ function preflightList(pre) {
   return `<ul class="modal-list">${rows.join('')}</ul>`;
 }
 
-/** preflight, shown in one dialog from wherever setup was started. All fine starts at once; warnings can be passed, a failed check cannot. */
-async function passPreflight() {
+/** preflight, shown in one dialog from wherever setup was started. All fine starts at once; warnings can be passed, a failed check cannot.
+ *  When the setup page already showed every warning in `seenWarnings`, skip the duplicate warning dialog. */
+async function passPreflight({ seenWarnings = [] } = {}) {
   let pre;
   try {
     pre = await api.preflight();
@@ -65,6 +66,12 @@ async function passPreflight() {
     return { go: false };
   }
   if (pre.warnings) {
+    const warnIds = (pre.checks ?? []).filter((c) => c.level === 'warn').map((c) => c.id);
+    const seen = new Set(seenWarnings);
+    const alreadyShown = warnIds.length > 0 && warnIds.every((id) => seen.has(id));
+    if (alreadyShown) {
+      return { go: true, gentle: pre.suggest_gentle || undefined };
+    }
     const go = await confirm({ title: t('Check these before you start'), html: preflightList(pre), ok: t('Set up anyway') });
     return { go, gentle: pre.suggest_gentle || undefined };
   }
@@ -346,12 +353,12 @@ export const store = {
 
   /** Runs setup through preflight. gentle: undefined keeps the saved choice. Resolves true when setup started.
    *  coop: the player asks for the co-op programs too (the Co-op page). */
-  async startSetup({ gentle, coop } = {}) {
+  async startSetup({ gentle, coop, seenWarnings = [] } = {}) {
     const s = store.state;
     if (s.starting || s.setup?.progress?.state === 'running') return false;
     set({ starting: true }, 'task');
     try {
-      const pass = await passPreflight();
+      const pass = await passPreflight({ seenWarnings });
       if (!pass.go) return false;
       await api.startSetup({ gentle: gentle ?? pass.gentle, coop });
       const setup = await api.setupStatus().catch(() => null);

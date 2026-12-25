@@ -3,7 +3,7 @@ import { num, t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
 import { store } from '../store.js';
 import {
-  button, esc, icon, progress, segmented, select, slider, textField, toggleSwitch,
+  button, esc, icon, problem, progress, segmented, select, slider, textField, toggleSwitch,
 } from '../ui/index.js';
 import {
   customStart, isAvailable, isEnabled, isVisible, optionsFor, readAll, shownChoice,
@@ -191,13 +191,22 @@ function noteRow(r, e) {
   </div>`;
 }
 
+function infoDisabledReason(r, e) {
+  const actions = actionsOf(r, e);
+  if (!actions.length) return '';
+  const disabled = actions.filter((a) => a.disabled);
+  if (!disabled.length) return '';
+  return actionDisabledReason(disabled[0], e);
+}
+
 function renderRow(st, r, values, e) {
   if (r.type === 'note') return noteRow(r, e);
   if (r.type === 'glyphs') return rowWrap(r, 'set-glyphrow', glyphsControl(r, values, e));
   if (r.type === 'keycap') return rowWrap(r, '', `<kbd class="set-key">${esc(r.key)}</kbd>`);
   if (r.type === 'info') {
     const below = extraProgressHtml(r, e);
-    return rowWrap(r, 'set-info', infoControl(r, e), { below });
+    const reason = infoDisabledReason(r, e);
+    return rowWrap(r, 'set-info', infoControl(r, e), { reason, below });
   }
   const off = !isEnabled(r, st.src, e);
   const reason = off ? fieldDisabledReason(r, st.src, e) : '';
@@ -209,7 +218,12 @@ function renderRow(st, r, values, e) {
 function bannerHtml(st, groupObj, values, e) {
   const parts = [];
   if (st.writeError) {
-    parts.push(`<div class="set-banner danger" role="alert" data-banner="err">${icon('circle-x')}<span>${esc(st.writeError)}</span></div>`);
+    parts.push(problem({
+      tone: 'danger',
+      icon: 'circle-x',
+      body: st.writeError,
+      attrs: { 'data-banner': 'err' },
+    }));
   }
   const waiting = groupObj
     ? groupObj.subgroups.some((sg) => sg.rows.filter((r) => isVisible(r, values, e)).some((r) => r.at && !isAvailable(r, st.src) && r.id !== 'game_clock'))
@@ -220,11 +234,17 @@ function bannerHtml(st, groupObj, values, e) {
     : noExe
       ? fromBackend(store.state.app.readiness.detail)
       : e.gameBusy
-        ? t('Changes apply next time the game starts')
+        ? (groupObj?.id === 'files'
+            ? t('The game is running. Close it to run setup, repair, or shader changes. Other changes apply next time the game starts.')
+            : t('Changes apply next time the game starts'))
         : '';
   if (text) {
     const warn = noExe && !waiting;
-    parts.push(`<div class="set-banner ${warn ? 'warn' : 'info'}" role="status" data-banner="${esc(text)}">${icon(warn ? 'triangle-alert' : 'info')}<span>${esc(text)}</span></div>`);
+    parts.push(problem({
+      tone: warn ? 'warn' : 'info',
+      body: text,
+      attrs: { 'data-banner': text },
+    }));
   }
   return parts.join('');
 }
@@ -250,13 +270,25 @@ function searchExtraRow(extra) {
   </div>`;
 }
 
-/** Renders either the active Settings group or cross-group search results (including built-in extras). */
+function searchSavesRow(item) {
+  return `<div class="row set-extra-row" data-row="saves:${esc(item.id)}">
+    <div class="row-text">
+      <span class="row-label">${esc(item.label)}</span>
+      <small class="row-detail">${esc(item.detail)}</small>
+    </div>
+    <div class="row-control">
+      ${button(t('Open'), { variant: 'sm', icon: 'chevron-right', attrs: { 'data-open-saves': item.section, 'data-open-saves-row': item.id } })}
+    </div>
+  </div>`;
+}
+
+/** Renders either the active Settings group or cross-group search results (including built-in extras and Saves links). */
 export function settingsBodyHtml(st, e) {
   const values = readAll(st.src);
   const q = st.query.trim();
 
   if (q) {
-    const { groups, extras } = searchSettings(q, values, e);
+    const { groups, extras, saves } = searchSettings(q, values, e);
     const out = [bannerHtml(st, null, values, e)];
     for (const g of groups) {
       for (const sg of g.subgroups) {
@@ -264,13 +296,19 @@ export function settingsBodyHtml(st, e) {
         out.push(subgroupHtml(st, heading, sg.rows, values, e));
       }
     }
+    if (saves.length) {
+      out.push(`<div class="set-group">
+        <h3 class="set-subhead">${esc(t('Saves'))}</h3>
+        <div class="rows">${saves.map(searchSavesRow).join('')}</div>
+      </div>`);
+    }
     if (extras.length) {
       out.push(`<div class="set-group">
         <h3 class="set-subhead">${esc(`${t('Mods')} · ${t('Built in')}`)}</h3>
         <div class="rows">${extras.map(searchExtraRow).join('')}</div>
       </div>`);
     }
-    if (!groups.length && !extras.length) {
+    if (!groups.length && !extras.length && !saves.length) {
       out.push(`<p class="dim set-empty" data-row="empty">${esc(t('Nothing matches "{query}".', { query: q }))}</p>`);
     }
     return out.join('');

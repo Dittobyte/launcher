@@ -560,6 +560,8 @@ function openDialogs() {
   check(host.textContent.includes('Player') && host.textContent.includes('3 h 38 min'), 'Solo renders active profile and play time');
   check(host.textContent.includes('Automatic') && host.textContent.includes('17.0 MB'), 'Solo renders backup list entry');
   check(host.textContent.includes('Eden'), 'Solo renders found save source');
+  check(host.textContent.includes('While this is on, a copy is also made when the game closes.'), 'E4: Saves backup note clarifies on-close copy only happens while backups are on');
+  check(!!host.querySelector('h2.page-title'), 'V18: Saves page heading uses .page-title');
 
   // Add a profile
   host.querySelector('[data-act="profile-new"]').click();
@@ -642,16 +644,35 @@ function openDialogs() {
   await tick();
   check(openedSub === 'save-editor', 'Save Editor button opens save-editor sub-page');
 
-  // Game running disables destructive controls
+  // Game running disables destructive controls and shows visible per-section disabled reasons (U8)
   store.patch({ game: { state: 'running', message: 'pkp.exe' } }, 'game');
   for (const fn of subs) fn(store.state, 'game');
   await tick();
   check(host.querySelector('[data-act="backup-restore"]').disabled === true, 'Restore disabled while game runs');
   check(host.querySelector('[data-act="import-source"]').disabled === true, 'Import disabled while game runs');
+  check(host.querySelector('#saves-profiles .disabled-why')?.textContent.includes('Close the game'), 'U8: Profiles section shows visible disabled reason while game runs');
+  check(host.querySelector('#saves-backup-list .disabled-why')?.textContent.includes('Close the game'), 'U8: Backups section shows visible disabled reason while game runs');
+  check(host.querySelector('#saves-import .disabled-why')?.textContent.includes('Close the game'), 'U8: Import section shows visible disabled reason while game runs');
   store.patch({ game: { state: 'idle', message: '' } }, 'game');
 
   dispose();
   host.remove();
+
+  // E23: deep-linking to Saves backups section focuses #backup_minutes
+  const hostJump = fakeDocument.createElement('div');
+  fakeDocument.body.appendChild(hostJump);
+  const disposeJump = await savesPage.render(hostJump, {
+    mode: 'solo',
+    params: { section: 'backups', row: 'backup_minutes' },
+    get state() { return store.state; },
+    on: () => () => {},
+    openSubpage: () => {},
+    openTab: () => {},
+  });
+  await tick();
+  check(fakeDocument.activeElement?.id === 'backup_minutes', 'E23: deep-link to Saves backups focuses #backup_minutes');
+  disposeJump();
+  hostJump.remove();
 }
 
 // ---- 4. Recompia Saves (Co-op mode) ----

@@ -12,7 +12,7 @@
 .mods-sec-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px 16px;
   margin-bottom: 2px;
@@ -23,7 +23,7 @@
 }
 
 .mods-lead {
-  font-size: 13px;
+  font-size: var(--text-detail);
   max-width: 72ch;
   margin-bottom: 6px;
 }
@@ -32,7 +32,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: 14px;
+  font-size: var(--text-detail);
 }
 
 .mods-saved {
@@ -79,7 +79,7 @@
 }
 
 .mods-empty p {
-  font-size: 14px;
+  font-size: var(--text-body);
   margin-top: 2px;
 }
 
@@ -192,7 +192,7 @@
 }
 
 .mod-msg .alert-head {
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 500;
 }
 
@@ -203,7 +203,7 @@
 }
 
 .mod-detail-text {
-  font-size: 14px;
+  font-size: var(--text-body);
   max-width: 72ch;
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -430,7 +430,7 @@
 }
 
 .mod-dlg-sub {
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 700;
   margin-top: 4px;
 }

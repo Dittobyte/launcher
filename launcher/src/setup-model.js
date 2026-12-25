@@ -127,6 +127,58 @@ export function estimateText(s, view, { gentle = false, needBytes = null } = {})
   return parts.join(' ');
 }
 
+/** First-setup summary line (time from old setup page + real space from preflight). */
+export function firstSetupInfoText(needBytes = null) {
+  if (needBytes > 0) {
+    return t('First setup takes about 2 hours and needs about {size} GB free.', { size: Math.ceil(needBytes / GB) });
+  }
+  return t('First setup takes about 2 hours.');
+}
+
+/** Blocking preflight checks (level === 'fail') to surface directly inside the preflight-block problem banner. */
+export function failedPreflightChecks(preflight) {
+  return (preflight?.checks ?? []).filter((c) => c.level === 'fail');
+}
+
+/** Plain-language summary for a running setup progress tick, keeping raw technical details for Show details. */
+export function plainSetupProgress(p) {
+  const raw = fromBackend(p?.message) || '';
+  const phase = p?.phase || '';
+  if (phase === 'lift') {
+    const countMatch = /\((\d+\s+of\s+\d+)\)/i.exec(raw);
+    const text = countMatch
+      ? t('Preparing the game code ({count})…', { count: countMatch[1] })
+      : t('Preparing the game code…');
+    return { text, raw: raw && raw !== text ? raw : '' };
+  }
+  if (phase === 'link') {
+    const text = t('Finishing the game build…');
+    return { text, raw: raw && raw !== text ? raw : '' };
+  }
+  if (phase === 'finish') {
+    const text = t('Cleaning up temporary build files…');
+    return { text, raw: raw && raw !== text ? raw : '' };
+  }
+  return { text: raw, raw: '' };
+}
+
+/** Plain-language explanation for a setup failure, tucking OS/path error text under Show details. */
+export function plainSetupError(message) {
+  const raw = fromBackend(message) || '';
+  const low = raw.toLowerCase();
+  let summary = '';
+  if (/disk is full|no space left|os error 112|enospc/.test(low)) {
+    summary = t('Setup stopped because the drive ran out of free space. Free some space or move the game folder, then try again.');
+  } else if (/access is denied|permission denied|os error 5|os error 13|read-only/.test(low)) {
+    summary = t('Setup could not write to the game folder. Check antivirus or folder permissions, then try again.');
+  } else if (/not found|cannot find|no such file|missing:/.test(low)) {
+    summary = t('A required setup file was missing or could not be read. Check the game folder and try again.');
+  } else {
+    summary = t('Setup stopped before it could finish. Try again, or open the setup log to see what happened.');
+  }
+  return { summary, raw };
+}
+
 /** Sorts preflight checks so blocking failures come first, then warnings, then passing checks. */
 export function sortPreflightChecks(checks = []) {
   const rank = { fail: 0, warn: 1, ok: 2 };

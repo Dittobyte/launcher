@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { IMPORT_FACTS } from '../settings-schema.js';
 import { defaultSaveDir, importResultState, saveSettingsValues } from '../saves-model.js';
-import { button, confirm, errText, esc, icon, textField, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, problem, textField, toast } from '../ui/index.js';
 
 /** Static markup for the Save folder control (mounted once so typing never loses focus). */
 export function saveFolderShellHtml(st) {
@@ -34,7 +34,7 @@ export function syncSaveFolderInput(host, st) {
   const errEl = host.querySelector('#saves-dir-error');
   if (errEl) {
     const html = st.folderError
-      ? `<div class="alert-block saves-banner" role="alert"><div class="alert-head">${icon('circle-x')}<h2>${esc(t('Save folder'))}</h2></div><p class="alert-detail selectable">${esc(st.folderError)}</p></div>`
+      ? problem({ tone: 'danger', icon: 'circle-x', title: t('Save folder'), body: st.folderError, cls: 'saves-banner' })
       : '';
     if (errEl.dataset.html !== html) {
       errEl.innerHTML = html;
@@ -90,7 +90,11 @@ export function renderImportHtml(st) {
     </div>`;
   }
 
-  return `<p class="saves-note">${esc(IMPORT_FACTS)}</p>
+  const busyLine = st.gameBusy
+    ? `<p class="disabled-why">${esc(t('Close the game to import a save.'))}</p>`
+    : '';
+
+  return `<p class="saves-note">${esc(IMPORT_FACTS)}</p>${busyLine}
     <div class="rows saves-wrap-rows">${sourceRows}${folderRow}</div>${resultHtml}`;
 }
 

@@ -72,54 +72,6 @@
   min-width: 170px;
 }
 
-/* Status banners (write errors, first-start controls notice, busy/game running notice) */
-.set-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  margin: 8px 0 12px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  font-size: 14px;
-}
-
-.set-banner > svg {
-  flex: none;
-  margin-top: 2px;
-}
-
-.set-banner.info > svg {
-  color: var(--ink);
-}
-
-.set-banner.warn {
-  border-color: var(--warn-border);
-  background: var(--warn-bg);
-}
-
-.set-banner.warn > svg {
-  color: var(--warn);
-}
-
-.set-banner.danger {
-  border-color: var(--danger-border);
-  background: var(--danger-bg);
-}
-
-.set-banner.danger > svg {
-  color: var(--danger);
-}
-
-.set-banner.ok {
-  border-color: var(--line);
-  background: var(--surface);
-}
-
-.set-banner.ok > svg {
-  color: var(--ok);
-}
-
 /* Settings groups and rows */
 .set-body {
   display: grid;
@@ -131,13 +83,14 @@
   gap: 2px;
 }
 
-.set-subhead {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--dim);
-  padding: 6px 0 4px;
+@keyframes set-row-pulse {
+  0% { background: var(--hover); }
+  100% { background: transparent; }
+}
+
+.set-row-focus {
+  background: var(--hover);
+  animation: set-row-pulse 2.2s ease-out forwards;
 }
 
 .set-badge {
@@ -181,7 +134,7 @@
 
 .set-unit {
   color: var(--dim);
-  font-size: 14px;
+  font-size: var(--text-detail);
   flex: none;
 }
 
@@ -216,7 +169,7 @@
 
 .set-value {
   color: var(--dim);
-  font-size: 14px;
+  font-size: var(--text-detail);
   max-width: 340px;
 }
 
@@ -431,7 +384,7 @@
   display: grid;
   gap: 4px;
   margin-top: 6px;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 @media (max-width: 720px) {

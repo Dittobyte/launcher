@@ -5,6 +5,10 @@
   /* Typography */
   --font: "Instrument Sans Variable", "Instrument Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  --text-title: 22px;
+  --text-section: 18px;
+  --text-body: 15px;
+  --text-detail: 13px;
 
   /* Surfaces and ink (Marquee palette) */
   --bg: #1f0e1b;

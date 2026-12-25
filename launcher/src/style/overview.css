@@ -25,7 +25,7 @@
 
 .notice-text {
   flex: 1;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .notice-actions {
@@ -35,67 +35,22 @@
   flex: none;
 }
 
-/* Alert blocks (crash report, update error, setup error, preflight block/warn, bad files) */
-.alert-block {
-  border: 1px solid var(--danger-border);
-  background: var(--danger-bg);
-  padding: 16px 18px;
-  margin-top: 18px;
-  display: grid;
-  gap: 10px;
-}
-
-.alert-block.warn {
-  border-color: var(--warn-border);
-  background: var(--warn-bg);
-}
-
-.alert-block.info {
-  border-color: var(--line);
-  background: var(--surface);
-}
-
-.alert-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.alert-head svg {
-  color: var(--danger);
-  flex: none;
-}
-
-.alert-block.warn .alert-head svg {
-  color: var(--warn);
-}
-
-.alert-block.info .alert-head svg {
-  color: var(--ink);
-}
-
-.alert-head h2 {
-  flex: 1;
-  margin: 0 !important;
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.alert-detail {
-  font-size: 14px;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.alert-block .acts {
-  margin-top: 4px;
-}
-
 /* Live task progress block */
 .task-block {
   display: grid;
   gap: 8px;
+}
+
+.task-pc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.task-pc-row .acts {
+  margin-top: 0;
 }
 
 .task-pc {
@@ -105,12 +60,12 @@
 }
 
 .task-msg {
-  font-size: 15px;
+  font-size: var(--text-body);
   overflow-wrap: anywhere;
 }
 
 .task-sub {
-  font-size: 14px;
+  font-size: var(--text-detail);
   color: var(--dim);
 }
 
@@ -148,7 +103,7 @@
   gap: 12px;
   padding: 9px 0;
   border-top: 1px solid var(--line);
-  min-height: 40px;
+  min-height: 47px;
 }
 
 .facts-row:first-child {
@@ -196,7 +151,7 @@
 
 .facts-select select {
   padding: 4px 28px 4px 8px;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 /* Overview setup / status copy */

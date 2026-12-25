@@ -750,10 +750,10 @@ await coopStore.ensureLoaded();
   const dispose = overviewMod.render(ovHost, { game: recompia, mode: 'solo', on: (fn) => store.subscribe(fn), openTab: () => {}, openSubpage: () => {}, openLauncher: () => {} });
   store.patch({ game: { state: 'running', code: null, crashed: false, files: [], message: 'pkp.exe started (process 18244)' } }, 'game');
   await tick();
-  check(!ovHost.textContent.includes('18244') && !ovHost.querySelector('#ov-body .alert-block'), 'E26: no Running process block above news while game simply runs');
+  check(!ovHost.textContent.includes('18244') && !ovHost.querySelector('#ov-body .problem'), 'E26: no Running process block above news while game simply runs');
   store.patch({ game: { state: 'running', code: null, crashed: false, files: [], message: 'Checking the shaders the game builds while it runs...' } }, 'game');
   await tick();
-  check(!!ovHost.querySelector('#ov-body .alert-block') && ovHost.textContent.includes('Starting'), 'E26: Starting shader step still shows status banner');
+  check(!!ovHost.querySelector('#ov-body .problem') && ovHost.textContent.includes('Starting'), 'E26: Starting shader step still shows status banner');
   dispose?.();
   store.patch({ game: { state: 'idle', code: null, crashed: false, files: [], message: '' } }, 'game');
 }

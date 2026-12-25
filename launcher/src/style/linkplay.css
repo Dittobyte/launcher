@@ -93,7 +93,7 @@
 
 .lp-addr-code {
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--text-detail);
   overflow-wrap: anywhere;
   user-select: text;
 }
@@ -154,7 +154,7 @@
 
 .lp-foot {
   margin-top: 14px;
-  font-size: 14px;
+  font-size: var(--text-detail);
   color: var(--dim);
 }
 

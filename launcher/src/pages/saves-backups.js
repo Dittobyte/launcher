@@ -5,14 +5,11 @@ import { FIELDS } from '../settings-schema.js';
 import {
   backupDetailText, backupEntryMeta, backupSummaryText, formatWhen, saveSettingsValues,
 } from '../saves-model.js';
-import { button, confirm, errText, esc, icon, row, select, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, problem, row, select, toast } from '../ui/index.js';
 
 function errorHtml(msg) {
   if (!msg) return '';
-  return `<div class="alert-block saves-banner" role="alert">
-    <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Backups'))}</h2></div>
-    <p class="alert-detail selectable">${esc(msg)}</p>
-  </div>`;
+  return problem({ tone: 'danger', icon: 'circle-x', title: t('Backups'), body: msg, cls: 'saves-banner' });
 }
 
 /** Renders backup settings controls (interval and keep count). */
@@ -83,7 +80,11 @@ export function renderBackupListHtml(st) {
       </div>`).join('')
     : `<p class="saves-empty">${esc(t('There are no backups yet'))}</p>`;
 
-  return `${errorHtml(st.backupError)}<div class="rows saves-wrap-rows">${summaryRow}${entriesHtml}</div>`;
+  const busyLine = st.gameBusy && list.length
+    ? `<p class="disabled-why">${esc(t('Close the game to restore a backup.'))}</p>`
+    : '';
+
+  return `${errorHtml(st.backupError)}${busyLine}<div class="rows saves-wrap-rows">${summaryRow}${entriesHtml}</div>`;
 }
 
 /** Creates click handlers for backup-now, backup-restore, and backup-open. */

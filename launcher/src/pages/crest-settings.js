@@ -8,7 +8,7 @@ import { language, t } from '../i18n.js';
 import { busy as crestBusy, editsFor, fieldsOf, optionsOf, shownValue, textOf, waitsForGame } from '../crest-model.js';
 import { crestStore } from '../crest-store.js';
 import { store } from '../store.js';
-import { button, errText, esc, icon, row, select, slider, toast, toggleSwitch } from '../ui/index.js';
+import { button, errText, esc, icon, problem, row, select, slider, toast, toggleSwitch } from '../ui/index.js';
 
 const ID = 'cs-';
 const FILES_TAB = '__files__';
@@ -34,8 +34,8 @@ function controlHtml(f, v, off, reason, native) {
     case 'toggle': {
       const stateText = textOf(v ? f.on_label : f.off_label, language);
       return `<span class="set-inline">
-        ${toggleSwitch(id, v, { label, disabled: off, reason, attrs: { 'data-crest-toggle': f.id } })}
         ${stateText ? `<span class="set-val-label" data-toggle-label="${esc(f.id)}">${esc(stateText)}</span>` : ''}
+        ${toggleSwitch(id, v, { label, disabled: off, reason, attrs: { 'data-crest-toggle': f.id } })}
       </span>`;
     }
     case 'size':
@@ -48,9 +48,9 @@ function controlHtml(f, v, off, reason, native) {
       const autoLabel = textOf(f.auto_label, language) || t('Auto');
       const unit = textOf(f.unit, language);
       return `<span class="set-inline">
-        ${toggleSwitch(`${id}--auto`, v.auto, { label: `${label} (${autoLabel})`, disabled: off, reason, attrs: { 'data-crest-autonum': f.id } })}
-        <span class="set-val-label">${esc(autoLabel)}</span>
         ${v.auto ? '' : `${numInput(`${id}--n`, v.n, f.min, f.max, off, reason, f.id, label)}${unit ? `<span class="set-unit">${esc(unit)}</span>` : ''}`}
+        <span class="set-val-label">${esc(autoLabel)}</span>
+        ${toggleSwitch(`${id}--auto`, v.auto, { label: `${label} (${autoLabel})`, disabled: off, reason, attrs: { 'data-crest-autonum': f.id } })}
       </span>`;
     }
     case 'range':
@@ -103,19 +103,23 @@ function filesTabHtml(s) {
       ? t('Choose your game files for Crest first.')
       : lockReason;
 
+  const sectionWhy = !c?.installed
+    ? t('Crest is not installed yet.')
+    : lockReason;
+
   const rows = [
     row(
       t('Game files'),
       `<span class="set-inline">
-        ${button(t('Choose game folder'), { variant: 'sm', icon: 'folder', disabled: locked || !c?.installed, reason: !c?.installed ? t('Crest is not installed yet.') : lockReason, attrs: { 'data-cfile': 'folder' } })}
-        ${button(t('Choose .nup file'), { variant: 'sm', icon: 'file-archive', disabled: locked || !c?.installed, reason: !c?.installed ? t('Crest is not installed yet.') : lockReason, attrs: { 'data-cfile': 'package' } })}
+        ${button(t('Choose game folder'), { variant: 'sm', icon: 'folder', disabled: locked || !c?.installed, reason: sectionWhy, attrs: { 'data-cfile': 'folder' } })}
+        ${button(t('Choose .nup file'), { variant: 'sm', icon: 'file-archive', disabled: locked || !c?.installed, reason: sectionWhy, attrs: { 'data-cfile': 'package' } })}
       </span>`,
       { detail: c?.dump || t('Not chosen yet') },
     ),
     row(
       t('Set up again'),
       button(t('Set up again'), { variant: 'sm', icon: 'wrench', disabled: !canPrepare, reason: prepareReason, attrs: { 'data-cfile': 'prepare' } }),
-      { detail: t('Your saves are kept.') },
+      { detail: t('Your saves are kept.'), reason: !sectionWhy && !canPrepare ? prepareReason : '' },
     ),
     row(
       t('Install folder'),
@@ -124,14 +128,14 @@ function filesTabHtml(s) {
     ),
   ];
 
-  return `<div class="rows game-settings-rows">${rows.join('')}</div>`;
+  return `${sectionWhy ? `<p class="disabled-why">${esc(sectionWhy)}</p>` : ''}<div class="rows game-settings-rows">${rows.join('')}</div>`;
 }
 
 export async function render(host, ctx) {
   host.innerHTML = `<div class="one">
     <section>
       <div class="set-head">
-        <h2>${esc(t('Settings'))}</h2>
+        <h2 class="page-title">${esc(t('Settings'))}</h2>
         <span class="set-saved" id="set-saved" role="status" aria-live="polite"></span>
       </div>
       <div class="game-cats" id="cset-tabs" role="group" aria-label="${esc(t('Settings section'))}"></div>
@@ -294,12 +298,19 @@ export async function render(host, ctx) {
       if (renderedKey === key) return;
       renderedKey = key;
       bodyEl.innerHTML = error
-        ? `<div class="alert-block" role="alert">
-            <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Not ready'))}</h2></div>
-            <p class="alert-detail selectable">${esc(error)}</p>
-            <div class="acts">${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-cset-act': 'retry' } })}</div>
-          </div>`
-        : `<div class="alert-block info" role="status"><div class="alert-head">${icon('loader-circle', 'spin')}<h2>${esc(t('Loading'))}</h2></div></div>`;
+        ? problem({
+            tone: 'danger',
+            icon: 'circle-x',
+            title: t('Not ready'),
+            body: error,
+            actions: button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-cset-act': 'retry' } }),
+          })
+        : problem({
+            tone: 'info',
+            icon: 'loader-circle',
+            iconSpin: true,
+            title: t('Loading'),
+          });
       bodyEl.dataset.html = bodyEl.innerHTML;
       return;
     }
@@ -319,7 +330,10 @@ export async function render(host, ctx) {
 
     const matching = sections().filter((s) => textOf(s.tab ?? s.title, language) === tab);
     const banners = [];
-    if (busyFlag) banners.push(t('Changes apply next time the game starts'));
+    const busyMsg = store.state.crest?.running
+      ? t('Close the game to change settings.')
+      : t('Crest is busy. Wait for it to finish.');
+    if (busyFlag) banners.push(busyMsg);
 
     const blocks = matching.map((s) => {
       const file = data.files[s.file] ?? { exists: false, values: {} };
@@ -329,7 +343,7 @@ export async function render(host, ctx) {
       const reason = waits
         ? t('Available after the first start of the game')
         : busyFlag
-          ? t('Changes apply next time the game starts')
+          ? busyMsg
           : '';
       const rows = fieldsOf(s, { native: nat }).map((f) => {
         const label = textOf(f.label, language);
@@ -337,10 +351,10 @@ export async function render(host, ctx) {
         return row(label, controlHtml(f, shownValue(f, file.values), off, reason, nat), { detail: help });
       });
       const showSubTitle = matching.length > 1;
-      return `${showSubTitle ? `<h3 class="set-section-title">${esc(textOf(s.title, language))}</h3>` : ''}<div class="rows game-settings-rows">${rows.join('')}</div>`;
+      return `${showSubTitle ? `<h3 class="set-subhead">${esc(textOf(s.title, language))}</h3>` : ''}<div class="rows game-settings-rows">${rows.join('')}</div>`;
     });
 
-    const bannerHtml = [...new Set(banners)].map((b) => `<div class="alert-block info" role="status"><div class="alert-head">${icon('info')}<h2>${esc(b)}</h2></div></div>`).join('');
+    const bannerHtml = [...new Set(banners)].map((b) => problem({ tone: 'info', body: b })).join('');
     bodyEl.innerHTML = bannerHtml + blocks.join('');
     bodyEl.dataset.html = bodyEl.innerHTML;
 

@@ -10,7 +10,7 @@ import { actionLabel, forChannel, versionOf } from '../builds-model.js';
 import { EXPERIMENTAL, LATEST, STABLE, channelOf, channelOptions, pickKind, pickedOf, pickerNote } from '../version-model.js';
 import { formatDate, parseReleaseName, render as renderNote } from '../markdown.js';
 import { OVERVIEW_TAG, overviewEntry } from '../testing-log.js';
-import { button, errText, esc, icon, progress, row, stepper, toast } from '../ui/index.js';
+import { button, errText, esc, icon, problem, progress, row, select, toast } from '../ui/index.js';
 import { askExperimental, confirmVersionInstall } from './recompia-versions-dialogs.js';
 
 const isGithub = (url) => /^https:\/\/github\.com\//.test(url ?? '');
@@ -148,10 +148,12 @@ export function render(host, ctx) {
     }
 
     if (s.updateError) {
-      patchHtml(errorEl, `<div class="alert-block" role="alert">
-        <div class="alert-head">${icon('circle-alert')}<h2>${esc(t('The update did not finish'))}</h2></div>
-        <p class="alert-detail selectable">${esc(s.updateError)}</p>
-      </div>`);
+      patchHtml(errorEl, problem({
+        tone: 'danger',
+        title: t('The update did not finish'),
+        body: t('Your current version and saves were not changed. Try again in a moment.'),
+        details: s.updateError,
+      }));
     } else {
       patchHtml(errorEl, '');
     }
@@ -168,12 +170,12 @@ export function render(host, ctx) {
     const rows = [
       row(
         t('Update channel'),
-        stepper('ver-channel', opts, ch, {
+        select('ver-channel', opts, ch, {
           label: t('Update channel'),
           disabled: off,
           reason: why,
         }),
-        { detail: t('Experimental builds test new features and may have bugs.') },
+        { detail: t('Experimental builds test new features and may have bugs.'), reason: why },
       ),
     ];
 
@@ -350,9 +352,10 @@ export function render(host, ctx) {
 
     let html = '';
     if (loadFailed[ch]) {
-      html += `<div class="alert-block warn" role="status">
-        <div class="alert-head">${icon('triangle-alert')}<h2>${esc(t('No builds could be loaded. Check your connection and try again.'))}</h2></div>
-      </div>`;
+      html += problem({
+        tone: 'warn',
+        title: t('No builds could be loaded. Check your connection and try again.'),
+      });
     }
     if (expOverview) {
       html += `<section><h2>${esc(t('Experimental'))}</h2><ul class="ver-list">${overviewItemHtml(expOverview)}</ul></section>`;
@@ -395,7 +398,12 @@ export function render(host, ctx) {
     if (nextChannel === EXPERIMENTAL) {
       if (savedChannel() !== EXPERIMENTAL) {
         const ok = await askExperimental();
-        if (!alive || !ok) return;
+        if (!alive) return;
+        if (!ok) {
+          const sel = host.querySelector('#ver-channel');
+          if (sel) sel.value = shownChannel();
+          return;
+        }
       }
       viewChannel = EXPERIMENTAL;
       drawAll(store.state);
@@ -485,17 +493,13 @@ export function render(host, ctx) {
     }
   }
 
-  const onClick = (e) => {
-    const stepBtn = e.target.closest('[data-step="ver-channel"]');
-    if (stepBtn && !stepBtn.disabled) {
-      const opts = channelOptions();
-      const idx = opts.findIndex((o) => o.value === shownChannel());
-      const delta = Number(stepBtn.dataset.delta) || 1;
-      const next = opts[(idx + delta + opts.length) % opts.length];
-      if (next) switchChannel(next.value);
-      return;
+  const onChange = (e) => {
+    if (e.target.id === 'ver-channel' && !e.target.disabled) {
+      switchChannel(e.target.value);
     }
+  };
 
+  const onClick = (e) => {
     const link = e.target.closest('[data-url]');
     if (link) {
       api.openLink({ url: link.dataset.url }).catch((err) => toast(errText(err), 'error'));
@@ -538,6 +542,7 @@ export function render(host, ctx) {
   };
 
   host.addEventListener('click', onClick);
+  host.addEventListener('change', onChange);
   host.addEventListener('keydown', onKeydown);
 
   let lastNews = store.state.news;
@@ -557,6 +562,7 @@ export function render(host, ctx) {
   return () => {
     alive = false;
     host.removeEventListener('click', onClick);
+    host.removeEventListener('change', onChange);
     host.removeEventListener('keydown', onKeydown);
     offStore?.();
   };

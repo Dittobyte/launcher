@@ -14,7 +14,7 @@
 }
 
 .saves-empty {
-  font-size: 14px;
+  font-size: var(--text-body);
   color: var(--dim);
   padding: 10px 0;
 }
@@ -95,7 +95,7 @@
   margin-top: 12px;
   border: 1px solid var(--line);
   background: var(--surface);
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .saves-result.ok {
@@ -162,24 +162,18 @@
 }
 
 .ed-title {
-  font-size: 18px;
+  font-size: var(--text-section);
   font-weight: 700;
 }
 
 .ed-status {
-  font-size: 13px;
+  font-size: var(--text-detail);
   color: var(--dim);
 }
 
 .ed-status.dirty {
   color: var(--ink);
   font-weight: 600;
-}
-
-.ed-tools .btn.primary {
-  min-height: 40px;
-  font-size: 15px;
-  padding: 6px 18px;
 }
 
 .ed-frame-wrap {

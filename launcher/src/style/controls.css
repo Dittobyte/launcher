@@ -47,18 +47,26 @@
   background: var(--hover);
 }
 
-.btn.primary {
+.btn.sm {
+  min-height: var(--target-min);
+  padding: 6px 12px;
+  font-size: var(--text-body);
+}
+
+.btn.primary,
+.btn.primary.sm {
   border-color: transparent;
   background: var(--acc);
   color: var(--acc-ink);
   font-weight: 700;
-  font-size: 16px;
+  font-size: var(--text-body);
   min-height: 46px;
-  padding: 8px 24px;
+  padding: 8px 22px;
   gap: 9px;
 }
 
-.btn.primary:hover:not(:disabled) {
+.btn.primary:hover:not(:disabled),
+.btn.primary.sm:hover:not(:disabled) {
   background: var(--ink);
   color: var(--acc-ink);
 }
@@ -96,12 +104,6 @@
   font-size: 13px;
   font-weight: 500;
   max-width: 180px;
-}
-
-.btn.sm {
-  min-height: 36px;
-  padding: 6px 12px;
-  font-size: 14px;
 }
 
 .btn:disabled,
@@ -500,7 +502,7 @@
   gap: 7px;
   align-items: center;
   color: var(--dim);
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .steps li[data-state="now"] {
@@ -549,7 +551,7 @@ dialog.modal::backdrop {
 
 .dlg-body h2,
 .modal-body h2 {
-  font-size: 20px;
+  font-size: var(--text-title);
   font-weight: 700;
 }
 
@@ -618,7 +620,245 @@ dialog.modal::backdrop {
 
 .form-error {
   color: var(--danger);
-  font-size: 14px;
+  font-size: var(--text-body);
+}
+
+/* Shared settings group heading (Recompia, Zonith, Crest) */
+.set-subhead {
+  font-size: var(--text-section);
+  font-weight: 700;
+  color: var(--ink);
+  padding: 6px 0 4px;
+  margin: 0;
+}
+
+/* Unified problem / status block across the entire launcher (danger, warn, info, ok) */
+.problem,
+.alert-block,
+.prob,
+.ls-prob,
+.set-banner {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-left: 4px solid var(--danger);
+  padding: 16px 18px;
+  margin: 14px 0 6px;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: start;
+}
+
+.alert-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.set-banner {
+  background: var(--surface);
+  border-color: var(--line);
+  border-left-color: var(--dim);
+}
+
+.problem.warn,
+.problem.warning,
+.alert-block.warn,
+.prob.prob-warn,
+.ls-prob[role="status"],
+.set-banner.warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  border-left-color: var(--warn);
+}
+
+.problem.info,
+.alert-block.info,
+.prob.prob-info,
+.set-banner.info {
+  background: var(--surface);
+  border-color: var(--line);
+  border-left-color: var(--dim);
+}
+
+.problem.ok,
+.set-banner.ok {
+  background: var(--surface);
+  border-color: var(--line);
+  border-left-color: var(--ok);
+}
+
+.set-banner.danger {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  border-left-color: var(--danger);
+}
+
+.problem-ic,
+.prob > svg,
+.ls-prob > svg,
+.set-banner > svg {
+  display: inline-grid;
+  place-items: center;
+  margin-top: 2px;
+  color: var(--danger);
+  flex: none;
+}
+
+.set-banner > svg {
+  color: var(--ink);
+}
+
+.problem.warn .problem-ic,
+.problem.warning .problem-ic,
+.alert-block.warn .alert-head svg,
+.prob.prob-warn > svg,
+.ls-prob[role="status"] > svg,
+.set-banner.warn > svg {
+  color: var(--warn);
+}
+
+.problem.info .problem-ic,
+.alert-block.info .alert-head svg,
+.prob.prob-info > svg,
+.set-banner.info > svg {
+  color: var(--ink);
+}
+
+.problem.ok .problem-ic,
+.set-banner.ok > svg {
+  color: var(--ok);
+}
+
+.set-banner.danger > svg {
+  color: var(--danger);
+}
+
+.problem-content {
+  grid-column: 2;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.problem-head,
+.alert-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.alert-head svg {
+  color: var(--danger);
+  flex: none;
+}
+
+.problem-head h2,
+.problem-head h3,
+.alert-head h2,
+.prob h2,
+.prob h3,
+.ls-prob h3 {
+  flex: 1;
+  font-size: var(--text-section);
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0 !important;
+}
+
+.problem-body,
+.alert-detail,
+.prob p,
+.ls-prob p {
+  font-size: var(--text-body);
+  color: var(--ink);
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.alert-detail {
+  white-space: pre-wrap;
+}
+
+.prob p,
+.prob .acts,
+.prob .world-log,
+.prob .prob-meta,
+.prob .bar,
+.prob .setup-error-pre,
+.prob .setup-path-form,
+.ls-prob p,
+.ls-prob .acts {
+  grid-column: 2;
+}
+
+.ls-prob p + p {
+  margin-top: 6px;
+  color: var(--dim);
+}
+
+.problem .acts,
+.alert-block .acts,
+.prob .acts,
+.ls-prob .acts {
+  margin-top: 4px;
+}
+
+.problem-meta,
+.prob-meta {
+  font-size: var(--text-detail);
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+
+/* Expandable technical details (U9 / E19: raw error/process text hidden behind Show details) */
+.tech-details {
+  margin-top: 2px;
+}
+
+.tech-details > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 2px 2px;
+  color: var(--dim);
+  font-size: var(--text-detail);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.tech-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tech-details > summary:hover {
+  color: var(--ink);
+}
+
+.tech-details > summary svg {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.14s;
+}
+
+.tech-details[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.tech-details-pre {
+  background: var(--bar);
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  font: var(--text-detail)/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow: auto;
+  margin-top: 6px;
+  color: var(--ink);
 }
 
 /* Controller select picker dialog (cross-platform list for <select> under gamepad nav) */
@@ -715,7 +955,7 @@ body.pad-nav #toast {
   border: 1px solid var(--border);
   border-left: 4px solid var(--ink);
   padding: 11px 15px;
-  font-size: 14px;
+  font-size: var(--text-body);
   box-shadow: 0 10px 30px #00000080;
   pointer-events: auto;
 }

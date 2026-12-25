@@ -361,7 +361,12 @@ function mount(pageMod, game, params = {}) {
   const { host, ret, cleanup } = mount(zonith.pages.settings.mod, zonith);
   check(host.textContent.includes("game's own menu"), 'Zonith settings says where its own settings are');
   check(host.textContent.includes('C:/Games/Zonith'), 'Zonith settings shows game folder');
+  check(!!host.querySelector('h3.set-subhead'), 'V23: Zonith settings uses shared .set-subhead heading');
   check(!!host.querySelector('[data-zset="open-dir"]') && !!host.querySelector('[data-zset="setup"]'), 'Zonith settings has Open folder and Set up again');
+  const prevZ = store.state.zonith;
+  store.patch({ zonith: { ...prevZ, running: true } }, 'zonith');
+  check(host.querySelector('#z-set-why .disabled-why')?.textContent.includes('running'), 'U8: Zonith settings shows visible disabled reason while game runs');
+  store.patch({ zonith: prevZ }, 'zonith');
   cleanup(ret);
 
   const notesMount = mount(zonith.pages.notes.mod, zonith);
@@ -439,9 +444,11 @@ function mount(pageMod, game, params = {}) {
   const catBtns = [...m.host.querySelectorAll('[data-ctab]')];
   check(catBtns.some((b) => b.dataset.ctab === 'Picture') && catBtns.some((b) => b.dataset.ctab === '__files__'), 'Crest settings draws description tabs + Files');
 
-  // Picture tab fields: preset, output (optgroup), ultrawide (toggle), render_ratio (select), upscaler, fsr_dll (path)
+  // Picture tab fields: preset, output (optgroup), ultrawide (toggle with label before switch, V7), render_ratio (select), upscaler, fsr_dll (path)
   check(!!m.host.querySelector('#cs-preset') && !!m.host.querySelector('#cs-output optgroup'), 'Crest settings renders select + optgroup');
   check(!!m.host.querySelector('#cs-ultrawide[role="switch"]') && !!m.host.querySelector('#cs-fsr_dll'), 'Crest settings renders toggle + path');
+  const uwInline = m.host.querySelector('#cs-ultrawide')?.parentElement;
+  check(uwInline?.children[0]?.classList.contains('set-val-label') && uwInline?.children[1]?.id === 'cs-ultrawide', 'V7: Crest Ultrawide state label appears before the switch');
 
   // Toggle Ultrawide -> writes setting and shows Saved
   m.host.querySelector('#cs-ultrawide').click();
@@ -470,10 +477,12 @@ function mount(pageMod, game, params = {}) {
   store.patch({ crest: baseC }, 'crest');
   await tick(20);
 
-  // Window tab: size (W x H), vsync (1/0 toggle), autonum (Auto toggle -> off reveals number input)
+  // Window tab: size (W x H), vsync (1/0 toggle), autonum (Auto label before switch V7; off reveals number input)
   m.host.querySelector('[data-ctab="Window"]').click();
   check(!!m.host.querySelector('#cs-size--w') && !!m.host.querySelector('#cs-size--h'), 'Crest settings renders size W x H');
   check(!!m.host.querySelector('#cs-fps_limit--auto') && !m.host.querySelector('#cs-fps_limit--n'), 'Crest autonum starts Auto without number input');
+  const autoInline = m.host.querySelector('#cs-fps_limit--auto')?.parentElement;
+  check(autoInline?.children[0]?.classList.contains('set-val-label') && autoInline?.children[1]?.id === 'cs-fps_limit--auto', 'V7: Crest autonum Auto label appears before the switch');
   m.host.querySelector('#cs-fps_limit--auto').click();
   await tick(40);
   check(!!m.host.querySelector('#cs-fps_limit--n'), 'Crest autonum reveals number input when Auto is switched off');
@@ -482,9 +491,12 @@ function mount(pageMod, game, params = {}) {
   m.host.querySelector('[data-ctab="Sound & Pad"]').click();
   check(!!m.host.querySelector('#cs-volume[type="range"]') && !!m.host.querySelector('#cs-haptic_strength[type="number"]') && !!m.host.querySelector('#cs-profile_note[type="text"]'), 'Crest settings renders range, number and text fields');
 
-  // Files tab: game files, Set up again, Open folder
+  // Files tab: game files, Set up again, Open folder + visible disabled reason when running (U8)
   m.host.querySelector('[data-ctab="__files__"]').click();
   check(m.host.textContent.includes('D:/Dumps/Crest') && !!m.host.querySelector('[data-cfile="folder"]') && !!m.host.querySelector('[data-cfile="package"]') && !!m.host.querySelector('[data-cfile="prepare"]') && !!m.host.querySelector('[data-cfile="open-dir"]'), 'Crest Files tab shows dump path and all file actions');
+  store.patch({ crest: { ...baseC, running: true } }, 'crest');
+  check(m.host.querySelector('.disabled-why')?.textContent.includes('running'), 'U8: Crest Files tab shows visible disabled reason while running');
+  store.patch({ crest: baseC }, 'crest');
 
   // Available after the first start: switch dump to trigger setup state where controls.ini does not exist yet
   await crestStore.refresh({ check: true });

@@ -54,7 +54,8 @@ Rules for the flow:
 
 The values are those of `design/marquee.html`: ground `#1f0e1b`, bar `#150912`, text `#fbeef4`, quiet text `#d3b3c5`, accent `#ff8552` with
 `#2b1526` text, square corners, Instrument Sans (bundled, no web request), game names in its condensed bold capitals. Each game brings one
-colour. Orange means "the main action" or "needs you"; nothing else is orange. Text is at least 13px and at least 4.5:1. Targets are at
+colour. Orange means the main action, "needs you", a switch that is on, progress, or the
+current tab; nothing else is orange. Text is at least 13px and at least 4.5:1. Targets are at
 least 36px high. Motion is short, and off under `prefers-reduced-motion`. Without art (offline, or not fetched yet) a card and a header still
 look finished: the game's colour and its logo.
 
@@ -88,7 +89,8 @@ and returns to where the player came from.
 | Crest | `crest*` | Crest's Overview and Settings (from Crest's own description) |
 | Language, launcher options, about, licences | `getConfig saveConfig openLicensesDir openLink` | Launcher settings |
 | Controller on Linux | `padPoll` | unchanged |
-| Themes, background picker, hide sidebar | `listThemes addTheme setTheme removeThemePack openThemesDir pickThemeFile griddbHeroes griddbThumb griddbHasKey griddbSetKey` | **waiting for the owner.** Rust stays; no interface yet. `griddbHero` is used for the games' art |
+| Own background, card, logo and icon per game (new) | new commands, `griddb*` | Settings > Pictures of every game, and the picture button in the tall header |
+| Colour themes, theme packs, hide sidebar | `listThemes addTheme setTheme removeThemePack openThemesDir pickThemeFile` | **cut by the owner.** No interface; the Rust side stays for now |
 
 ## Checks
 

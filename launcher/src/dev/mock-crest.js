@@ -31,7 +31,7 @@ const host = (st, message) => ({
 });
 
 const UNINSTALLED = new Set(['new', 'soon', 'offline', 'unsupported', 'no-release', 'downloading', 'unpacking', 'download-error']);
-const READY_SCENARIOS = new Set(['ready', 'update', 'updating', 'running', 'offline-ready', 'native', 'settings-custom']);
+const READY_SCENARIOS = new Set(['ready', 'crash', 'crash-cpu', 'update', 'updating', 'running', 'offline-ready', 'native', 'settings-custom']);
 const OLD_TAG_SCENARIOS = new Set(['update', 'updating', 'setup-update']);
 
 let installed = UNINSTALLED.has(scenario) ? null : { tag: OLD_TAG_SCENARIOS.has(scenario) ? 'v0.1.1' : 'v0.2.0' };
@@ -209,3 +209,5 @@ export function crestMock(cmd, args) {
 }
 
 if (scenario === 'preparing' && !params.has('freeze')) sleep(400).then(() => runPrepare(42));
+if (scenario === 'crash') sleep(350).then(() => emit('crest-game', { state: 'exited', code: -1073741819, message: 'Graphics device was lost during battle map draw.', setup: false }));
+if (scenario === 'crash-cpu') sleep(350).then(() => emit('crest-game', { state: 'exited', code: 4, message: 'This build uses AVX2 instructions that this processor does not support.', setup: true }));

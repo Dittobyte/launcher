@@ -85,7 +85,7 @@ const NEXT = {
 
 const idle = { state: 'idle', code: null, crashed: false, files: [], message: '' };
 const progress = (state = 'idle', extra = {}) => ({ state, phase: '', done: 0, total: 0, message: '', ...extra });
-const sstatus = (extra = {}) => ({ progress: progress(), complete: true, started: true, rebuild: false, ...extra });
+const sstatus = (extra = {}) => ({ progress: progress(), complete: true, started: true, rebuild: false, last_change_ms: null, cpu_active: null, ...extra });
 
 const ready = {
   readiness: { kind: 'ready', detail: '' }, dump: DUMP, exe_exists: true, setup: sstatus(), game: idle,
@@ -103,6 +103,21 @@ const SCENARIOS = {
   'mixed-release': { readiness: { kind: 'mixed_release', detail: 'pkp_rt.dll next to the launcher is from another release than the build tools in the tools folder (API 2 and an API before 2), so Set up would build a pkp.exe that does not run with it. Only part of an update is in place: extract the whole release zip over this folder, every file, then press Set up again.' }, setup: sstatus({ complete: false }) },
   running: { game: { ...idle, state: 'running', message: 'pkp.exe started (process 18244)' } },
   crash: { game: { state: 'exited', code: -1073741819, crashed: true, message: 'pkp.exe exited with code -1073741819 (0xC0000005).', files: [{ name: 'pkp_crash.txt', fresh: true }, { name: 'pkp.log', fresh: true }] } },
+  'crash-2': { game: { state: 'exited', code: -1073741819, crashed: true, message: 'pkp.exe exited with code -1073741819 (0xC0000005).', files: [{ name: 'pkp_crash.txt', fresh: true }, { name: 'pkp.log', fresh: true }] }, crashStreak: { crashes: 2, tried: ['retry'] } },
+  'crash-3': { game: { state: 'exited', code: -1073741819, crashed: true, message: 'pkp.exe exited with code -1073741819 (0xC0000005).', files: [{ name: 'pkp_crash.txt', fresh: true }, { name: 'pkp.log', fresh: true }] }, crashStreak: { crashes: 3, tried: ['retry', 'without-mods'] } },
+  'crash-4': { game: { state: 'exited', code: -1073741819, crashed: true, message: 'pkp.exe exited with code -1073741819 (0xC0000005).', files: [{ name: 'pkp_crash.txt', fresh: true }, { name: 'pkp.log', fresh: true }] }, crashStreak: { crashes: 4, tried: ['retry', 'without-mods', 'safe-graphics'] } },
+  'setup-stuck': {
+    readiness: { kind: 'resume', detail: 'Setup has not finished. Press Continue setup: it picks up where it stopped.' },
+    setup: sstatus({
+      complete: false,
+      started: true,
+      progress: progress('running', { phase: 'link', done: 0, total: 1, message: 'Linking pkp.exe' }),
+      last_change_ms: Date.now() - 25 * 60 * 1000,
+      cpu_active: false,
+    }),
+  },
+  repack: { autoRepack: true },
+  countdown: { updated: true, playAfter: true },
   'no-controls': { noControls: true },
   // not in the contract, for defects
   'after-update': { readiness: { kind: 'rebuild', detail: 'Finish the update.' }, setup: sstatus({ complete: false, rebuild: true }), updated: true },
@@ -502,9 +517,11 @@ function pauseSetup() {
 }
 
 let updateStop = null;
+let updatePlayAfter = false;
 let unpackStop = false;
 
-function runUpdate() {
+function runUpdate(playAfter = false) {
+  updatePlayAfter = !!playAfter;
   return new Promise((resolve, reject) => {
     const total = 148_000_000;
     let done = 0;
@@ -527,12 +544,13 @@ function runUpdate() {
           emit('update-progress', { phase, step: '', done: 0, total: 0 });
           await sleep(1200);
         }
-        location.search = '?s=ready';   // what a restart looks like from here
+        location.search = updatePlayAfter ? '?s=countdown' : '?s=ready';   // what a restart looks like from here
         resolve();
       })();
     }, 250);
     updateStop = () => {
       clearInterval(timer);
+      updatePlayAfter = false;
       reject({ code: 'update_cancelled', message: 'Update cancelled.' });
     };
   });
@@ -653,11 +671,23 @@ function handle(cmd, args) {
   if (sc.down && cmd !== 'get_releases') throw 'The launcher backend did not answer.';
   switch (cmd) {
     case 'launcher_state':
-      return { readiness, game_dir: GAME_DIR, default_game_dir: GAME_DIR, managed: false, exe_exists: sc.exe_exists, builds_exe: true, dump: sc.dump, version: sc.version || '0.7.0', updated: !!sc.updated };
+      return {
+        readiness,
+        game_dir: GAME_DIR,
+        default_game_dir: GAME_DIR,
+        managed: false,
+        exe_exists: sc.exe_exists,
+        builds_exe: true,
+        dump: sc.dump,
+        version: sc.version || '0.7.0',
+        updated: !!sc.updated,
+        play_after_update: !!(sc.playAfter || params.get('playafter') === '1'),
+      };
     case 'setup_status': return structuredClone(setup);
     case 'game_status': return game;
     case 'get_releases': return { releases: sc.releases ?? (mockChannel === 'experimental' ? [{ ...release('v0.8.1-beta.2', 'Recompia 0.8.1-beta.2 (Testing)', '2026-11-12T12:00:00Z'), prerelease: true }, { ...release('v0.8.1-beta.1', 'Recompia 0.8.1-beta.1 (Testing)', '2026-11-10T12:00:00Z'), prerelease: true }, ...(sc.update ? [NEXT, ...RELEASES] : RELEASES)] : (sc.update ? [NEXT, ...RELEASES] : RELEASES)), update: sc.update && mockChannel !== 'testing' ? { tag: NEXT.tag, name: NEXT.name, url: NEXT.url, size: 148_000_000 } : null };   // Testing offers no update (update.rs Channel::offers_updates)
-    case 'install_update': return runUpdate();
+    case 'install_update': return runUpdate(!!args?.playAfter);
+    case 'set_update_play_after': updatePlayAfter = !!args?.playAfter; return null;
     case 'cancel_update': return updateStop?.();
     case 'play': return runPlay();
     case 'preflight': return sleep(500).then(() => ({ ...PREFLIGHT[sc.preflight || 'ok'], need_bytes: (looseShaders ? 31 : 14) * 2 ** 30 }));
@@ -983,6 +1013,7 @@ const Z_OLD_SETUP = { tag: 'v0.5.0', path: 'C:/Users/Player/AppData/Local/Recomp
 let zInstalled = {
   setup: Z_SETUP,
   installed: Z_SETUP,
+  crash: Z_SETUP,
   stale: Z_SETUP,
   update: Z_OLD_SETUP,
   running: Z_SETUP,
@@ -993,6 +1024,7 @@ let zInstalled = {
 const Z_GAME = 'C:/Games/Zonith';
 let zGame = {
   installed: { path: Z_GAME, release: '0.5.1', ready: true },
+  crash: { path: Z_GAME, release: '0.5.1', ready: true },
   stale: { path: Z_GAME, release: '0.5.0', ready: true },
   update: { path: Z_GAME, release: '0.5.0', ready: true },
   running: { path: Z_GAME, release: '0.5.1', ready: true },
@@ -1046,10 +1078,23 @@ async function zonithDownload(fromStep = 0) {
   return null;
 }
 
+if (sc.crashStreak) {
+  try {
+    const key = `recompia@${sc.version || '0.7.0'}`;
+    localStorage.setItem('dittobyte.recovery.v1', JSON.stringify({ [key]: { ...sc.crashStreak, lastRun: null } }));
+  } catch { /* ignore */ }
+} else if (scenario === 'crash') {
+  try {
+    localStorage.removeItem('dittobyte.recovery.v1');
+  } catch { /* ignore */ }
+}
+
 mockWindows('main');
 mockIPC(handle, { shouldMockEvents: true });
 
 if (sc.autoSetup) sleep(50).then(runSetup);
+if (sc.autoRepack) sleep(300).then(() => import('../store.js').then((m) => m.store.compactShaders()));
+if (zScenario === 'crash') sleep(300).then(() => emit('zonith-game', { state: 'exited', code: -1073741819 }));
 // &theme=<sunrise|dusk|meadow> &sidebar=<hide|show> &lang=<code|auto>: the per-PC choices the launcher keeps in localStorage, for a
 // screenshot. Only a flag in the URL is written (the Colours and language pickers keep working otherwise); a change reloads once.
 {

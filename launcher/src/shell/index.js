@@ -5,6 +5,7 @@ import { store } from '../store.js';
 import { crestStore } from '../crest-store.js';
 import { startCloseGuard } from '../close-guard.js';
 import { startGamepadNav } from '../gamepad-nav.js';
+import { setBeforePlayCheck } from '../play-when-done.js';
 import { loadPictures, onArtLoaded } from './art.js';
 import { mountGameView } from './game-view.js';
 import { mountHints } from './hints.js';
@@ -18,6 +19,7 @@ export async function startShell() {
   const hintsHost = document.getElementById('padbar');
 
   const router = createRouter();
+  setBeforePlayCheck(() => router.runBeforePlay());
   const topbar = mountTopbar(topbarHost, router);
   const hints = mountHints(hintsHost);
 

@@ -61,6 +61,72 @@ export function availableTags(cards, knownTags = []) {
 /** Browse cards matching `tag` (or all cards when `tag` is empty). */
 export const filterCardsByTag = (cards, tag) => (!tag ? cards || [] : (cards || []).filter((c) => !c.soon && Array.isArray(c.tags) && c.tags.includes(tag)));
 
+/** Whether a Browse card matches a free-text search query (name, description, author, repo, id or tags). */
+export function matchesBrowseQuery(card, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return true;
+  const authors = Array.isArray(card.authors) ? card.authors.join(' ') : String(card.authors || '');
+  const tags = Array.isArray(card.tags) ? card.tags.flatMap((tg) => [tg, tagLabel(tg)]).join(' ') : '';
+  const hay = [card.name, card.description, authors, card.repo, card.id, tags].filter(Boolean).join(' ').toLowerCase();
+  return hay.includes(q);
+}
+
+/** Filters and sorts Browse cards, returning `[{ card, index }]` where `index` is the card's original position in `cards`. */
+export function filterBrowseCards(cards, { tag = '', query = '', sort = 'popular', ratings = null } = {}) {
+  const list = (cards || [])
+    .map((card, index) => ({ card, index }))
+    .filter(({ card }) => (!tag || (!card.soon && Array.isArray(card.tags) && card.tags.includes(tag))) && matchesBrowseQuery(card, query));
+
+  const actionRank = { update: 0, install: 1, installed: 2, soon: 3 };
+  list.sort((a, b) => {
+    const aSoon = a.card.soon ? 1 : 0;
+    const bSoon = b.card.soon ? 1 : 0;
+    if (aSoon !== bSoon) return aSoon - bSoon;
+    if (sort === 'name') {
+      const cmp = String(a.card.name || a.card.repo || '').localeCompare(String(b.card.name || b.card.repo || ''), undefined, { sensitivity: 'base' });
+      return cmp || a.index - b.index;
+    }
+    if (sort === 'updates') {
+      const cmp = (actionRank[cardAction(a.card)] ?? 9) - (actionRank[cardAction(b.card)] ?? 9);
+      return cmp || a.index - b.index;
+    }
+    // 'popular': sort by net positive ratings when ratings are available; preserve hub order otherwise
+    if (ratings?.available) {
+      const ra = ratingState(a.card, ratings);
+      const rb = ratingState(b.card, ratings);
+      const sa = ra ? ra.up - ra.down : -Infinity;
+      const sb = rb ? rb.up - rb.down : -Infinity;
+      if (sb !== sa) return sb - sa;
+      const ua = ra ? ra.up : -Infinity;
+      const ub = rb ? rb.up : -Infinity;
+      if (ub !== ua) return ub - ua;
+    }
+    return a.index - b.index;
+  });
+  return list;
+}
+
+/** Map of installed mod id -> catalog card for every installed mod with a newer downloadable release on the hub. */
+export function updatesById(catalog) {
+  const map = new Map();
+  for (const c of catalog?.mods || []) {
+    if (c.id && cardAction(c) === 'update') map.set(c.id, c);
+  }
+  return map;
+}
+
+/** Plain description of which mod set the Installed section currently shows and edits. */
+export function scopeSummary(kind, scopes, scope) {
+  if (kind === 'coop') {
+    return t('Showing your Solo mods. Every player in a co-op save needs the same gameplay mods on, or they cannot join each other. Install and remove mods under Solo.');
+  }
+  if (!scope) {
+    return t('Editing Global defaults. Profiles inherit these switches and settings unless overridden.');
+  }
+  const name = (scopes || []).find((p) => p.id === scope)?.name || scope;
+  return t('Editing mods for {name}. Unchanged mods follow Global defaults; this does not change the profile used by Play.', { name });
+}
+
 /** The small labels on an installed mod's row: [{ text, kind: '' | 'ok' | 'warn' | 'danger' }]. */
 export function badges(mod) {
   const out = [];

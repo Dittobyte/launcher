@@ -133,10 +133,35 @@
   font-weight: 600;
 }
 
-.card-ft .btn.primary {
-  pointer-events: auto;
+.card-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 10px;
-  width: 100%;
+  pointer-events: auto;
+}
+
+.card-acts .btn.primary {
+  margin-top: 0;
+  flex: 1 1 0;
+  min-width: 110px;
+}
+
+.card-upd-slot {
+  display: contents;
+}
+
+.card-acts .btn.card-upd {
+  min-height: 46px;
+  padding: 8px 14px;
+  background: var(--soft);
+  border-color: var(--border);
+  color: var(--ink);
+  flex: 0 1 auto;
+}
+
+.card-acts .btn.card-upd:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 /* Many games (>= 6): filter bar + poster grid */

@@ -357,6 +357,7 @@ export const recompia = {
           hideOnOverview: true,
           hideOnSubpage: 'setup',
           play: false,
+          install: true,
           action: (ctx) => (ctx?.openGame ? ctx.openGame('recompia', { tab: 'overview' }) : store.startSetup()),
         };
       case 'refresh':

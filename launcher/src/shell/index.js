@@ -1,6 +1,6 @@
 // Marquee shell coordinator: mounts top bar, library/game screens, hints, keyboard and controller nav.
 import { api } from '../api.js';
-import { defaultGame, getGame } from '../games/index.js';
+import { defaultGame, getGame, getGames } from '../games/index.js';
 import { store } from '../store.js';
 import { crestStore } from '../crest-store.js';
 import { startCloseGuard } from '../close-guard.js';
@@ -66,8 +66,33 @@ export async function startShell() {
     }
   }
 
+  const activeRunState = (g, s) => {
+    const tk = g.task(s);
+    const installing = !!tk && ['setup', 'unpack', 'zonith', 'crest'].includes(tk.kind);
+    return g.running(s) || installing;
+  };
+  const prevActive = new Map();
+  let seededActive = false;
+
+  function trackLastUsed(state) {
+    const games = getGames();
+    if (!seededActive) {
+      for (const g of games) prevActive.set(g.id, activeRunState(g, state));
+      if (state.app) seededActive = true;
+      return;
+    }
+    for (const g of games) {
+      const now = activeRunState(g, state);
+      if (now && !prevActive.get(g.id)) router.rememberLastGame(g.id);
+      prevActive.set(g.id, now);
+    }
+  }
+
   router.subscribe((_route, meta) => renderAll(meta));
-  store.subscribe(() => renderAll({}));
+  store.subscribe((s) => {
+    trackLastUsed(s);
+    renderAll({});
+  });
   onArtLoaded(() => {
     topbar.refreshArt();
     screenCtrl?.refreshArt?.(store.state);

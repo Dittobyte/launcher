@@ -1005,6 +1005,25 @@ body.pad-nav #toast {
   bottom: 54px;
 }
 
+/* On Games, place toasts under the top bar so they never cover the cards' bottom action buttons. */
+body.view-library #toast {
+  top: calc(var(--topbar-h) + 12px);
+  bottom: auto;
+}
+
+body.view-library:has(#shell-countdown:not([hidden])) #toast {
+  top: calc(var(--topbar-h) + 68px);
+}
+
+body.view-library:has(.lib-filters) #toast {
+  top: auto;
+  bottom: 20px;
+}
+
+body.pad-nav.view-library:has(.lib-filters) #toast {
+  bottom: 54px;
+}
+
 .toast {
   background: var(--surface);
   color: var(--ink);

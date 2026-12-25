@@ -118,8 +118,8 @@ export function mountGameView(host, router) {
 
   function patchGameBar(game, state, route) {
     const mode = router.modeOf(game.id);
-    // Keep one header height across all tabs of a game; only entering a game or a sub-page changes it (X11).
-    const slim = !!route.subpage || !!game.slimHeader?.(state, mode);
+    // Slim 76 px header on every tab except Overview (and on sub-pages or not-ready setup views).
+    const slim = route.tab !== 'overview' || !!route.subpage || !!game.slimHeader?.(state, mode);
     const stage = host.querySelector('#stage');
     if (stage) stage.classList.toggle('slim', slim);
 
@@ -177,10 +177,12 @@ export function mountGameView(host, router) {
       }
     }
 
-    // Optional secondary button (e.g. Update · 0.7.1)
+    // Optional secondary button (e.g. Update · 0.7.1); hold its width when it disappears so Co-op never slides under the pointer.
     const sec = game.secondary?.(state, mode) ?? null;
     const secEl = host.querySelector('#ctl-secondary');
     if (sec) {
+      secEl.classList.remove('slot-hold');
+      secEl.style.width = '';
       const secHtml = button(sec.label, {
         variant: sec.kind === 'update' ? 'upd' : '',
         icon: sec.icon,
@@ -191,6 +193,14 @@ export function mountGameView(host, router) {
       });
       patchHtml(secEl, secHtml, { fallback: () => barFocusFallback(true) });
     } else {
+      const prevBtn = secEl.querySelector('button');
+      if (prevBtn) {
+        const w = prevBtn.getBoundingClientRect?.().width || prevBtn.offsetWidth || 0;
+        if (w > 0) {
+          secEl.style.width = `${Math.ceil(w)}px`;
+          secEl.classList.add('slot-hold');
+        }
+      }
       patchHtml(secEl, '', { fallback: () => barFocusFallback(true) });
     }
 

@@ -341,11 +341,12 @@ const { mountActivity } = await import('../src/shell/activity.js');
 const { mountLibrary } = await import('../src/shell/library.js');
 const { coopStore } = await import('../src/pages/world-state.js');
 const {
-  countdownBannerHtml,
   resetAutoPlayForTest,
   setAutoLaunchResolver,
   setPlayWhenDone,
 } = await import('../src/play-when-done.js');
+
+const { mountCountdown } = await import('../src/shell/countdown.js');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -373,7 +374,10 @@ store.patch({
 
   assert.equal(store.state.autoPlay?.countdown?.gameId, 'recompia', '#2: countdown started for recompia');
   assert.equal(store.state.autoPlay?.countdown?.targetName, 'Demo World', '#2: countdown names co-op world');
-  const banner = countdownBannerHtml('recompia', 'Recompia');
+  const cdBar = mountCountdown(null);
+  cdBar.update(store.state);
+  const banner = cdBar.el.textContent;
+  cdBar.dispose();
   assert.ok(banner.includes('Starting Demo World in'), '#2: countdown banner names Demo World instead of Recompia');
 
   // Wait for 10 ticks at 10ms each

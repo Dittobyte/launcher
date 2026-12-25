@@ -94,10 +94,13 @@ fn all_releases_for(app: &AppHandle, refresh: bool, channel: Channel) -> Vec<rel
 /// An update, with its phases and its error in setup.log: otherwise the error lives only in the dialog, and a player's report of it
 /// comes with a setup.log that ends at the last update that worked.
 pub fn run_update(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>, play_after: bool) -> Result<(), String> {
+    let started = std::time::Instant::now();
     let log = setuplog::SetupLog::open(&game_dir(app));
     let r = update_steps(app, st, wanted, play_after, &log);
     if let Err(e) = &r {
         log.line(&format!("=== Update stopped: {e}"));
+        let cancelled = e == update::CANCELLED;
+        crate::notify::task_ended(app, "Dittobyte", "The update did not finish.", started.elapsed(), true, cancelled);
     }
     r
 }
@@ -171,8 +174,10 @@ fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted
         }
         Ok(())
     };
+    let started = std::time::Instant::now();
     let code = GameStep::new(&load_config(app), &target.tag);
     let session = update::install(&target, &paths, st, &mut report, &update::Steps { busy: &busy, ready: &ready, code: &code })?;
+    crate::notify::task_ended(app, "Dittobyte", &format!("Updated to {}.", target.tag), started.elapsed(), false, false);
     report(update::Progress::of("restart", "", 0, 1));
     stop_relay(app);
     crate::single_instance::release();

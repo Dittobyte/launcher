@@ -140,6 +140,29 @@ export function failedPreflightChecks(preflight) {
   return (preflight?.checks ?? []).filter((c) => c.level === 'fail');
 }
 
+/** Warning preflight checks (level === 'warn') to surface above the Set up button. */
+export function warnPreflightChecks(preflight) {
+  return (preflight?.checks ?? []).filter((c) => c.level === 'warn');
+}
+
+const MUST_ASK_RE = /cannot start|can't start|won't start|will not start|needs vulkan/i;
+
+/** True for warnings where setup can finish but the game cannot start (must always confirm in a dialog). */
+export function isMustAskWarning(check) {
+  if (!check || check.level !== 'warn') return false;
+  if (check.id === 'vulkan') return true;
+  return MUST_ASK_RE.test(`${check.title || ''} ${check.detail || ''}`);
+}
+
+/** Whether preflight warnings still require the confirmation dialog before setup starts. */
+export function needsWarningDialog(preflight, seenWarnings = []) {
+  const warns = warnPreflightChecks(preflight);
+  if (!warns.length) return false;
+  if (warns.some((c) => isMustAskWarning(c))) return true;
+  const seen = seenWarnings instanceof Set ? seenWarnings : new Set(seenWarnings);
+  return !warns.every((c) => seen.has(c.id));
+}
+
 /** Plain-language summary for a running setup progress tick, keeping raw technical details for Show details. */
 export function plainSetupProgress(p) {
   const raw = fromBackend(p?.message) || '';

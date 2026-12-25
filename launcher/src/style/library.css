@@ -160,6 +160,12 @@
   display: contents;
 }
 
+.card-upd-slot.slot-hold {
+  display: inline-block;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+
 .card-acts .btn.card-upd {
   min-height: 46px;
   padding: 8px 14px;

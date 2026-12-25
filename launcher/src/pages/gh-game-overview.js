@@ -4,8 +4,6 @@ import '../style/games.css';
 import { t } from '../i18n.js';
 import { formatDate, highlights } from '../markdown.js';
 import {
-  cancelPlayCountdown,
-  countdownBannerHtml,
   isPlayWhenDone,
   playWhenDoneSwitchHtml,
   setPlayWhenDone,
@@ -134,7 +132,6 @@ function renderFacts(rows) {
 export function renderGameOverview(host, ctx, spec) {
   host.innerHTML = `<div class="two">
     <div id="ov-main">
-      <div id="ov-countdown"></div>
       <div id="ov-alerts"></div>
       <div id="ov-live" hidden></div>
       <div id="ov-body"></div>
@@ -142,7 +139,6 @@ export function renderGameOverview(host, ctx, spec) {
     <aside class="facts" id="ov-facts" aria-label="${esc(t('At a glance'))}"></aside>
   </div>`;
 
-  const countdownEl = host.querySelector('#ov-countdown');
   const alertsEl = host.querySelector('#ov-alerts');
   const liveEl = host.querySelector('#ov-live');
   const bodyEl = host.querySelector('#ov-body');
@@ -182,11 +178,15 @@ export function renderGameOverview(host, ctx, spec) {
     const actsEl = liveEl.querySelector('#ov-task-acts');
     if (actsEl) {
       const jobKey = tk.pwdJobKey || '';
+      const cancelAct = tk.cancelAct || '';
       const swId = jobKey ? `ov-pwd-${jobKey.replace(/[^a-z0-9]/gi, '-')}` : '';
       const existingSw = swId ? actsEl.querySelector(`#${swId}`) : null;
-      if (actsEl.dataset.actKey !== jobKey) {
-        actsEl.dataset.actKey = jobKey;
-        patchHtml(actsEl, jobKey ? playWhenDoneSwitchHtml(jobKey, swId) : '');
+      const actKey = `${jobKey}:${cancelAct}`;
+      if (actsEl.dataset.actKey !== actKey) {
+        actsEl.dataset.actKey = actKey;
+        const html = (jobKey ? playWhenDoneSwitchHtml(jobKey, swId) : '')
+          + (cancelAct ? button(t('Cancel'), { variant: 'sm', icon: 'x', attrs: { 'data-game-act': cancelAct } }) : '');
+        patchHtml(actsEl, html);
       } else if (existingSw) {
         existingSw.setAttribute('aria-checked', isPlayWhenDone(jobKey) ? 'true' : 'false');
       }
@@ -236,8 +236,6 @@ export function renderGameOverview(host, ctx, spec) {
     const g = spec.status(s);
     const starting = !!spec.starting(s);
     const alert = spec.alert(g, starting, s);
-    const cdHtml = spec.gameId ? countdownBannerHtml(spec.gameId, spec.gameName || ctx?.game?.name || spec.gameId) : '';
-    patchHtml(countdownEl, cdHtml, { fallback: alertFallback });
     patchHtml(alertsEl, renderAlert(alert), { fallback: alertFallback });
     drawLive(g, starting);
 
@@ -253,10 +251,6 @@ export function renderGameOverview(host, ctx, spec) {
     if (pwdBtn && !pwdBtn.disabled) {
       const next = pwdBtn.getAttribute('aria-checked') !== 'true';
       setPlayWhenDone(pwdBtn.dataset.pwdJob, next);
-      return;
-    }
-    if (e.target.closest('[data-pwd-cancel]')) {
-      cancelPlayCountdown();
       return;
     }
     const sub = e.target.closest('[data-subpage]');

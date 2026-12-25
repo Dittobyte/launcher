@@ -9,8 +9,6 @@ import { onlineOn, setOnline } from '../online.js';
 import { playTimeText } from '../play-time-model.js';
 import { backupsEnabled, overviewBackupLabel } from '../saves-model.js';
 import {
-  cancelPlayCountdown,
-  countdownBannerHtml,
   isPlayWhenDone,
   playWhenDoneSwitchHtml,
   setPlayWhenDone,
@@ -276,7 +274,6 @@ export function render(host, ctx) {
 
   host.innerHTML = `<div class="two" id="ov-layout">
     <div id="ov-main">
-      <div id="ov-countdown"></div>
       <div id="ov-alerts"></div>
       <div id="ov-live" hidden></div>
       <div id="ov-setup" hidden></div>
@@ -287,7 +284,6 @@ export function render(host, ctx) {
   </div>`;
 
   const layoutEl = host.querySelector('#ov-layout');
-  const countdownEl = host.querySelector('#ov-countdown');
   const alertsEl = host.querySelector('#ov-alerts');
   const liveEl = host.querySelector('#ov-live');
   const setupEl = host.querySelector('#ov-setup');
@@ -462,7 +458,6 @@ export function render(host, ctx) {
     || host.closest?.('#view');
 
   function drawAlerts(s) {
-    patchHtml(countdownEl, countdownBannerHtml('recompia', 'Recompia'), { fallback: alertFocusFallback });
     const crashed = s.game?.state === 'exited' && s.game.crashed && !s.crashDismissed;
     const html = (crashed ? crashBlock(s.game, s, meta) : '')
       + backupErrorBlock(s, meta)
@@ -623,11 +618,6 @@ export function render(host, ctx) {
     if (pwdBtn && !pwdBtn.disabled) {
       const next = pwdBtn.getAttribute('aria-checked') !== 'true';
       setPlayWhenDone(pwdBtn.dataset.pwdJob, next);
-      return;
-    }
-
-    if (e.target.closest('[data-pwd-cancel]')) {
-      cancelPlayCountdown();
       return;
     }
 

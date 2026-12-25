@@ -7,6 +7,7 @@ import { fromBackend } from './backend-text.js';
 import { confirm, errCode, errText, esc, icon, toast } from './ui.js';
 import { keptLine, updatedLine } from './mods-model.js';
 import { canInstall, canUpdate, gamePhase, needsFinish, taskOf } from './action.js';
+import { needsWarningDialog } from './setup-model.js';
 import { askOnlineOnce } from './online.js';
 import { offer300 } from './update-300.js';
 import { feedNativePad } from './gamepad-nav.js';
@@ -78,10 +79,7 @@ async function passPreflight({ seenWarnings = [] } = {}) {
     return { go: false };
   }
   if (pre.warnings) {
-    const warnIds = (pre.checks ?? []).filter((c) => c.level === 'warn').map((c) => c.id);
-    const seen = new Set(seenWarnings);
-    const alreadyShown = warnIds.length > 0 && warnIds.every((id) => seen.has(id));
-    if (alreadyShown) {
+    if (!needsWarningDialog(pre, seenWarnings)) {
       return { go: true, gentle: pre.suggest_gentle || undefined };
     }
     const go = await confirm({ title: t('Check these before you start'), html: preflightList(pre), ok: t('Set up anyway') });
@@ -119,7 +117,7 @@ async function finishRecompiaAutoPlay({ jobKey, failed = false, immediate = fals
     jobKey,
     targetName: productOf('recompia').name,
     playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-    launch: () => store.play(),
+    launch: () => store.play({ automatic: true }),
   };
   return immediate ? startPlayCountdown(fallback) : onJobDone({ ...fallback, failed: false });
 }
@@ -539,10 +537,11 @@ export const store = {
     }
   },
 
-  /** `withoutMods`: this one start runs without mods. `safeGraphics`: this one start runs with conservative graphics env overrides. */
-  async play({ withoutMods = false, safeGraphics = false } = {}) {
+  /** `withoutMods`: this one start runs without mods. `safeGraphics`: this one start runs with conservative graphics env overrides.
+   *  `automatic`: started by countdown / play when ready / update and play — skips interactive questions like "Share that you are online?". */
+  async play({ withoutMods = false, safeGraphics = false, automatic = false } = {}) {
     if (store.state.starting) return;
-    await askOnlineOnce();   // once per install, before the first Play: online presence is off unless the player says yes
+    if (!automatic) await askOnlineOnce();   // once per install, before the first Play by hand: online presence is off unless the player says yes
     const step = safeGraphics ? 'safe-graphics' : withoutMods ? 'without-mods' : 'retry';
     notePlayStart('recompia', store.state.app?.version, step);
     set({ starting: true, playError: null }, 'task');

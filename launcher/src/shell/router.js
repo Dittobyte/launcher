@@ -218,10 +218,10 @@ export function createRouter() {
       };
     },
 
-    async runBeforePlay() {
+    async runBeforePlay(opts = {}) {
       for (const fn of [...playHooks]) {
         try {
-          const ok = await fn();
+          const ok = await fn(opts);
           if (ok === false) return false;
         } catch (e) {
           console.error(e);

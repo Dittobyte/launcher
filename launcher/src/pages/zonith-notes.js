@@ -1,11 +1,11 @@
-// Zonith's What's New: its releases from GitHub (zonith_status `releases`), drawn by release-notes.js.
+// Zonith Release Notes sub-page (delegates to shared gh-game-notes.js).
 import { t } from '../i18n.js';
 import { store } from '../store.js';
 import { busy } from '../zonith-model.js';
-import { renderReleaseNotes } from './release-notes.js';
+import { renderGameNotes } from './gh-game-notes.js';
 
-export function render(el, ctx) {
-  return renderReleaseNotes(el, ctx, {
+export function render(host, ctx) {
+  return renderGameNotes(host, ctx, {
     name: 'Zonith',
     status: (s) => s.zonith,
     busy,

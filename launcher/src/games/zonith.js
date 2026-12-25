@@ -6,6 +6,7 @@ import { chosenArt } from '../look-art.js';
 import { store } from '../store.js';
 import { busy, heroAction, playable, sizeLine, updateAction, versionOf } from '../zonith-model.js';
 import * as overview from '../pages/zonith-overview.js';
+import * as notes from '../pages/zonith-notes.js';
 import * as settings from '../pages/zonith-settings.js';
 
 function runZonith(run) {
@@ -62,6 +63,7 @@ export const zonith = {
   meta(s) {
     const z = s.zonith;
     if (!z) return [this.kind];
+    if (!z.supported) return [this.kind, t('Not available')];
     const parts = [];
     const ver = z.game?.release || (z.installed?.tag ? versionOf(z.installed.tag) : '') || (z.latest?.tag ? versionOf(z.latest.tag) : '');
     if (ver) parts.push(ver);
@@ -83,6 +85,7 @@ export const zonith = {
   status(s) {
     const z = s.zonith;
     if (!z) return { text: t('Loading'), tone: 'normal' };
+    if (!z.supported) return { text: t('Not available'), tone: 'normal' };
     if (busy(z)) {
       const pct = z.job.pct == null ? '' : ` ${Math.round(z.job.pct)}%`;
       const what = z.job.state === 'unpack' ? t('Unpacking') : t('Downloading');
@@ -90,12 +93,14 @@ export const zonith = {
     }
     if (z.running) return { text: t('Running'), tone: 'running' };
     if (this.hasUpdate(s)) {
-      const ver = z.latest?.tag ? versionOf(z.latest.tag) : '';
-      return { text: ver ? `${t('Update')} ${ver}` : t('Update'), tone: 'update' };
+      if (z.update && z.latest?.tag) return { text: `${t('Update')} ${versionOf(z.latest.tag)}`, tone: 'update' };
+      if (z.game?.ready && z.game.stale) return { text: t('Finish update'), tone: 'update' };
+      return { text: t('Update'), tone: 'update' };
     }
     if (playable(z)) return { text: t('Ready to play'), tone: 'normal' };
     if (z.installed) return { text: t('Set up'), tone: 'normal' };
     if (z.release_error === 'not_public') return { text: t('Coming soon'), tone: 'normal' };
+    if (z.release_error) return { text: t('Offline'), tone: 'error' };
     return { text: t('Not set up yet'), tone: 'new' };
   },
 
@@ -144,5 +149,6 @@ export const zonith = {
   overview,
   pages: {
     settings: { title: t('Settings'), mod: settings },
+    notes: { title: t('Releases'), parentTab: 'overview', mod: notes },
   },
 };

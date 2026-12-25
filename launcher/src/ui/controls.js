@@ -1,0 +1,189 @@
+// Marquee UI control builders. Every control returns real semantic HTML elements, keyboard operable with visible focus.
+// Disabled controls accept `reason` so players always know why an action is unavailable.
+import { t } from '../i18n.js';
+import { esc, icon } from './icons.js';
+
+let seq = 0;
+
+const optionOf = (o) => (Array.isArray(o) ? { value: o[0], label: o[1] ?? o[0] } : typeof o === 'object' ? o : { value: o, label: String(o) });
+
+const attrsOf = (attrs = {}) => Object.entries(attrs)
+  .filter(([, v]) => v !== undefined && v !== null && v !== false)
+  .map(([k, v]) => (v === true ? ` ${k}` : ` ${k}="${esc(v)}"`))
+  .join('');
+
+const disabledAttrs = (disabled, reason) => {
+  if (!disabled) return reason ? ` title="${esc(reason)}"` : '';
+  const why = reason ? ` title="${esc(reason)}" aria-description="${esc(reason)}"` : '';
+  return ` disabled${why}`;
+};
+
+const named = (label) => (label ? `aria-label="${esc(label)}"` : 'aria-labelledby="@"');
+
+/** Button: variant '' | 'primary' | 'primary soft' | 'upd' | 'quiet' | 'danger' | 'sm'. */
+export function button(label, opts = {}) {
+  const {
+    variant = '',
+    icon: iconName = '',
+    busy = false,
+    disabled = false,
+    reason = '',
+    id = '',
+    type = 'button',
+    attrs = {},
+  } = opts;
+  const cls = ['btn', variant].filter(Boolean).join(' ');
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  const busyAttr = busy ? ' aria-busy="true"' : '';
+  const ic = iconName ? icon(iconName, busy ? 'spin' : '') : '';
+  return `<button class="${cls}" type="${esc(type)}"${idAttr}${busyAttr}${disabledAttrs(disabled, reason)}${attrsOf(attrs)}>${ic}<span>${esc(label)}</span></button>`;
+}
+
+/** Square or round icon-only button with required accessible label. */
+export function iconButton(iconName, label, opts = {}) {
+  const {
+    variant = '',
+    round = false,
+    disabled = false,
+    reason = '',
+    id = '',
+    attrs = {},
+  } = opts;
+  const cls = ['ib', round ? 'round' : '', variant].filter(Boolean).join(' ');
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  const tip = disabled && reason ? reason : label;
+  return `<button class="${cls}" type="button"${idAttr} aria-label="${esc(label)}" title="${esc(tip)}"${disabledAttrs(disabled, disabled ? reason : '')}${attrsOf(attrs)}>${icon(iconName)}</button>`;
+}
+
+/** One row: label + optional detail left, control right. Disabled reason shows under the detail if provided. */
+export function row(label, control, opts = {}) {
+  const { detail = '', reason = '', id = '' } = opts;
+  const labelId = id || `row-${++seq}`;
+  const target = /<(?:input|select|button)\b[^>]*?\bid="([^"]+)"/.exec(control)?.[1];
+  const tag = target ? 'label' : 'span';
+  const forAttr = target ? ` for="${esc(target)}"` : '';
+  const body = control.replaceAll('aria-labelledby="@"', `aria-labelledby="${labelId}"`);
+  return `<div class="row">
+    <div class="row-text">
+      <${tag} class="row-label" id="${labelId}"${forAttr}>${esc(label)}</${tag}>
+      ${detail ? `<small class="row-detail">${esc(detail)}</small>` : ''}
+      ${reason ? `<small class="disabled-why">${esc(reason)}</small>` : ''}
+    </div>
+    <div class="row-control">${body}</div>
+  </div>`;
+}
+
+/** Real button switch (role="switch", aria-checked). */
+export function toggleSwitch(id, checked, opts = {}) {
+  const { label = '', disabled = false, reason = '', attrs = {} } = opts;
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  return `<button class="sw" type="button" role="switch"${idAttr} aria-checked="${checked ? 'true' : 'false'}" ${named(label)}${disabledAttrs(disabled, reason)}${attrsOf(attrs)}></button>`;
+}
+
+/** Segmented button picker (role="group" with aria-pressed buttons; never wraps). */
+export function segmented(name, options, value, opts = {}) {
+  const { label = '', disabled = false, reason = '', attrs = {} } = opts;
+  const items = options.map(optionOf).map((o) => {
+    const isPressed = String(o.value) === String(value);
+    const off = disabled || !!o.disabled;
+    const why = o.reason || reason;
+    return `<button type="button" data-seg="${esc(name)}" data-value="${esc(o.value)}" aria-pressed="${isPressed ? 'true' : 'false'}"${disabledAttrs(off, why)}>${o.icon ?? ''}${esc(o.label)}</button>`;
+  });
+  return `<div class="seg" role="group" ${named(label)}${attrsOf(attrs)}>${items.join('')}</div>`;
+}
+
+/** Native select wrapped with square border and chevron. */
+export function select(id, options, value, opts = {}) {
+  const { label = '', disabled = false, reason = '', cls = '', attrs = {} } = opts;
+  const list = options.map(optionOf);
+  if (value != null && value !== '' && !list.some((o) => String(o.value) === String(value))) {
+    list.push({ value, label: String(value) });
+  }
+  let items = '';
+  let open = null;
+  for (const o of list) {
+    const grp = o.group ?? null;
+    if (grp !== open) {
+      if (open !== null) items += '</optgroup>';
+      if (grp !== null) items += `<optgroup label="${esc(grp)}">`;
+      open = grp;
+    }
+    items += `<option value="${esc(o.value)}" ${String(o.value) === String(value) ? 'selected' : ''} ${o.disabled ? 'disabled' : ''}>${esc(o.label)}</option>`;
+  }
+  if (open !== null) items += '</optgroup>';
+  return `<span class="select${cls ? ` ${esc(cls)}` : ''}"${disabled && reason ? ` title="${esc(reason)}"` : ''}>
+    <select id="${esc(id)}" ${label ? named(label) : ''}${disabledAttrs(disabled, reason)}${attrsOf(attrs)}>${items}</select>
+    ${icon('chevron-down')}
+  </span>`;
+}
+
+/** Stepper control (< value >) for cycling short option lists. */
+export function stepper(id, options, value, opts = {}) {
+  const { label = '', disabled = false, reason = '', attrs = {} } = opts;
+  const list = options.map(optionOf);
+  const current = list.find((o) => String(o.value) === String(value)) ?? list[0] ?? { value: '', label: '' };
+  return `<div class="val" id="${esc(id)}" role="group" ${named(label)}${attrsOf(attrs)}>
+    <button type="button" data-step="${esc(id)}" data-delta="-1" aria-label="${esc(t('Previous'))}"${disabledAttrs(disabled, reason)}>${icon('chevron-left')}</button>
+    <span data-step-label>${esc(current.label)}</span>
+    <button type="button" data-step="${esc(id)}" data-delta="1" aria-label="${esc(t('Next'))}"${disabledAttrs(disabled, reason)}>${icon('chevron-right')}</button>
+  </div>`;
+}
+
+const fill = (v, min, max) => `${max > min ? Math.min(100, Math.max(0, (100 * (v - min)) / (max - min))) : 0}%`;
+
+/** Native range slider with live track fill and output value. */
+export function slider(id, min, max, value, opts = {}) {
+  const { step = 1, suffix = '', label = '', disabled = false, reason = '', attrs = {} } = opts;
+  return `<span class="slider">
+    <input type="range" id="${esc(id)}" min="${min}" max="${max}" step="${step}" value="${esc(value)}" data-suffix="${esc(suffix)}" style="--pct:${fill(+value, min, max)}" ${label ? named(label) : ''}${disabledAttrs(disabled, reason)}${attrsOf(attrs)} />
+    <output for="${esc(id)}">${esc(value)}${esc(suffix)}</output>
+  </span>`;
+}
+
+/** Text field (or search field with leading search icon when `search: true`). */
+export function textField(id, value, placeholder = '', opts = {}) {
+  const {
+    type = 'text',
+    mono = false,
+    search = false,
+    label = '',
+    disabled = false,
+    reason = '',
+    attrs = {},
+  } = opts;
+  const input = `<input class="${search ? '' : `field${mono ? ' mono' : ''}`}" type="${esc(type)}" id="${esc(id)}" value="${esc(value)}" placeholder="${esc(placeholder)}" spellcheck="false" autocomplete="off" ${label ? named(label) : ''}${disabledAttrs(disabled, reason)}${attrsOf(attrs)} />`;
+  if (search) return `<label class="search">${icon('search')}${input}</label>`;
+  return input;
+}
+
+/** Progress bar (determinate 0..100 or indeterminate when pct is null). */
+export function progress(pct, opts = {}) {
+  const { label = '', id = '' } = opts;
+  const indet = pct == null;
+  const clamped = indet ? 0 : Math.max(0, Math.min(100, Math.round(pct)));
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  const ariaVal = indet ? '' : ` aria-valuenow="${clamped}" aria-valuemin="0" aria-valuemax="100"`;
+  return `<div class="bar"${idAttr} role="progressbar"${label ? ` aria-label="${esc(label)}"` : ''}${ariaVal}${indet ? ' data-indeterminate' : ''}><i style="width:${clamped}%"></i></div>`;
+}
+
+/** Ordered step checklist: items before `currentIndex` show checkmarks, `currentIndex` is active. */
+export function steps(items, currentIndex = 0, opts = {}) {
+  const { id = '' } = opts;
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  return `<ol class="steps"${idAttr}>${items.map((label, i) => {
+    const state = i < currentIndex ? 'done' : i === currentIndex ? 'now' : '';
+    const mark = i < currentIndex ? icon('check') : `<span class="num">${i + 1}</span>`;
+    return `<li data-state="${state}"${state === 'now' ? ' aria-current="step"' : ''}>${mark}<span>${esc(label)}</span></li>`;
+  }).join('')}</ol>`;
+}
+
+// Keep every slider's visual fill and output synced globally
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!el.matches?.('.slider input')) return;
+    el.style.setProperty('--pct', fill(+el.value, +el.min, +el.max));
+    const out = el.parentElement?.querySelector('output');
+    if (out) out.textContent = el.value + (el.dataset.suffix ?? '');
+  });
+}

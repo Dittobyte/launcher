@@ -109,6 +109,8 @@ export const store = {
     dragging: false,      // files are being dragged over the window
     dropped: null,        // the paths of the drop that fired why 'drop'
     loadError: null,
+    savedBuild: '',       // saved_game_build: '300', '201' or '' (for Overview's non-blocking 3.0.0 notice)
+    account: null,        // cloud_signin_state (for Overview's non-blocking account notice)
     zonith: null,         // zonith_status with the last zonith-progress as `job` (zonith-model.js), null until it loads
     zonithStarting: false,   // a Zonith Play or Install click is on its way to Rust
   },
@@ -151,10 +153,20 @@ export const store = {
     api.padPoll().then(feedNativePad, () => {});   // a pad already connected before the first pad-state
     afterUpdate().catch((e) => console.error(e));
     afterProfileStart();
-    // one question at a time: the 3.0.0 notice follows the shader-space one
-    store.refreshStorage().then(offerCompact).catch((e) => console.warn(e)).then(() => questionsFree()).then(() => offer300(store));
+    // Start questions never pop up at start: load their state so Overview shows them as dismissible notices.
+    store.refreshStorage().catch((e) => console.warn(e));
+    store.refreshNotices().catch((e) => console.warn(e));
     // Recompia's mods and their notes wait like its questions while another product's game is shown (main.js holdQuestions)
     questionsFree().then(() => store.keepLockedMods()).then(() => store.updateMods());
+  },
+
+  /** Refreshes the non-blocking Overview notices' backing state (saved 2.0.1a/3.0.0 build and online account). */
+  async refreshNotices() {
+    const [savedBuild, account] = await Promise.all([
+      api.savedGameBuild().catch(() => ''),
+      api.cloudSigninState().catch(() => null),
+    ]);
+    set({ savedBuild: savedBuild || '', account }, 'notices');
   },
 
   /** Keeps what the launcher does by itself at start for Recompia (freeing shader space, its mods' notes, finishing its update) back

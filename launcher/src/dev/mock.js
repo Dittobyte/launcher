@@ -540,6 +540,7 @@ function handle(cmd, args) {
       dumpDir = args.path;
       readiness = { kind: 'setup', detail: 'Press Set up to build the game and prepare its shaders.' };
       return null;
+    case 'saved_game_build': return params.get('build') || '';
     case 'import_package':
       unpackStop = false;
       return runTicks('unpack-progress', (i, n) => {

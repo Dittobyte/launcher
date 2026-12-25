@@ -55,6 +55,10 @@ export const crest = {
     return !!s.crest?.running;
   },
 
+  hasCrash(s) {
+    return !!s.crestCrash;
+  },
+
   task(s) {
     const tk = crestTask(s.crest);
     return tk ? { ...tk, tab: 'overview' } : null;
@@ -92,6 +96,7 @@ export const crest = {
       return { text: `${tk.label}${pct}`, tone: 'busy' };
     }
     if (c.running) return { text: t('Running'), tone: 'running' };
+    if (this.hasCrash(s)) return { text: t('Stopped unexpectedly'), tone: 'error' };
     if (this.hasUpdate(s)) {
       const ver = c.latest?.tag ? versionOf(c.latest.tag) : '';
       return { text: ver ? `${t('Update')} ${ver}` : t('Update'), tone: 'update' };

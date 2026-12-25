@@ -4,6 +4,8 @@ import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { busy, downloading, playable, prepareEnded, preparing } from '../crest-model.js';
 import { crestStore } from '../crest-store.js';
+import { planRecovery } from '../recover-model.js';
+import { getRecoveryEntry, reportProblem } from '../recover.js';
 import { notesOf, versionOf } from '../release-model.js';
 import { store } from '../store.js';
 import { errText, toast } from '../ui/index.js';
@@ -54,6 +56,7 @@ function taskInfo(c) {
       heading,
       pct,
       message,
+      pwdJobKey: c.installed ? 'crest:download' : '',
       steps: c.installed
         ? { items: [t('Download'), t('Unpack')], current: unpacking ? 1 : 0 }
         : { items: [t('Install'), t('Choose game files'), t('Set up')], current: 0 },
@@ -66,6 +69,7 @@ function taskInfo(c) {
       heading: t('Setting up'),
       pct,
       message: c.prepare.message || t('Setting up Crest'),
+      pwdJobKey: 'crest:prepare',
       steps: hostSteps(c) || { items: [t('Install'), t('Choose game files'), t('Set up')], current: 2 },
     };
   }
@@ -83,14 +87,57 @@ function alertOf(c, starting, s) {
     };
   }
 
+  if (s?.crestCrash) {
+    const ver = c.host?.version || c.installed?.tag || '';
+    const plan = planRecovery({
+      gameId: 'crest',
+      entry: getRecoveryEntry('crest', ver),
+      needsCpuSetup: !!s.crestCrash.setup,
+    });
+    const detail = [
+      s.crestCrash.setup
+        ? t('Crest needs Set up again for this processor.')
+        : t('The game closed on its own. Your saves stay as they were.'),
+      plan.streakNote,
+    ].filter(Boolean).join(' ');
+    const rawDetails = [
+      s.crestCrash.message,
+      s.crestCrash.code != null ? `Exit code: ${s.crestCrash.code}` : '',
+    ].filter(Boolean).join('\n');
+    const mainAct = plan.main?.id === 'setup-again'
+      ? { label: plan.main.label, variant: 'sm', icon: 'wrench', act: 'prepare', disabled: starting || !c.dump, focusKey: 'recover-main' }
+      : { label: plan.main?.label || t('Start again'), variant: 'sm', icon: 'play', act: 'play', disabled: starting || !playable(c), focusKey: 'recover-main' };
+    return {
+      tone: 'danger',
+      title: t('The game stopped unexpectedly'),
+      detail,
+      hint: plan.main?.detail || '',
+      details: rawDetails,
+      dismissible: true,
+      actions: [
+        mainAct,
+        { label: t('Report this problem'), variant: 'sm', icon: 'external-link', act: 'report-problem', focusKey: 'recover-report' },
+      ],
+      otherWays: [
+        { label: t('Open folder'), variant: 'sm', icon: 'folder-open', act: 'open-dir' },
+      ],
+    };
+  }
+
   if (s?.crestPlayError) {
+    const ver = c.host?.version || c.installed?.tag || '';
+    const plan = planRecovery({ gameId: 'crest', entry: getRecoveryEntry('crest', ver) });
     return {
       tone: 'danger',
       title: t('Could not start the game'),
-      detail: s.crestPlayError,
+      detail: [s.crestPlayError, plan.streakNote].filter(Boolean).join(' '),
       dismissible: true,
       actions: [
-        { label: t('Try again'), variant: 'sm', icon: 'play', act: 'play', disabled: starting || !playable(c) },
+        { label: plan.main?.label || t('Start again'), variant: 'sm', icon: 'play', act: 'play', disabled: starting || !playable(c), focusKey: 'recover-main' },
+        { label: t('Report this problem'), variant: 'sm', icon: 'external-link', act: 'report-problem', focusKey: 'recover-report' },
+      ],
+      otherWays: [
+        { label: t('Open folder'), variant: 'sm', icon: 'folder-open', act: 'open-dir' },
       ],
     };
   }
@@ -297,10 +344,13 @@ function factsOf(c, s, ctx) {
 
 export function render(host, ctx) {
   return renderGameOverview(host, ctx, {
+    gameId: 'crest',
+    gameName: 'Crest',
     status: (s) => s.crest,
     starting: (s) => s.crestStarting,
     busy,
     playable,
+    canUpdateAndPlay: (c) => !!(c?.installed && c.update && c.latest && !busy(c) && !c.running),
     taskInfo,
     alert: alertOf,
     setupCard,
@@ -311,7 +361,9 @@ export function render(host, ctx) {
         case 'dismiss-error':
           lastJobError = null;
           lastPrepareError = null;
-          if (store.state.crestPlayError) store.patch({ crestPlayError: null }, 'crest');
+          if (store.state.crestPlayError || store.state.crestCrash) {
+            store.patch({ crestPlayError: null, crestCrash: null }, 'crest');
+          }
           if (store.state.crest?.job?.state === 'error' || store.state.crest?.prepare?.state === 'error') {
             store.patch({
               crest: {
@@ -323,8 +375,15 @@ export function render(host, ctx) {
           }
           redraw();
           return;
+        case 'report-problem':
+          reportProblem('crest');
+          return;
         case 'play':
           crestStore.play();
+          return;
+        case 'update-and-play':
+          lastJobError = null;
+          crestStore.download({ playAfter: true });
           return;
         case 'download':
           lastJobError = null;

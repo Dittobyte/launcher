@@ -28,6 +28,7 @@ const flow = {
   again: false,            // "Set up again": setup options over a ready install
   typing: false,           // inline path input form is open
   pausing: false,          // pause click in flight
+  restartingStep: false,   // "Start this step again": pause then continue
   picking: false,          // OS file dialog open
   preflight: null,         // last api.preflight() report
   preflightKey: '',        // readiness kind + loose_shaders key for cached preflight
@@ -307,6 +308,63 @@ export function runPauseSetup() {
   flow.pausing = true;
   notify();
   return store.pauseSetup();
+}
+
+/**
+ * "Start this step again" for a setup step that seems stuck: uses the existing pause and continue.
+ * Waits until the running step pauses (keeping all finished work), then starts setup again.
+ */
+export async function runRestartSetupStep() {
+  if (flow.restartingStep) return false;
+  flow.restartingStep = true;
+  flow.pausing = true;
+  notify();
+  try {
+    const waitPaused = new Promise((resolve) => {
+      if (store.state.setup?.progress?.state !== 'running') {
+        resolve(store.state.setup?.progress?.state || 'cancelled');
+        return;
+      }
+      let done = false;
+      let timer = null;
+      const off = store.subscribe((s) => {
+        const st = s.setup?.progress?.state;
+        if (!done && st && st !== 'running') {
+          done = true;
+          clearTimeout(timer);
+          off();
+          resolve(st);
+        }
+      });
+      timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        off();
+        resolve('timeout');
+      }, 60_000);
+    });
+    await store.pauseSetup();
+    const endState = await waitPaused;
+    if (endState === 'cancelled') {
+      return await runStartSetup();
+    }
+    return false;
+  } finally {
+    flow.restartingStep = false;
+    flow.pausing = false;
+    notify();
+  }
+}
+
+/** Polls setup_status while running so backend last_change_ms and cpu_active stay fresh during silent steps. */
+export async function pollSetupActivity() {
+  if (!isSetupRunning(store.state)) return;
+  try {
+    const status = await api.setupStatus();
+    if (status?.progress?.state === 'running') {
+      store.patch({ setup: status }, 'setup');
+    }
+  } catch { /* ignore transient poll failure */ }
 }
 
 export function runCancelUnpack() {

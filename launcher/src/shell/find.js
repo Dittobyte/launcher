@@ -7,7 +7,7 @@ import { store } from '../store.js';
 import { BUG_CHOOSE_URL } from '../launcher-settings-model.js';
 import { saveLogs } from '../log-bundle.js';
 import { buildFindEntries, emptyStateGroups, recordRecent, searchEntries } from '../find-model.js';
-import { errText, esc, icon, toast } from '../ui/index.js';
+import { errText, esc, icon, metaJoin, toast } from '../ui/index.js';
 
 const RECENT_KEY = 'dittobyte.findRecent';
 
@@ -127,7 +127,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
       <span class="find-item-ic" aria-hidden="true">${icon(item.icon || 'search')}</span>
       <span class="find-item-tx">
         <span class="find-item-title cut">${esc(item.title)}</span>
-        ${item.subtitle ? `<span class="find-item-sub cut">${esc(item.subtitle)}</span>` : ''}
+        ${item.subtitle ? `<span class="find-item-sub cut">${item.subtitle.includes(' · ') ? metaJoin(item.subtitle.split(' · ')) : esc(item.subtitle)}</span>` : ''}
       </span>
       ${badgeHtml}
     </button>`;

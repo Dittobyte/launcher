@@ -184,6 +184,7 @@ export function mountGameView(host, router) {
       const secHtml = button(sec.label, {
         variant: sec.kind === 'update' ? 'upd' : '',
         icon: sec.icon,
+        labelHtml: sec.label.includes(' · ') ? metaJoin(sec.label.split(' · ')) : '',
         disabled: sec.disabled,
         reason: sec.reason || sec.title || '',
         attrs: { 'data-ctl-secondary': '', 'data-focus-key': 'ctl-secondary' },

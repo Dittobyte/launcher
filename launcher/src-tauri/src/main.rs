@@ -151,6 +151,7 @@ fn main() {
         std::process::exit(code);
     }
     readiness::UPDATED.store(args.iter().any(|a| a == "--updated"), Ordering::SeqCst);
+    readiness::PLAY_AFTER_UPDATE.store(args.iter().any(|a| a == "--play-after"), Ordering::SeqCst);
     // --profile (Steam's per-profile shortcuts) is selected before the page loads; a refusal is shown on the page
     if let Err(why) = cli::select_window_profile(&args) {
         eprintln!("--profile: {why}");
@@ -213,6 +214,7 @@ fn main() {
             readiness::launcher_state,
             update_cmds::get_releases,
             update_cmds::install_update,
+            update_cmds::set_update_play_after,
             update_cmds::list_builds,
             update_cmds::install_version,
             update_cmds::cancel_update,

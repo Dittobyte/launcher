@@ -208,6 +208,8 @@ pub struct UpdateState {
     applying: AtomicBool,
     /// `clean_start` runs
     cleaning: AtomicBool,
+    /// one-run flag: pass `--play-after` when relaunching after this update so the next window starts the play countdown
+    play_after: AtomicBool,
     /// Play holds it from its check to the game's start, the update while it decides that the swap begins (`wait_idle`): a game
     /// is either seen running by the update or refused by Play, never started between the two
     gate: Mutex<()>,
@@ -219,6 +221,12 @@ impl UpdateState {
     }
     pub fn applying(&self) -> bool {
         self.applying.load(SeqCst)
+    }
+    pub fn play_after(&self) -> bool {
+        self.play_after.load(SeqCst)
+    }
+    pub fn set_play_after(&self, on: bool) {
+        self.play_after.store(on, SeqCst);
     }
     /// Play's hold on the swap (`gate`): while held, an update cannot begin to move files.
     pub fn hold_swap(&self) -> MutexGuard<'_, ()> {
@@ -236,6 +244,7 @@ impl UpdateState {
             return None;
         }
         self.cancel.store(false, SeqCst);
+        self.play_after.store(false, SeqCst);
         Some(Claim(self))
     }
 }
@@ -245,6 +254,7 @@ pub struct Claim<'a>(&'a UpdateState);
 
 impl Drop for Claim<'_> {
     fn drop(&mut self) {
+        self.0.play_after.store(false, SeqCst);
         self.0.applying.store(false, SeqCst);
         self.0.busy.store(false, SeqCst);
     }
@@ -478,15 +488,20 @@ fn sync_runtime_lib(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Starts the launcher now at `path` with `--updated`. host::command keeps a new AppImage from inheriting the old one's mount. A launcher
-/// run with --appimage-extract-and-run (no FUSE) has no mount either, and the new one needs the same way in: the variable says it.
-pub fn relaunch(path: &Path, dir: &Path) -> io::Result<()> {
+/// Starts the launcher now at `path` with `--updated` (and `--play-after` for one-run "Update and play" / "Play when it's done").
+/// host::command keeps a new AppImage from inheriting the old one's mount. A launcher run with --appimage-extract-and-run (no FUSE)
+/// has no mount either, and the new one needs the same way in: the variable says it.
+pub fn relaunch(path: &Path, dir: &Path, play_after: bool) -> io::Result<()> {
     let mut cmd = crate::host::command(path);
     #[cfg(not(windows))]
     if std::env::var("APPDIR").is_ok_and(|d| !d.is_empty() && !d.contains(".mount_")) {
         cmd.env("APPIMAGE_EXTRACT_AND_RUN", "1");
     }
-    cmd.arg("--updated").current_dir(dir).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    cmd.arg("--updated");
+    if play_after {
+        cmd.arg("--play-after");
+    }
+    cmd.current_dir(dir).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     cmd.spawn().map(drop)
 }
 

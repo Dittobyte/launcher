@@ -88,17 +88,18 @@ pub fn releases_for(app: &AppHandle, refresh: bool, channel: Channel) -> Vec<rel
 
 /// An update, with its phases and its error in setup.log: otherwise the error lives only in the dialog, and a player's report of it
 /// comes with a setup.log that ends at the last update that worked.
-pub fn run_update(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>) -> Result<(), String> {
+pub fn run_update(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>, play_after: bool) -> Result<(), String> {
     let log = setuplog::SetupLog::open(&game_dir(app));
-    let r = update_steps(app, st, wanted, &log);
+    let r = update_steps(app, st, wanted, play_after, &log);
     if let Err(e) = &r {
         log.line(&format!("=== Update stopped: {e}"));
     }
     r
 }
 
-fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>, log: &setuplog::SetupLog) -> Result<(), String> {
+fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>, play_after: bool, log: &setuplog::SetupLog) -> Result<(), String> {
     let _claim = st.claim().ok_or("An update is already running.")?;
+    st.set_play_after(play_after);
     // the launcher restarts to finish its update: Zonith's download or game would be cut off or lost track of
     if let Some(why) = crate::zonith_cmds::busy_reason() {
         return Err(why.into());
@@ -157,7 +158,7 @@ fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted
     report(update::Progress::of("restart", "", 0, 1));
     stop_relay(app);
     // the new launcher: where the running one was, or its own name beside it after an update across the release rename
-    if let Err(e) = update::relaunch(session.launcher(), &paths.install) {
+    if let Err(e) = update::relaunch(session.launcher(), &paths.install, st.play_after()) {
         return Err(match session.rollback(&code) {
             Ok(()) => format!("The new launcher did not start ({}). The update was undone.", e),
             Err(left) => format!("The new launcher did not start ({}). {}", e, left),
@@ -172,12 +173,21 @@ fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted
 }
 
 /// One-click update (update.rs). Emits "update-progress" (update::Progress); on success the launcher restarts and the page hears
-/// nothing more.
+/// nothing more. `play_after`: remember for this one update run to start the play countdown once the updated launcher opens.
 /// The Err of a cancel has the code error::UPDATE_CANCELLED.
 #[tauri::command]
-pub async fn install_update(app: AppHandle, state: UpdateArg<'_>) -> Result<(), CmdError> {
+pub async fn install_update(app: AppHandle, state: UpdateArg<'_>, play_after: Option<bool>) -> Result<(), CmdError> {
     let st = state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || run_update(&app, &st, None)).await.map_err(|e| e.to_string())?.map_err(update_error)
+    let after = play_after.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || run_update(&app, &st, None, after)).await.map_err(|e| e.to_string())?.map_err(update_error)
+}
+
+/// Toggles the one-run "Play when it's done" flag for the currently running update (clears automatically when the update ends).
+#[tauri::command]
+pub fn set_update_play_after(state: UpdateArg, play_after: bool) {
+    if state.busy() {
+        state.set_play_after(play_after);
+    }
 }
 
 /// A cancelled update carries the code the page matches; every other failure is plain.
@@ -203,7 +213,7 @@ pub async fn list_builds(app: AppHandle, channel: String, refresh: Option<bool>)
 pub async fn install_version(app: AppHandle, state: UpdateArg<'_>, tag: String, channel: String, accepted: bool) -> Result<(), CmdError> {
     let st = state.inner().clone();
     let wanted = Wanted { tag, channel: Channel::parse(&channel), accepted };
-    tauri::async_runtime::spawn_blocking(move || run_update(&app, &st, Some(wanted))).await.map_err(|e| e.to_string())?.map_err(update_error)
+    tauri::async_runtime::spawn_blocking(move || run_update(&app, &st, Some(wanted), false)).await.map_err(|e| e.to_string())?.map_err(update_error)
 }
 
 /// Stops a running update until its files start to move (downloading, unpacking, preparing the game, waiting for it to close); the

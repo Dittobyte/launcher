@@ -56,7 +56,7 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
         : '';
       return `<div class="act-task" data-task-id="${esc(tk.id)}">
         <div class="act-task-top">
-          <button type="button" class="act-task-go" data-act-open-game="${esc(tk.open.gameId)}" data-act-open-tab="${esc(tk.open.tab || 'overview')}" data-act-open-row="${esc(tk.open.params?.row || '')}">
+          <button type="button" class="act-task-go" data-focus-key="act-open:${esc(tk.id)}" data-act-open-game="${esc(tk.open.gameId)}" data-act-open-tab="${esc(tk.open.tab || 'overview')}" data-act-open-row="${esc(tk.open.params?.row || '')}">
             <span class="act-task-title">${esc(tk.label)}</span>
             <span class="act-task-meta">${esc(tk.gameName)}${tk.short ? ` · ${esc(tk.short)}` : ''}</span>
           </button>

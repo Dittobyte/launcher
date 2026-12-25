@@ -48,7 +48,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
         aria-label="${esc(t('Find anything'))}"
         placeholder="${esc(t('Find games, settings, mods, actions'))}"
       />
-      <button type="button" id="find-clear" class="ib quiet find-clear" aria-label="${esc(t('Clear'))}" title="${esc(t('Clear'))}" hidden>${icon('x')}</button>
+      <button type="button" id="find-clear" class="btn quiet sm find-clear" hidden>${esc(t('Clear'))}</button>
       <button type="button" id="find-close" class="ib quiet" data-answer="" aria-label="${esc(t('Close'))}" title="${esc(t('Close'))}">${icon('x')}</button>
     </div>
     <div id="find-list" class="find-list scroll" role="listbox" aria-label="${esc(t('Results'))}" data-pad-scroll></div>

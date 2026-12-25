@@ -7,7 +7,7 @@ import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
 import { canUpdate, gamePhase, primaryAction } from '../action.js';
 import { parseReleaseName } from '../markdown.js';
-import { englishFor } from '../find-model.js';
+import { englishFor, optionKeywords, synonymsFor } from '../find-model.js';
 import { builtInExtras, recompiaGroups, savesLinks } from '../settings-places.js';
 import { errText, toast } from '../ui/index.js';
 import { askCompact, compactNoticeDismissed, compactOffer, rememberCompactDismiss, store } from '../store.js';
@@ -602,7 +602,7 @@ export const recompia = {
       addPage('saves', t('Saves'), 'Saves', 'save', 'profiles backups import', (ctx) => ctx.openGame('recompia', { tab: 'saves', mode: 'solo' }));
       addPage('save-editor', t('Save Editor'), 'Save Editor', 'pencil', 'edit save inventory items', (ctx) => ctx.openGame('recompia', { subpage: 'save-editor', mode: 'solo' }));
       addPage('achievements', t('Achievements'), 'Achievements', 'trophy', 'trophies community', (ctx) => ctx.openGame('recompia', { subpage: 'achievements' }));
-      addPage('repair', t('Repair and reset'), 'Repair and reset', 'wrench', 'fix troubleshoot cache reset', (ctx) => ctx.openGame('recompia', { subpage: 'repair' }));
+      addPage('repair', t('Repair and reset'), 'Repair and reset', 'wrench', `fix troubleshoot cache reset ${synonymsFor('repair')}`, (ctx) => ctx.openGame('recompia', { subpage: 'repair' }));
       addPage('pictures', t('Pictures'), 'Pictures', 'image', 'art background hero logo icon steamgriddb', (ctx) => ctx.openGame('recompia', { subpage: 'pictures' }));
       addPage('worlds', t('Worlds'), 'Worlds', 'globe', 'co-op coop multiplayer host server', (ctx) => ctx.openGame('recompia', { tab: 'overview', mode: 'coop' }));
       addPage('link-play', t('Link Play'), 'Link Play', 'link', 'co-op coop lan relay multiplayer', (ctx) => ctx.openGame('recompia', { subpage: 'link-play', mode: 'coop' }));
@@ -611,7 +611,7 @@ export const recompia = {
     }
     addPage('settings', t('Settings'), 'Settings', 'sliders-horizontal', 'display graphics audio controls files', (ctx) => ctx.openGame('recompia', { tab: 'settings' }));
     addPage('versions', t('Versions'), 'Versions', 'clock', 'builds releases rollback channel changelog', (ctx) => ctx.openGame('recompia', { subpage: 'versions' }));
-    addPage('setup', t('Choose your game files'), 'Choose your game files', 'folder-open', 'dump nsp nup setup files', (ctx) => ctx.openGame('recompia', { subpage: 'setup' }));
+    addPage('setup', t('Choose your game files'), 'Choose your game files', 'folder-open', `dump nsp nup setup files ${synonymsFor('setup')}`, (ctx) => ctx.openGame('recompia', { subpage: 'setup' }));
 
     // Every Recompia Settings row across all 5 groups (settings-places.js)
     const settingsWord = t('Settings');
@@ -629,15 +629,21 @@ export const recompia = {
               if (txt) notes.push(txt, englishFor(txt));
             } catch { /* ignore env-dependent note */ }
           }
+          const subLabel = r.id === 'shader_storage' && sg.title
+            ? `${name} · ${settingsWord} · ${g.label} · ${sg.title}`
+            : `${name} · ${settingsWord} · ${g.label}`;
+          const enSubLabel = r.id === 'shader_storage'
+            ? `${name} Settings ${enGrp} ${enSub} Shaders`.trim()
+            : `${name} Settings ${enGrp} ${enSub}`.trim();
           out.push({
             id: `recompia:setting:${r.id}`,
             kind: 'setting',
             gameId: 'recompia',
             title: r.label,
             enTitle: englishFor(r.label) || r.label,
-            subtitle: `${name} · ${settingsWord} · ${g.label}`,
-            enSubtitle: `${name} Settings ${enGrp} ${enSub}`.trim(),
-            keywords: [sg.title, r.id.replace(/_/g, ' '), ...notes].filter(Boolean).join(' '),
+            subtitle: subLabel,
+            enSubtitle: enSubLabel,
+            keywords: [sg.title, r.id.replace(/_/g, ' '), optionKeywords(r.options), synonymsFor(r.id), ...notes].filter(Boolean).join(' '),
             icon: 'sliders-horizontal',
             harmless: false,
             run: (ctx) => ctx.openGame('recompia', { tab: 'settings', params: { row: r.id } }),

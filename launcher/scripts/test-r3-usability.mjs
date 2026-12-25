@@ -500,4 +500,76 @@ store.patch({
   activity.dispose();
 }
 
+// ==== #3 & #22: Search synonyms, option values, "Update <game>", Settings search & polite status ====
+{
+  const { buildFindEntries, searchEntries, synonymsFor } = await import('../src/find-model.js');
+  const { searchSettings } = await import('../src/settings-places.js');
+  const { getGames } = await import('../src/games/index.js');
+
+  const entries = buildFindEntries(getGames(), store.state);
+  const mustFind = [
+    ['fullscreen', 'recompia:setting:window_mode'],
+    ['borderless', 'recompia:setting:window_mode'],
+    ['4k', 'recompia:setting:render_scale'],
+    ['keyboard', 'recompia:setting:prompt_style'],
+    ['dlc', 'recompia:page:setup'],
+    ['uninstall', 'recompia:page:repair'],
+    ['offline', 'launcher:online-presence'],
+    ['update recompia', 'game:recompia:update'],
+  ];
+  for (const [q, expectedId] of mustFind) {
+    const hits = searchEntries(entries, q);
+    assert.ok(hits.some((h) => h.id === expectedId), `#3: Find "${q}" should match ${expectedId} (got: ${hits.slice(0, 5).map((h) => h.id).join(', ')})`);
+  }
+
+  // "update recompia" ranks Update Recompia first
+  const updHits = searchEntries(entries, 'update recompia');
+  assert.equal(updHits[0]?.id, 'game:recompia:update', '#3: "update recompia" ranks Update Recompia first');
+
+  // "shaders" returns shader_storage (and compile_note) ahead of Profiles
+  const shHits = searchEntries(entries, 'shaders');
+  const shStorageIdx = shHits.findIndex((h) => h.id === 'recompia:setting:shader_storage');
+  const shProfilesIdx = shHits.findIndex((h) => h.id === 'recompia:saves:profile_new');
+  assert.ok(shStorageIdx >= 0, '#3: Find "shaders" finds shader_storage');
+  assert.ok(shProfilesIdx < 0 || shStorageIdx < shProfilesIdx, '#3: Find "shaders" ranks shader_storage ahead of Profiles');
+
+  // English search words work in German and Japanese too
+  for (const langCode of ['de', 'ja']) {
+    for (const [q, expectedId] of mustFind) {
+      const hits = searchEntries(entries, q, { langCode });
+      assert.ok(hits.some((h) => h.id === expectedId), `#3: Find "${q}" works in ${langCode}`);
+    }
+  }
+  assert.ok(synonymsFor('window_mode').includes('fullscreen'), '#3: synonyms table exports English terms');
+
+  // Settings search finds option values ("Fullscreen", "Borderless") and synonyms ("4k", "shaders")
+  const vals = { window_mode: 'windowed' };
+  const env = { managed: false };
+  const ssFull = searchSettings('Fullscreen', vals, env);
+  assert.ok(ssFull.groups.some((g) => g.subgroups.some((sg) => sg.rows.some((r) => r.id === 'window_mode'))), '#3: Settings search finds Fullscreen');
+  const ssBord = searchSettings('Borderless', vals, env);
+  assert.ok(ssBord.groups.some((g) => g.subgroups.some((sg) => sg.rows.some((r) => r.id === 'window_mode'))), '#3: Settings search finds Borderless');
+  const ss4k = searchSettings('4k', vals, env);
+  assert.ok(ss4k.groups.some((g) => g.subgroups.some((sg) => sg.rows.some((r) => r.id === 'render_scale'))), '#3: Settings search finds 4k');
+  const ssSh = searchSettings('shaders', vals, env);
+  assert.ok(ssSh.groups.some((g) => g.subgroups.some((sg) => sg.rows.some((r) => r.id === 'shader_storage'))), '#3: Settings search finds shaders');
+
+  // #22: Polite live status announces count and "No matches"
+  const router = createRouter();
+  const find = mountFind(router);
+  find.open('fullscreen');
+  const dlg = fakeDocument.querySelector('#find-dialog');
+  const statusEl = dlg.querySelector('#find-status');
+  const inputEl = dlg.querySelector('#find-input');
+  assert.ok(statusEl, '#22: Find has status element');
+  assert.equal(statusEl.getAttribute('role'), 'status', '#22: status role');
+  assert.equal(statusEl.getAttribute('aria-live'), 'polite', '#22: polite live region');
+  assert.ok(/match/.test(statusEl.textContent), `#22: announces match count (got "${statusEl.textContent}")`);
+
+  inputEl.value = 'zzzznoresultsxxxx';
+  inputEl.dispatchEvent(new FakeEvent('input', { bubbles: true }));
+  assert.ok(statusEl.textContent.includes('No matches'), `#22: announces No matches (got "${statusEl.textContent}")`);
+  find.dispose();
+}
+
 console.log('r3 usability tests passed');

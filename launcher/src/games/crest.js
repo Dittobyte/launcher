@@ -260,6 +260,9 @@ export const crest = {
           const enLabel = textOf(f.label, 'en');
           const help = textOf(f.help, language);
           const enHelp = textOf(f.help, 'en');
+          const choiceKw = Array.isArray(f.choices || f.options)
+            ? (f.choices || f.options).flatMap((c) => [textOf(c?.label ?? c, language), textOf(c?.label ?? c, 'en')]).filter(Boolean).join(' ')
+            : '';
           out.push({
             id: `crest:setting:${f.id}`,
             kind: 'setting',
@@ -268,7 +271,7 @@ export const crest = {
             enTitle: enLabel || label || f.id,
             subtitle: `${name} · ${t('Settings')} · ${tabLabel}`,
             enSubtitle: `${name} Settings ${enTab}`,
-            keywords: [help, enHelp, f.id.replace(/[._-]/g, ' ')].filter(Boolean).join(' '),
+            keywords: [help, enHelp, choiceKw, f.id.replace(/[._-]/g, ' ')].filter(Boolean).join(' '),
             icon: 'sliders-horizontal',
             harmless: false,
             run: (ctx) => ctx.openGame('crest', { tab: 'settings', params: { tab: tabLabel, field: f.id } }),

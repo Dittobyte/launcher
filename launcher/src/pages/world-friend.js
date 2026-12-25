@@ -247,6 +247,7 @@ export function render(host, ctx) {
     if (!actBtn || actBtn.disabled) return;
     switch (actBtn.dataset.wfAct) {
       case 'join': {
+        if ((await ctx?.runBeforePlay?.()) === false) return;
         const entry = findEntry(coopStore.state);
         if (entry) await coopStore.joinFriend(entry);
         return;

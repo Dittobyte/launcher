@@ -151,9 +151,24 @@ export async function render(host, ctx) {
     }
   };
 
-  const onBodyChange = (e) => handlers.onChange(e.target);
-  const onBodyInput = (e) => handlers.onInput(e.target);
+  const onBodyChange = (e) => {
+    dirtyBlur.delete(e.target);
+    handlers.onChange(e.target);
+  };
+  const onBodyInput = (e) => {
+    dirtyBlur.add(e.target);
+    handlers.onInput(e.target);
+  };
   const onBodyClick = (e) => handlers.onClick(e);
+  const dirtyBlur = new Set();
+
+  ctx.beforePlay?.(async () => {
+    for (const el of [...dirtyBlur]) {
+      dirtyBlur.delete(el);
+      if (el?.isConnected && body.contains(el)) handlers.onChange(el);
+    }
+    return writer.flush();
+  });
 
   const onPointerDown = () => { pointerDown = true; };
   const onPointerUp = () => {

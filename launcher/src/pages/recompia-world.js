@@ -26,6 +26,30 @@ export function render(host, ctx) {
   let langValue = 'auto';
   let langProfile = '';
   let langBusy = false;
+  let dirtyHost = false;
+  const inFlight = new Set();
+
+  function trackWrite(promise) {
+    const task = promise.then(() => true, (err) => {
+      toast(errText(err), 'error');
+      return false;
+    });
+    inFlight.add(task);
+    task.finally(() => inFlight.delete(task));
+    return task;
+  }
+
+  async function flush() {
+    if (dirtyHost) {
+      dirtyHost = false;
+      const h = readHostInputs();
+      coopStore.setHostFields(h);
+      trackWrite(coopStore.persistConfig({ host: h }));
+    }
+    if (!inFlight.size) return true;
+    const results = await Promise.all([...inFlight]);
+    return results.every(Boolean);
+  }
 
   host.innerHTML = `<div class="two">
     <div id="w-main">
@@ -488,18 +512,22 @@ export function render(host, ctx) {
     if (!actBtn || actBtn.disabled) return;
     switch (actBtn.dataset.wAct) {
       case 'start':
+        if ((await ctx?.runBeforePlay?.()) === false) return;
         await coopStore.startServer({ worldDir: worldPath, andJoin: false, hostOverrides: readHostInputs() });
         return;
       case 'start-join':
+        if ((await ctx?.runBeforePlay?.()) === false) return;
         await coopStore.startServer({ worldDir: worldPath, andJoin: true, hostOverrides: readHostInputs() });
         return;
       case 'stop':
         await coopStore.stopServer();
         return;
       case 'join-local':
+        if ((await ctx?.runBeforePlay?.()) === false) return;
         await coopStore.joinLocal();
         return;
       case 'init-world':
+        if ((await ctx?.runBeforePlay?.()) === false) return;
         await coopStore.initWorld(worldPath);
         return;
       case 'copy-newer': {
@@ -560,6 +588,9 @@ export function render(host, ctx) {
   };
 
   const onInput = (e) => {
+    if (['ws-server-id', 'ws-port', 'ws-password', 'ws-relay'].includes(e.target.id)) {
+      dirtyHost = true;
+    }
     if (e.target.id === 'ws-server-id') {
       const sid = e.target.value.trim();
       coopStore.setHostFields({ server_id: sid });
@@ -578,25 +609,28 @@ export function render(host, ctx) {
     if (id === 'ws-game-lang') {
       const val = e.target.value;
       langBusy = true;
-      try {
-        const src = langSrc || makeSource({ pkp: {}, controls: {} }, coopStore.state.config || {});
-        const edits = writeField(FIELDS.game_language, val, src).filter((ed) => ed.file !== 'config');
-        const prof = coopStore.state.profiles.length > 1 ? coopStore.state.joinProfileId : undefined;
-        if (edits.length) await api.writeSettings({ edits, profile: prof });
-        langValue = val;
-        toast(t('Saved'), 'ok');
-      } catch (err) {
-        toast(errText(err), 'error');
-        syncLanguageControl();
-      } finally {
-        langBusy = false;
-      }
+      const src = langSrc || makeSource({ pkp: {}, controls: {} }, coopStore.state.config || {});
+      const edits = writeField(FIELDS.game_language, val, src).filter((ed) => ed.file !== 'config');
+      const prof = coopStore.state.profiles.length > 1 ? coopStore.state.joinProfileId : undefined;
+      await trackWrite((async () => {
+        try {
+          if (edits.length) await api.writeSettings({ edits, profile: prof });
+          langValue = val;
+          toast(t('Saved'), 'ok');
+        } catch (err) {
+          syncLanguageControl();
+          throw err;
+        } finally {
+          langBusy = false;
+        }
+      })());
       return;
     }
     if (['ws-server-id', 'ws-port', 'ws-password', 'ws-max-players', 'ws-relay'].includes(id)) {
+      dirtyHost = false;
       const h = readHostInputs();
       coopStore.setHostFields(h);
-      await coopStore.persistConfig({ host: h }).catch((err) => toast(errText(err), 'error'));
+      await trackWrite(coopStore.persistConfig({ host: h }));
     }
   };
 
@@ -611,6 +645,7 @@ export function render(host, ctx) {
   host.addEventListener('input', onInput);
   host.addEventListener('change', onChange);
   host.addEventListener('keydown', onKeydown);
+  ctx?.beforePlay?.(flush);
 
   const offStore = ctx?.on?.((s) => draw(s));
 

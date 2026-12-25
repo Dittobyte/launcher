@@ -56,6 +56,7 @@ export function mountBuiltin(host, ctx, { coop = false, focusRowId = '' } = {}) 
   let loading = true;
   let unsaved = [];
   let queue = Promise.resolve();
+  const inFlight = new Set();
   let savedTimer = null;
   let highlightTimer = null;
   let pendingFocusRow = focusRowId || '';
@@ -225,16 +226,30 @@ export function mountBuiltin(host, ctx, { coop = false, focusRowId = '' } = {}) 
     unsaved.push(edits);
     const clear = () => { unsaved = unsaved.filter((x) => x !== edits); };
     draw();
-    queue = queue.then(async () => {
+    const task = queue.then(async () => {
       try {
         await persist(edits);
         clear();
+        return true;
       } catch (e) {
         clear();
         toast(errText(e), 'error');
         await readBack().catch((err) => console.error(err));
+        return false;
       }
     });
+    queue = task.then(() => {});
+    inFlight.add(task);
+    task.finally(() => inFlight.delete(task));
+  }
+
+  async function flush() {
+    if (!inFlight.size) {
+      await queue;
+      return true;
+    }
+    const results = await Promise.all([...inFlight]);
+    return results.every(Boolean);
   }
 
   const onClick = (e) => {
@@ -259,6 +274,7 @@ export function mountBuiltin(host, ctx, { coop = false, focusRowId = '' } = {}) 
 
   host.addEventListener('click', onClick);
   host.addEventListener('change', onChange);
+  ctx?.beforePlay?.(flush);
 
   let wasBusy = gameBusy(store.state);
   const off = ctx?.on?.((s) => {

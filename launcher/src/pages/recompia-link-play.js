@@ -93,9 +93,22 @@ export async function render(host, ctx) {
   let gameplayMods = [];
 
   let tail = Promise.resolve();
+  const inFlight = new Set();
+  let dirtyField = false;
   const inOrder = (fn) => {
-    tail = tail.then(fn).catch((e) => toast(errText(e), 'error'));
-    return tail;
+    const task = tail.then(async () => {
+      try {
+        await fn();
+        return true;
+      } catch (e) {
+        toast(errText(e), 'error');
+        return false;
+      }
+    });
+    tail = task.then(() => {});
+    inFlight.add(task);
+    task.finally(() => inFlight.delete(task));
+    return task;
   };
 
   const remember = (patch) => {
@@ -568,6 +581,7 @@ export async function render(host, ctx) {
   const onInput = (e) => {
     const key = FIELDS[e.target.id];
     if (!key) return;
+    dirtyField = true;
     ui[key] = e.target.value;
     if (problems[e.target.id]) {
       problems[e.target.id] = '';
@@ -576,11 +590,17 @@ export async function render(host, ctx) {
   };
 
   const onFocusout = (e) => {
-    if (FIELDS[e.target.id]) inOrder(() => commit());
+    if (FIELDS[e.target.id]) {
+      dirtyField = false;
+      inOrder(() => commit());
+    }
   };
 
   const onKeydown = (e) => {
-    if (e.key === 'Enter' && FIELDS[e.target.id]) inOrder(() => commit());
+    if (e.key === 'Enter' && FIELDS[e.target.id]) {
+      dirtyField = false;
+      inOrder(() => commit());
+    }
   };
 
   const onClick = (e) => {
@@ -629,6 +649,18 @@ export async function render(host, ctx) {
   host.addEventListener('focusout', onFocusout);
   host.addEventListener('keydown', onKeydown);
   host.addEventListener('click', onClick);
+  ctx?.beforePlay?.(async () => {
+    if (dirtyField) {
+      dirtyField = false;
+      inOrder(() => commit());
+    }
+    if (!inFlight.size) {
+      await tail;
+      return true;
+    }
+    const results = await Promise.all([...inFlight]);
+    return results.every(Boolean);
+  });
 
   const offStore = ctx?.on?.(() => drawChrome());
 

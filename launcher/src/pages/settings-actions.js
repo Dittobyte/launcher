@@ -155,7 +155,8 @@ export function createSettingsHandlers(h) {
       h.draw();
     },
     async 'play-without-mods'() {
-      await h.flush();
+      const ok = await h.flush();
+      if (!ok) return;
       ctx.openTab('overview');
       await store.play({ withoutMods: true });
     },

@@ -146,7 +146,7 @@ export function planRecovery({
       id: 'retry',
       label: t('Start again'),
       icon: 'play',
-      detail: t('Tries starting the game again as normal.'),
+      detail: '',
     });
     if (gameId === 'recompia' && hasMods) {
       steps.push({

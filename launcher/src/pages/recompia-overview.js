@@ -91,10 +91,7 @@ function crashBlock(game, s, meta) {
   const lead = t('The game closed on its own. Your save stays as it was at your last in-game save.');
   const extra = [backupLine, plan.streakNote].filter(Boolean).join(' ');
   const hintHtml = plan.main?.detail ? `<p class="recover-hint">${esc(plan.main.detail)}</p>` : '';
-  const othersHtml = otherWaysHtml(plan.others, files, { canPlay });
-  const bodyHtml = `<p class="problem-body">${esc(lead)}${extra ? ` ${esc(extra)}` : ''}</p>${hintHtml}${othersHtml}`;
-
-  const actions = [
+  const actionsHtml = `<div class="acts recover-acts">${[
     plan.main ? recoveryStepButton(plan.main, { canPlay, isMain: true }) : '',
     button(t('Report this problem'), {
       variant: 'sm',
@@ -104,14 +101,16 @@ function crashBlock(game, s, meta) {
     meta?.backups && !lastBackup
       ? button(t('Open Saves'), { variant: 'quiet sm', attrs: { 'data-open-tab': 'saves' } })
       : '',
-  ].join('');
+  ].join('')}</div>`;
+  const othersHtml = otherWaysHtml(plan.others, files, { canPlay });
+  const bodyHtml = `<p class="problem-body">${esc(lead)}${extra ? ` ${esc(extra)}` : ''}</p>${hintHtml}${actionsHtml}${othersHtml}`;
+
   return problem({
     tone: 'danger',
     title: t('The game stopped unexpectedly'),
     bodyHtml,
     details: fromBackend(game.message),
     dismiss: { label: t('Dismiss'), attrs: { 'data-ov': 'dismiss-crash' } },
-    actions,
   });
 }
 
@@ -129,22 +128,21 @@ function playErrorBlock(s, meta) {
     prevBuild,
   });
   const hintHtml = plan.main?.detail ? `<p class="recover-hint">${esc(plan.main.detail)}</p>` : '';
-  const othersHtml = otherWaysHtml(plan.others, [], { canPlay });
-  const bodyHtml = `<p class="problem-body">${esc(s.playError)}${plan.streakNote ? ` ${esc(plan.streakNote)}` : ''}</p>${hintHtml}${othersHtml}`;
-  const actions = [
+  const actionsHtml = `<div class="acts recover-acts">${[
     plan.main ? recoveryStepButton(plan.main, { canPlay, isMain: true }) : '',
     button(t('Report this problem'), {
       variant: 'sm',
       icon: 'file-archive',
       attrs: { 'data-ov': 'report-problem', 'data-focus-key': 'recover-report' },
     }),
-  ].join('');
+  ].join('')}</div>`;
+  const othersHtml = otherWaysHtml(plan.others, [], { canPlay });
+  const bodyHtml = `<p class="problem-body">${esc(s.playError)}${plan.streakNote ? ` ${esc(plan.streakNote)}` : ''}</p>${hintHtml}${actionsHtml}${othersHtml}`;
   return problem({
     tone: 'danger',
     title: t('Could not start the game'),
     bodyHtml,
     dismiss: { label: t('Dismiss'), attrs: { 'data-ov': 'dismiss-play-error' } },
-    actions,
   });
 }
 

@@ -29,28 +29,28 @@ function renderAlert(alert) {
         })).join('')}</div>
       </details>`
     : '';
-  const bodyHtml = [
-    alert.detail ? `<p class="problem-body selectable">${esc(alert.detail)}</p>` : '',
-    alert.hint ? `<p class="recover-hint">${esc(alert.hint)}</p>` : '',
-    alert.path ? `<p class="game-path" title="${esc(alert.path)}">${esc(alert.path)}</p>` : '',
-    otherHtml,
-  ].join('');
-  const actions = alert.actions?.length
-    ? alert.actions.map((a) => button(a.label, {
+  const actionsBlock = alert.actions?.length
+    ? `<div class="acts recover-acts">${alert.actions.map((a) => button(a.label, {
       variant: a.variant ?? '',
       icon: a.icon ?? '',
       disabled: !!a.disabled,
       reason: a.reason ?? '',
       attrs: { 'data-game-act': a.act, ...(a.focusKey ? { 'data-focus-key': a.focusKey } : {}) },
-    })).join('')
+    })).join('')}</div>`
     : '';
+  const bodyHtml = [
+    alert.detail ? `<p class="problem-body selectable">${esc(alert.detail)}</p>` : '',
+    alert.hint ? `<p class="recover-hint">${esc(alert.hint)}</p>` : '',
+    alert.path ? `<p class="game-path" title="${esc(alert.path)}">${esc(alert.path)}</p>` : '',
+    actionsBlock,
+    otherHtml,
+  ].join('');
   return problem({
     tone,
     icon: alert.icon || '',
     title: alert.title,
     bodyHtml,
     details: alert.details || '',
-    actions,
     dismiss: alert.dismissible ? { label: t('Dismiss'), attrs: { 'data-game-act': 'dismiss-error' } } : null,
   });
 }

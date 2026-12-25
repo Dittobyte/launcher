@@ -495,21 +495,14 @@ export function mountSetupView(host, ctx, opts = {}) {
             icon: 'clock',
             title: verdict.title,
             body: verdict.body,
-            actions: [
-              button(flow.restartingStep ? t('Restarting step…') : t('Start this step again'), {
-                variant: 'sm',
-                icon: 'rotate-ccw',
-                busy: !!flow.restartingStep,
-                disabled: !!flow.restartingStep,
-                reason: flow.restartingStep ? t('One moment') : '',
-                attrs: { 'data-setup-act': 'restart-step', 'data-focus-key': 'setup-restart-step' },
-              }),
-              button(t('Open setup log'), {
-                variant: 'quiet sm',
-                icon: 'file-text',
-                attrs: { 'data-setup-act': 'log' },
-              }),
-            ].join(''),
+            actions: button(flow.restartingStep ? t('Restarting step…') : t('Start this step again'), {
+              variant: 'sm',
+              icon: 'rotate-ccw',
+              busy: !!flow.restartingStep,
+              disabled: !!flow.restartingStep,
+              reason: flow.restartingStep ? t('One moment') : '',
+              attrs: { 'data-setup-act': 'restart-step', 'data-focus-key': 'setup-restart-step' },
+            }),
           })
           : '';
         patchHtml(stuckSlot, stuckHtml);

@@ -190,9 +190,12 @@ export const store = {
         } else if (isExited) {
           extra.zonithCrash = crashed ? { code: p.code ?? null, crashed: true } : null;
         }
-        return store.state.zonith
-          ? set({ ...extra, zonith: { ...store.state.zonith, running: isRunning } }, 'zonith')
-          : store.refreshZonith(false);
+        if (store.state.zonith) {
+          set({ ...extra, zonith: { ...store.state.zonith, running: isRunning } }, 'zonith');
+          return;
+        }
+        if (Object.keys(extra).length) set(extra, 'zonith');
+        return store.refreshZonith(false);
       }),
       on('zonith-setup', () => store.refreshZonith(false)),   // the setup window closed (Linux): the game may be built now
       on('pad-state', feedNativePad),   // the launcher's own pad reader, for a webview with no Gamepad API (gamepad-nav.js)

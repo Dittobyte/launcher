@@ -903,7 +903,13 @@ function handle(cmd, args) {
     }
     case 'open_mods_dir': return null;
     case 'achievements_view': return structuredClone(mockAchievements);
-    case 'zonith_status': return structuredClone(zonithStatus());
+    case 'zonith_status': {
+      if (zScenario === 'crash' && !zCrashSent) {
+        zCrashSent = true;
+        sleep(30).then(() => emit('zonith-game', { state: 'exited', code: -1073741819 }));
+      }
+      return structuredClone(zonithStatus());
+    }
     case 'zonith_download': zonithDownload(); return null;
     case 'zonith_cancel': zStop = true; return null;
     case 'zonith_setup':
@@ -1043,6 +1049,7 @@ let zJob = zScenario === 'downloading'
         : null;
 let zRunning = zScenario === 'running';
 let zStop = false;
+let zCrashSent = false;
 const zLatest = () => ({ tag: 'v0.5.1', name: 'Zonith 0.5.1', date: Z_RELEASES[0].date, url: Z_RELEASES[0].url, asset: 'TotK-Setup-0.5.1-windows.zip', size: Z_TOTAL });
 function zonithStatus() {
   const unsupported = zScenario === 'unsupported';
@@ -1094,7 +1101,6 @@ mockIPC(handle, { shouldMockEvents: true });
 
 if (sc.autoSetup) sleep(50).then(runSetup);
 if (sc.autoRepack) sleep(300).then(() => import('../store.js').then((m) => m.store.compactShaders()));
-if (zScenario === 'crash') sleep(300).then(() => emit('zonith-game', { state: 'exited', code: -1073741819 }));
 // &theme=<sunrise|dusk|meadow> &sidebar=<hide|show> &lang=<code|auto>: the per-PC choices the launcher keeps in localStorage, for a
 // screenshot. Only a flag in the URL is written (the Colours and language pickers keep working otherwise); a change reloads once.
 {

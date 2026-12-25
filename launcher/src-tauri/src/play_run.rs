@@ -36,11 +36,13 @@ pub struct Status {
     pub crashed: bool,
     pub files: Vec<ReportFile>,
     pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backup_error: Option<String>,
 }
 
 impl Default for Status {
     fn default() -> Self {
-        Status { state: GameState::Idle, code: None, crashed: false, files: vec![], message: String::new() }
+        Status { state: GameState::Idle, code: None, crashed: false, files: vec![], message: String::new(), backup_error: None }
     }
 }
 
@@ -192,7 +194,7 @@ impl Run {
         cloud_account.finish();
         finish();
         presence.finish();
-        backups.finish();
+        let backup_error = backups.finish();
         let (code, wait_err) = match result {
             Ok(s) => (s.code(), None),
             Err(e) => (None, Some(e.to_string())),
@@ -229,7 +231,7 @@ impl Run {
             }
             _ => String::new(),
         };
-        Ok(Status { state: GameState::Exited, code, crashed, files, message: message + &prep + &shaders + &player_note })
+        Ok(Status { state: GameState::Exited, code, crashed, files, message: message + &prep + &shaders + &player_note, backup_error })
     }
 }
 

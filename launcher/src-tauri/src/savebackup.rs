@@ -15,11 +15,12 @@ use crate::ini::Ini;
 use crate::settings::PKP_INI;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -32,8 +33,6 @@ const VERSION: u32 = 1;
 const DEFAULT_KEEP: usize = 10;
 const MAX_KEEP: usize = 50;
 const MAX_MINUTES: u32 = 240;
-/// Safety copies (made just before a restore or a save edit) are kept apart from the others, this many of them together.
-const KEEP_SAFETY: usize = 3;
 
 pub const KIND_AUTO: &str = "auto";
 pub const KIND_EXIT: &str = "exit";
@@ -42,13 +41,60 @@ pub const KIND_SAFETY: &str = "before-restore";
 /// Safety copy made just before the save editor writes the save (saveedit.rs); kept like a before-restore copy.
 pub const KIND_EDIT: &str = "before-edit";
 
-/// Safety copies (made before the launcher replaces the save) are kept apart from the others and always made, even when unchanged.
+/// Safety copies (made before the launcher replaces the save) are always made, even when unchanged, and never pruned.
 fn is_safety(kind: &str) -> bool {
     kind == KIND_SAFETY || kind == KIND_EDIT
 }
 
-/// pkp.ini `[backup]`: `interval_minutes` (0 = off, the default; the launcher offers 5, 10 and 15), `keep` (how many automatic, exit and
-/// manual copies stay, default 10), `on_exit` (one more copy when the game ends, default on, only while backups are on).
+/// Automatic copies (timer and on-close) are the only ones pruned by `keep`; manual and safety copies are never deleted to make room.
+fn is_automatic(kind: &str) -> bool {
+    kind == KIND_AUTO || kind == KIND_EXIT
+}
+
+static LAST_ERRORS: LazyLock<Mutex<HashMap<PathBuf, String>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn set_last_error(game_dir: &Path, err: Option<String>) {
+    let mut map = LAST_ERRORS.lock().unwrap();
+    match err {
+        Some(msg) => {
+            map.insert(game_dir.to_path_buf(), msg);
+        }
+        None => {
+            map.remove(game_dir);
+        }
+    }
+}
+
+pub fn last_error_of(game_dir: &Path) -> Option<String> {
+    LAST_ERRORS.lock().unwrap().get(game_dir).cloned()
+}
+
+fn is_disk_full(err: &io::Error) -> bool {
+    if err.kind() == io::ErrorKind::StorageFull {
+        return true;
+    }
+    #[cfg(windows)]
+    if matches!(err.raw_os_error(), Some(112 | 39)) {
+        return true;
+    }
+    #[cfg(unix)]
+    if matches!(err.raw_os_error(), Some(28)) {
+        return true;
+    }
+    false
+}
+
+fn format_copy_error(err: &io::Error) -> String {
+    if is_disk_full(err) {
+        "Could not back up the save: the drive is full. Free some space, then try again under Saves.".into()
+    } else {
+        format!("Could not back up the save: {}", err)
+    }
+}
+
+/// pkp.ini `[backup]`: `interval_minutes` (missing or empty = copy when the game closes, the default; `0` = off; 1..=240 = every N
+/// minutes while running plus on close), `keep` (how many automatic and exit copies stay, default 10; manual and safety copies are never
+/// deleted to make room), `on_exit` (copy when the game ends, default on unless `interval_minutes` is explicitly off or `on_exit` is off).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Settings {
     pub minutes: u32,
@@ -58,10 +104,23 @@ pub struct Settings {
 
 pub fn settings_of(game_dir: &Path) -> Settings {
     let ini = fs::read(game_dir.join(PKP_INI)).ok().map(|b| Ini::parse(&String::from_utf8_lossy(&b)));
+    let raw_interval = ini.as_ref().and_then(|i| i.get("backup", "interval_minutes"));
+    let raw_trimmed = raw_interval.as_deref().map(str::trim).unwrap_or("");
+    let (minutes, enabled) = if raw_trimmed.is_empty() {
+        (0, true)
+    } else if let Ok(m) = raw_trimmed.parse::<u32>() {
+        if m == 0 || m > MAX_MINUTES {
+            (0, false)
+        } else {
+            (m, true)
+        }
+    } else {
+        (0, false)
+    };
     let get = |k: &str| ini.as_ref().and_then(|i| i.get("backup", k)).unwrap_or_default();
-    let minutes = get("interval_minutes").trim().parse::<u32>().ok().filter(|m| *m <= MAX_MINUTES).unwrap_or(0);
     let keep = get("keep").trim().parse::<usize>().ok().filter(|k| *k >= 1).map_or(DEFAULT_KEEP, |k| k.min(MAX_KEEP));
-    let on_exit = !matches!(get("on_exit").trim().to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off");
+    let exit_pref = !matches!(get("on_exit").trim().to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off");
+    let on_exit = enabled && exit_pref;
     Settings { minutes, keep, on_exit }
 }
 
@@ -100,6 +159,8 @@ pub struct Status {
     pub count: usize,
     pub bytes: u64,
     pub last: Option<Entry>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
 }
 
 // ---- where ----------------------------------------------------------------------------------------------------------------------
@@ -203,15 +264,20 @@ pub fn list(game_dir: &Path) -> Vec<Entry> {
 
 pub fn status(game_dir: &Path) -> Status {
     let l = list(game_dir);
-    Status { settings: settings_of(game_dir), count: l.len(), bytes: l.iter().map(|e| e.bytes).sum(), last: l.first().cloned() }
+    Status {
+        settings: settings_of(game_dir),
+        count: l.len(),
+        bytes: l.iter().map(|e| e.bytes).sum(),
+        last: l.first().cloned(),
+        last_error: last_error_of(game_dir),
+    }
 }
 
-/// Removes copies beyond `keep` (automatic, exit and manual together) and beyond KEEP_SAFETY safety copies; older half-made copies go too.
+/// Removes automatic and exit copies beyond `keep`; older half-made copies go too. Manual and safety copies are never deleted to make room.
 fn prune(game_dir: &Path, key: &str, keep: usize) {
     let root = root_of(game_dir, key);
     let all = list_key(game_dir, key);
-    let (safety, normal): (Vec<&Entry>, Vec<&Entry>) = all.iter().partition(|e| is_safety(&e.kind));
-    for e in normal.iter().skip(keep).chain(safety.iter().skip(KEEP_SAFETY)) {
+    for e in all.iter().filter(|e| is_automatic(&e.kind)).skip(keep) {
         if safe_name(&e.name) {
             let _ = fs::remove_dir_all(root.join(&e.name));
         }
@@ -243,13 +309,13 @@ fn snapshot_impl(game_dir: &Path, kind: &str, retry_wait: Duration, game_closed:
     }
     let meta = sd.join("account").join(format!("{}.meta", key));
     let root = root_of(game_dir, &key);
-    fs::create_dir_all(&root).map_err(|e| format!("Cannot create {}: {}", root.display(), e))?;
+    fs::create_dir_all(&root).map_err(|e| format_copy_error(&e))?;
     for _ in 0..3 {
         if !game_closed && commit_pending(&sd, &key) {
             std::thread::sleep(retry_wait);
             continue;
         }
-        let before = listing(&live).map_err(|e| e.to_string())?;
+        let before = listing(&live).map_err(|e| format_copy_error(&e))?;
         let tmp = root.join(format!(".tmp-{}", stamp(&root, kind)));
         let _ = fs::remove_dir_all(&tmp);
         let made = (|| -> io::Result<()> {
@@ -259,15 +325,28 @@ fn snapshot_impl(game_dir: &Path, kind: &str, retry_wait: Duration, game_closed:
             }
             Ok(())
         })();
-        let stable = made.is_ok() && (game_closed || !commit_pending(&sd, &key)) && listing(&live).map_or(false, |after| after == before);
+        if let Err(err) = made {
+            let _ = fs::remove_dir_all(&tmp);
+            let live_changed = !game_closed && (commit_pending(&sd, &key) || listing(&live).map_or(true, |after| after != before));
+            if !is_disk_full(&err) && live_changed {
+                std::thread::sleep(retry_wait);
+                continue;
+            }
+            return Err(format_copy_error(&err));
+        }
+        let stable = (game_closed || !commit_pending(&sd, &key)) && listing(&live).map_or(false, |after| after == before);
         if !stable {
             let _ = fs::remove_dir_all(&tmp);
             std::thread::sleep(retry_wait);
             continue;
         }
-        let (hash, files, bytes) = digest(&tmp.join(DATA), Some(&tmp.join(META))).map_err(|e| e.to_string())?;
+        let (hash, files, bytes) = digest(&tmp.join(DATA), Some(&tmp.join(META))).map_err(|e| {
+            let _ = fs::remove_dir_all(&tmp);
+            format_copy_error(&e)
+        })?;
         if !is_safety(kind) && list_key(game_dir, &key).first().map_or(false, |e| e.hash == hash) {
             let _ = fs::remove_dir_all(&tmp);
+            set_last_error(game_dir, None);
             return Ok(Outcome::Unchanged);
         }
         let name = tmp.file_name().and_then(|n| n.to_str()).unwrap_or_default().trim_start_matches(".tmp-").to_string();
@@ -283,9 +362,16 @@ fn snapshot_impl(game_dir: &Path, kind: &str, retry_wait: Duration, game_closed:
             hash,
         };
         let text = serde_json::to_string_pretty(&entry).map_err(|e| e.to_string())?;
-        crate::settings::write_atomic(&tmp.join(MANIFEST), &text)?;
-        fs::rename(&tmp, root.join(&name)).map_err(|e| format!("Cannot finish the backup: {}", e))?;
+        if let Err(e) = crate::settings::write_atomic(&tmp.join(MANIFEST), &text) {
+            let _ = fs::remove_dir_all(&tmp);
+            return Err(format!("Cannot finish the backup: {}", e));
+        }
+        fs::rename(&tmp, root.join(&name)).map_err(|e| {
+            let _ = fs::remove_dir_all(&tmp);
+            format!("Cannot finish the backup: {}", e)
+        })?;
         prune(game_dir, &key, settings_of(game_dir).keep);
+        set_last_error(game_dir, None);
         return Ok(Outcome::Made { entry });
     }
     Err("The save was being written. Nothing was copied; try again in a moment.".into())
@@ -429,17 +515,28 @@ impl Watch {
         Watch { stop, handle: Some(handle), dir: game_dir.to_path_buf() }
     }
 
-    /// The game has ended: stops the timer, then makes the closing copy (when backups are on). Call it after the process is gone.
-    pub fn finish(mut self) {
+    /// The game has ended: stops the timer, then makes the closing copy (unless backups are off). Never blocks closing; returns any
+    /// backup error so the launcher can show it. Call it after the process is gone.
+    pub fn finish(mut self) -> Option<String> {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(h) = self.handle.take() {
             let _ = h.join();
         }
         let s = settings_of(&self.dir);
-        if s.minutes > 0 && s.on_exit {
-            if let Err(e) = snapshot(&self.dir, KIND_EXIT) {
-                eprintln!("Save backup at exit: {}", e);
+        if s.on_exit {
+            match snapshot_impl(&self.dir, KIND_EXIT, Duration::from_millis(200), true) {
+                Ok(_) => {
+                    set_last_error(&self.dir, None);
+                    None
+                }
+                Err(e) => {
+                    eprintln!("Save backup at exit: {}", e);
+                    set_last_error(&self.dir, Some(e.clone()));
+                    Some(e)
+                }
             }
+        } else {
+            last_error_of(&self.dir)
         }
     }
 }
@@ -463,13 +560,14 @@ fn run(dir: &Path, stop: &AtomicBool, tick: Duration, retry_wait: Duration, minu
         }
         let s = settings_of(dir);
         if s.minutes == 0 {
-            last = Instant::now();   // off: the clock starts when it is switched on
+            last = Instant::now();   // off or close-only: the clock starts when a timer interval is chosen
             continue;
         }
         if last.elapsed() >= minute * s.minutes {
             last = Instant::now();
             if let Err(e) = snapshot_with(dir, KIND_AUTO, retry_wait) {
                 eprintln!("Save backup: {}", e);
+                set_last_error(dir, Some(e));
             }
         }
     }
@@ -514,12 +612,24 @@ mod tests {
     }
 
     #[test]
-    fn the_settings_are_read_from_pkp_ini_and_garbage_means_off() {
+    fn the_settings_default_to_on_close_and_explicit_zero_or_garbage_means_off() {
         let d = tmp();
-        assert_eq!(settings_of(&d), Settings { minutes: 0, keep: 10, on_exit: true }, "no file: off");
-        for (ini, want) in [("[backup]\ninterval_minutes = 5\n", 5), ("[backup]\ninterval_minutes = 15\nkeep = 3\non_exit = off\n", 15), ("[backup]\ninterval_minutes = soon\n", 0), ("[backup]\ninterval_minutes = 999\n", 0), ("[backup]\ninterval_minutes = -5\n", 0)] {
+        assert_eq!(settings_of(&d), Settings { minutes: 0, keep: 10, on_exit: true }, "no file: copy on close");
+        fs::write(d.join(PKP_INI), "[backup]\ninterval_minutes = \n").unwrap();
+        assert_eq!(settings_of(&d), Settings { minutes: 0, keep: 10, on_exit: true }, "empty interval_minutes: copy on close");
+        fs::write(d.join(PKP_INI), "[backup]\ninterval_minutes = 0\n").unwrap();
+        assert_eq!(settings_of(&d), Settings { minutes: 0, keep: 10, on_exit: false }, "explicit 0: off");
+        for (ini, want_min, want_exit) in [
+            ("[backup]\ninterval_minutes = 5\n", 5, true),
+            ("[backup]\ninterval_minutes = 15\nkeep = 3\non_exit = off\n", 15, false),
+            ("[backup]\ninterval_minutes = soon\n", 0, false),
+            ("[backup]\ninterval_minutes = 999\n", 0, false),
+            ("[backup]\ninterval_minutes = -5\n", 0, false),
+            ("[backup]\non_exit = off\n", 0, false),
+        ] {
             fs::write(d.join(PKP_INI), ini).unwrap();
-            assert_eq!(settings_of(&d).minutes, want, "{}", ini);
+            let s = settings_of(&d);
+            assert_eq!((s.minutes, s.on_exit), (want_min, want_exit), "{}", ini);
         }
         fs::write(d.join(PKP_INI), "[backup]\ninterval_minutes = 10\nkeep = 3\non_exit = off\n").unwrap();
         assert_eq!(settings_of(&d), Settings { minutes: 10, keep: 3, on_exit: false });
@@ -647,16 +757,24 @@ mod tests {
     }
 
     #[test]
-    fn safety_copies_are_kept_apart_and_limited() {
+    fn manual_and_safety_copies_are_never_deleted_to_make_room() {
         let d = game("[backup]\nkeep = 2\n");
-        make(&d, KIND_MANUAL);
-        for i in 0..5 {
-            fs::write(live(&d).join("G00"), format!("change {}", i)).unwrap();
+        for i in 0..3 {
+            fs::write(live(&d).join("G00"), format!("manual {}", i)).unwrap();
+            make(&d, KIND_MANUAL);
+        }
+        for i in 0..4 {
+            fs::write(live(&d).join("G00"), format!("safety {}", i)).unwrap();
             make(&d, KIND_SAFETY);
         }
+        for i in 0..5 {
+            fs::write(live(&d).join("G00"), format!("auto {}", i)).unwrap();
+            make(&d, KIND_AUTO);
+        }
         let l = list(&d);
-        assert_eq!(l.iter().filter(|e| e.kind == KIND_SAFETY).count(), KEEP_SAFETY);
-        assert_eq!(l.iter().filter(|e| e.kind == KIND_MANUAL).count(), 1, "a safety copy never pushes a normal copy out");
+        assert_eq!(l.iter().filter(|e| e.kind == KIND_AUTO).count(), 2, "automatic copies respect keep");
+        assert_eq!(l.iter().filter(|e| e.kind == KIND_MANUAL).count(), 3, "manual copies are never deleted");
+        assert_eq!(l.iter().filter(|e| e.kind == KIND_SAFETY).count(), 4, "safety copies are never deleted");
     }
 
     #[test]
@@ -673,6 +791,9 @@ mod tests {
         let off = game("[backup]\ninterval_minutes = 0\n");
         run_for(&off, 300);
         assert!(list(&off).is_empty(), "off: no copy");
+        let on_close = game("");
+        run_for(&on_close, 300);
+        assert!(list(&on_close).is_empty(), "close-only: no periodic copy while running");
         let on = game("[backup]\ninterval_minutes = 5\n");   // 5 "minutes" of 20 ms: 100 ms
         run_for(&on, 600);
         let l = list(&on);
@@ -685,15 +806,35 @@ mod tests {
     }
 
     #[test]
-    fn finish_makes_the_closing_copy_only_while_backups_are_on() {
-        let on = game("[backup]\ninterval_minutes = 5\n");
-        Watch::start(&on).finish();
-        assert_eq!(list(&on).iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), vec![KIND_EXIT]);
-        let off = game("");
-        Watch::start(&off).finish();
-        assert!(list(&off).is_empty(), "off means off: nothing is copied at exit either");
+    fn finish_makes_closing_copy_by_default_and_respects_explicit_off() {
+        let default_dir = game("");
+        assert_eq!(Watch::start(&default_dir).finish(), None);
+        assert_eq!(list(&default_dir).iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), vec![KIND_EXIT], "no interval_minutes: copies on close");
+
+        let timed = game("[backup]\ninterval_minutes = 5\n");
+        assert_eq!(Watch::start(&timed).finish(), None);
+        assert_eq!(list(&timed).iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), vec![KIND_EXIT]);
+
+        let off = game("[backup]\ninterval_minutes = 0\n");
+        assert_eq!(Watch::start(&off).finish(), None);
+        assert!(list(&off).is_empty(), "explicit 0 stays off: nothing copied at exit");
+
         let no_exit = game("[backup]\ninterval_minutes = 5\non_exit = 0\n");
-        Watch::start(&no_exit).finish();
+        assert_eq!(Watch::start(&no_exit).finish(), None);
         assert!(list(&no_exit).is_empty());
+    }
+
+    #[test]
+    fn failed_exit_backup_reports_error_without_blocking_and_clears_on_success() {
+        let d = game("");
+        // Place a regular file where the backup directory must be so mkdir fails cleanly without risking real disks.
+        fs::write(d.join(DIR), b"not a dir").unwrap();
+        let err = Watch::start(&d).finish();
+        assert!(err.is_some(), "failed closing copy reports an error");
+        assert_eq!(status(&d).last_error, err, "status exposes the last backup error");
+        // Removing the obstruction lets a subsequent backup succeed and clear last_error.
+        fs::remove_file(d.join(DIR)).unwrap();
+        make(&d, KIND_MANUAL);
+        assert_eq!(status(&d).last_error, None);
     }
 }

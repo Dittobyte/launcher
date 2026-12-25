@@ -130,7 +130,19 @@ let setup = structuredClone(sc.setup);
 let readiness = sc.readiness;
 let dumpDir = sc.dump ? 'D:/Dumps/Game' : '';
 let relay = null;
-let mockSteam = { found: true, running: false, accounts: 1, game_added: 0, launcher_added: 0, game_other_name: 0, launcher_other_name: 0, profiles_out_of_step: 0 };
+const steamPreset = params.get('steam') || '';
+let mockSteam = {
+  found: steamPreset !== 'missing',
+  running: steamPreset === 'running',
+  accounts: steamPreset === 'multi' ? 3 : 1,
+  game_added: steamPreset === 'old' ? 1 : 0,
+  launcher_added: ['added', 'multi', 'outofstep'].includes(steamPreset) ? (steamPreset === 'multi' ? 3 : 1) : 0,
+  game_other_name: 0,
+  launcher_other_name: steamPreset === 'othername' ? 1 : 0,
+  profiles_out_of_step: steamPreset === 'outofstep' ? 1 : 0,
+};
+let mockMinimizeOnPlay = false;
+let mockDiscordPresence = false;
 let mockChannel = 'stable';
 let mockPicked = '';
 let mockTheme = params.get('usertheme') || '';   // &usertheme=<pack>/<id> starts with one of the mock packs chosen
@@ -236,6 +248,7 @@ function accountState() {
     mockAccount = 'signed_in';
   }
   if (mockAccount === 'signed_out') return { ...base, state: 'signed_out' };
+  if (mockAccount === 'failed') return { ...base, state: 'signed_out', error: 'Sign-in was declined.' };
   if (mockAccount === 'needs_passkey') return { ...base, state: 'signed_in', account_name: 'Island Tester', needs_passkey: true, not_after: Math.floor(Date.now() / 1000) + 90 * 86400 };
   return { ...base, state: mockAccount, account_name: 'Island Tester', not_after: Math.floor(Date.now() / 1000) + (mockAccount === 'expired' ? -86400 : 90 * 86400) };
 }
@@ -566,8 +579,8 @@ function handle(cmd, args) {
       console.info('[mock] open', cmd, args);
       return null;
     case 'save_log_bundle': return { path: 'C:/Users/Player/Downloads/recompia-logs-20260101-120000.zip' };
-    case 'get_config': return { dump_dir: dumpDir, game_dir: '', minimize_on_play: false, discord_presence: false, gentle_build: false, loose_shaders: looseShaders, channel: mockChannel, picked_version: mockPicked, mods_auto_update: modsAutoUpdate, achievements_unlocked: !mockLocks.kept, achievements_sharing_unlocked: !mockLocks.sharing, ...mockOnline, cloud_islands: mockCloud, signin_skipped: mockSkipped, game: mockGame, theme: mockTheme, world_host: structuredClone(mockWorldHost), world_servers: structuredClone(mockWorldServers) };
-    case 'save_config': modsAutoUpdate = !!args.config.mods_auto_update; looseShaders = !!args.config.loose_shaders; mockChannel = args.config.channel || 'stable'; mockPicked = args.config.picked_version ?? ''; mockGame = args.config.game ?? mockGame;
+    case 'get_config': return { dump_dir: dumpDir, game_dir: '', minimize_on_play: mockMinimizeOnPlay, discord_presence: mockDiscordPresence, gentle_build: false, loose_shaders: looseShaders, channel: mockChannel, picked_version: mockPicked, mods_auto_update: modsAutoUpdate, achievements_unlocked: !mockLocks.kept, achievements_sharing_unlocked: !mockLocks.sharing, ...mockOnline, cloud_islands: mockCloud, signin_skipped: mockSkipped, game: mockGame, theme: mockTheme, world_host: structuredClone(mockWorldHost), world_servers: structuredClone(mockWorldServers) };
+    case 'save_config': mockMinimizeOnPlay = !!args.config.minimize_on_play; mockDiscordPresence = !!args.config.discord_presence; modsAutoUpdate = !!args.config.mods_auto_update; looseShaders = !!args.config.loose_shaders; mockChannel = args.config.channel || 'stable'; mockPicked = args.config.picked_version ?? ''; mockGame = args.config.game ?? mockGame;
       mockSkipped = !!args.config.signin_skipped; mockCloud = !!args.config.cloud_islands;
       mockOnline = { online_asked: !!args.config.online_asked, online_name: args.config.online_name ?? '', online_salt: args.config.online_salt ?? '' };
       if (args.config.world_host) mockWorldHost = structuredClone(args.config.world_host);
@@ -629,14 +642,24 @@ function handle(cmd, args) {
       return runUpdate();
     }
     case 'steam_status': return { ...mockSteam, game_name: mockChannel === 'experimental' ? 'Recompia (Testing)' : 'Recompia', launcher_name: mockChannel === 'experimental' ? 'Recompia Launcher (Testing)' : 'Recompia Launcher' };
-    case 'steam_add': mockSteam.launcher_added = 1; mockSteam.launcher_other_name = 0; mockSteam.profiles_out_of_step = 0; return `Added "Recompia Launcher" to Steam for 1 account. Start Steam again to see it, with its artwork.`;
+    case 'steam_add':
+      if (mockSteam.running) throw 'Close Steam first (Steam, Exit), then press the button again. Steam only saves its shortcut list when it closes.';
+      if (!mockSteam.found) throw 'Steam was not found on this PC, or nobody has signed in to it yet. Start Steam once, sign in, close it, and try again.';
+      mockSteam.launcher_added = mockSteam.accounts;
+      mockSteam.launcher_other_name = 0;
+      mockSteam.profiles_out_of_step = 0;
+      return `Added "Recompia Launcher" to Steam for ${mockSteam.accounts} account${mockSteam.accounts === 1 ? '' : 's'}. Start Steam again to see it, with its artwork.`;
     case 'cloud_signin_state': return accountState();
     case 'cloud_signin_begin': mockSignin = { method: args.method || 'browser', at: Date.now() }; return accountState();
     case 'cloud_signin_cancel': mockSignin = null; return accountState();
     case 'cloud_sign_out': mockSignin = null; mockAccount = 'signed_out'; return accountState();
     case 'cloud_account_page': console.info('[mock] open the account page'); return null;
     case 'cloud_passkey_begin': console.info('[mock] open the new passkey page'); setTimeout(() => { mockAccount = 'signed_in'; }, 6000); return accountState();
-    case 'steam_remove': mockSteam[`${args.target}_added`] = 0; return 'Removed it from Steam. Start Steam again.';
+    case 'steam_remove':
+      if (mockSteam.running) throw 'Close Steam first (Steam, Exit), then press the button again.';
+      mockSteam[`${args.target}_added`] = 0;
+      mockSteam[`${args.target}_other_name`] = 0;
+      return 'Removed it from Steam. Start Steam again.';
     case 'backup_status': return { settings: { minutes: 0, keep: 10, on_exit: true }, count: mockBackups.length, bytes: mockBackups.reduce((n, b) => n + b.bytes, 0), last: mockBackups[0] ?? null };
     case 'backup_list': return structuredClone(mockBackups);
     case 'save_edit_read': return { files: [{ path: 'G00/CMNDAT.BIN', data: '' }, { path: 'S00/SYDAT.BIN', data: '' }], bags: [] };

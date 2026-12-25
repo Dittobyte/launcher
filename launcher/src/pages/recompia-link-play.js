@@ -26,6 +26,8 @@ import {
   uiFrom,
   validAddr,
 } from '../linkplay-model.js';
+import { encodeLinkPlayInvite, hasInviteToken, inviteErrorText, parseInviteText } from '../invite-model.js';
+import { inviteFeedbackHtml, readClipboardText } from './world-shared.js';
 import { button, errText, esc, icon, row, segmented, textField, toast, toggleSwitch } from '../ui/index.js';
 
 const LS = 'pkp.linkplay';
@@ -91,6 +93,7 @@ export async function render(host, ctx) {
   let asking = false;
   let problems = {};
   let gameplayMods = [];
+  let inviteFeedback = null;
 
   let tail = Promise.resolve();
   const inFlight = new Set();
@@ -241,7 +244,10 @@ export async function render(host, ctx) {
             <span class="lp-share-label">${esc(t('Over the internet'))}</span>
             <span class="lp-share-code num">${esc(share.addr)}</span>
           </div>
-          ${copyBtn(share.addr)}
+          <div class="acts">
+            ${button(t('Copy invite'), { variant: 'sm', icon: 'copy', attrs: { 'data-lp-act': 'copy-invite' } })}
+            ${button(t('Copy'), { variant: 'quiet sm', icon: 'copy', attrs: { 'data-copy': share.addr, 'aria-label': t('Copy {text}', { text: share.addr }) } })}
+          </div>
         </div>`
       : `<div class="rows">${row(
         t('Over the internet'),
@@ -412,6 +418,7 @@ export async function render(host, ctx) {
   function draw() {
     drawViewSeg();
     drawChrome();
+    patch(part('lp-invite-status'), inviteFeedbackHtml(inviteFeedback));
     patch(part('lp-shared'), sharedHtml());
     if (patch(part('lp-body'), bodyHtml())) {
       drawLan();
@@ -552,6 +559,34 @@ export async function render(host, ctx) {
     await commit();
   });
 
+  const applyLinkPlayInvite = (text) => inOrder(async () => {
+    const res = parseInviteText(text, { expect: 'linkplay' });
+    if (!res.ok) {
+      inviteFeedback = { ok: false, error: inviteErrorText(res) };
+      patch(part('lp-invite-status'), inviteFeedbackHtml(inviteFeedback));
+      return;
+    }
+    const inv = res.invite;
+    if (inv.mode === 'lan') {
+      ui.view = 'lan';
+      ui.lanJoin = inv.address;
+    } else {
+      ui.view = 'internet';
+      ui.server = 'own';
+      ui.role = 'visit';
+      ui.through = inv.mode === 'relay';
+      ui.visitAddr = inv.address;
+      remember({ server: 'own', role: 'visit', through: ui.through });
+    }
+    problems = {};
+    inviteFeedback = { ok: true, invite: inv };
+    const body = part('lp-body');
+    if (body) body.dataset.html = '';
+    draw();
+    enter();
+    await commit();
+  });
+
   async function copy(text) {
     try {
       await navigator.clipboard.writeText(text);
@@ -572,6 +607,11 @@ export async function render(host, ctx) {
           <div class="row-control" id="lp-view-slot"></div>
         </div>
       </div>
+      <div class="lp-invite-bar">
+        ${button(t('Paste invite'), { variant: 'sm', icon: 'file-text', attrs: { 'data-lp-act': 'paste-invite' } })}
+        <span class="lp-invite-hint">${esc(t('Or paste a Link Play invite anywhere on this page.'))}</span>
+      </div>
+      <div class="lp-part" id="lp-invite-status"></div>
     </section>
     <div class="lp-part" id="lp-body"></div>
     <div class="lp-part" id="lp-shared"></div>
@@ -634,6 +674,31 @@ export async function render(host, ctx) {
       return;
     }
 
+    const lpAct = e.target.closest('[data-lp-act]');
+    if (lpAct && !lpAct.disabled) {
+      if (lpAct.dataset.lpAct === 'copy-invite') {
+        const share = internetShare(ui, { publicIp, relayOn: relay ? relayPort(relay) : 0 });
+        const enc = share?.addr ? encodeLinkPlayInvite({ mode: share.through ? 'relay' : 'direct', address: share.addr }) : { ok: false };
+        if (!enc.ok) {
+          toast(t('Could not create invite.'), 'error');
+          return;
+        }
+        return copy(enc.text);
+      }
+      if (lpAct.dataset.lpAct === 'paste-invite') {
+        readClipboardText().then((clip) => {
+          if (!alive) return;
+          if (!clip.ok) {
+            inviteFeedback = { ok: false, error: clip.error };
+            patch(part('lp-invite-status'), inviteFeedbackHtml(inviteFeedback));
+            return;
+          }
+          applyLinkPlayInvite(clip.text);
+        });
+        return;
+      }
+    }
+
     const hit = e.target.closest('[data-copy], [data-act]');
     if (!hit) return;
     if (hit.dataset.copy) return copy(hit.dataset.copy);
@@ -645,10 +710,18 @@ export async function render(host, ctx) {
     }
   };
 
+  const onPaste = (e) => {
+    const text = e.clipboardData?.getData('text') ?? '';
+    if (!hasInviteToken(text)) return;
+    e.preventDefault();
+    applyLinkPlayInvite(text);
+  };
+
   host.addEventListener('input', onInput);
   host.addEventListener('focusout', onFocusout);
   host.addEventListener('keydown', onKeydown);
   host.addEventListener('click', onClick);
+  host.addEventListener('paste', onPaste);
   ctx?.beforePlay?.(async () => {
     if (dirtyField) {
       dirtyField = false;
@@ -698,6 +771,7 @@ export async function render(host, ctx) {
     host.removeEventListener('focusout', onFocusout);
     host.removeEventListener('keydown', onKeydown);
     host.removeEventListener('click', onClick);
+    host.removeEventListener('paste', onPaste);
     offStore?.();
   };
 }

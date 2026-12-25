@@ -3,12 +3,14 @@
 import '../style/worlds.css';
 import { t } from '../i18n.js';
 import { button, confirm, errText, esc, segmented, select, textField, toast } from '../ui/index.js';
+import { encodeWorldInvite, hasInviteToken, inviteErrorText, parseInviteText } from '../invite-model.js';
 import {
-  DEFAULT_PORT, PUBLIC_WORLD_RELAY, entryUsesRelay, formatConnectAddress, parsePort, parseShareText,
+  DEFAULT_PORT, PUBLIC_WORLD_RELAY, entryUsesRelay, formatConnectAddress, parsePort,
   validateServerEntry,
 } from '../world-server-model.js';
 import {
-  clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, entryErrorText, handleCommonWorldClick, patchHtml,
+  clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, entryErrorText, handleCommonWorldClick,
+  inviteFeedbackHtml, invitePasswordOptionHtml, inviteVersionBannerHtml, patchHtml, readClipboardText,
   saveFailsBannerHtml,
 } from './world-shared.js';
 import { coopStore, lastPlayTarget } from './world-state.js';
@@ -31,11 +33,16 @@ export function render(host, ctx) {
   let formError = '';
   let savedSnapshot = null;
   let removed = false;
+  let includePassword = false;
+  let inviteFeedback = null;
+  let inviteGame = '';
 
   host.innerHTML = `<div class="one">
     <div id="wf-banners"></div>
     <section id="wf-body">
       <div class="acts" id="wf-quick"></div>
+      <div id="wf-invite-pw"></div>
+      <div id="wf-invite-status"></div>
       <div id="wf-profile"></div>
       <div class="world-form" id="wf-form">
         <div class="world-fld">
@@ -59,6 +66,8 @@ export function render(host, ctx) {
 
   const bannersEl = host.querySelector('#wf-banners');
   const quickEl = host.querySelector('#wf-quick');
+  const invitePwEl = host.querySelector('#wf-invite-pw');
+  const inviteStatusEl = host.querySelector('#wf-invite-status');
   const profileEl = host.querySelector('#wf-profile');
   const modeSlotEl = host.querySelector('#wf-mode-slot');
   const modeFieldsEl = host.querySelector('#wf-mode-fields');
@@ -236,6 +245,7 @@ export function render(host, ctx) {
     const barTarget = lastPlayTarget(coop);
     const barStartsThis = ctx?.mode === 'coop' && !setupNotReady && !coop.status?.running
       && barTarget?.kind === 'friend' && barTarget.entry?.id === entry?.id;
+    const usesRelay = form.mode !== 'direct';
     patchHtml(quickEl, [
       !barStartsThis
         ? button(isJoining ? t('Launching...') : t('Join'), {
@@ -247,13 +257,29 @@ export function render(host, ctx) {
             attrs: { 'data-wf-act': 'join' },
           })
         : '',
-      button(t('Copy server info'), {
+      button(t('Copy invite'), {
         variant: 'sm',
+        icon: 'copy',
+        disabled: !entry,
+        attrs: { 'data-wf-act': 'copy-invite' },
+      }),
+      button(usesRelay ? t('Copy ID') : t('Copy address'), {
+        variant: 'quiet sm',
         icon: 'copy',
         disabled: !entry,
         attrs: { 'data-wf-act': 'copy' },
       }),
+      button(t('Paste invite'), {
+        variant: 'quiet sm',
+        icon: 'file-text',
+        attrs: { 'data-wf-act': 'paste-invite' },
+      }),
     ].join(''));
+
+    const hasPw = Boolean(form.password);
+    if (!hasPw && includePassword) includePassword = false;
+    patchHtml(invitePwEl, invitePasswordOptionHtml('wf-invite-pw-cb', includePassword, hasPw));
+    patchHtml(inviteStatusEl, inviteFeedbackHtml(inviteFeedback) + inviteVersionBannerHtml(inviteGame, coop.game));
 
     const profiles = coop.profiles ?? [];
     if (profiles.length > 1) {
@@ -272,6 +298,39 @@ export function render(host, ctx) {
     } else {
       patchHtml(profileEl, '');
     }
+  }
+
+  function applyInviteText(text) {
+    const res = parseInviteText(text, { expect: 'world' });
+    if (!res.ok) {
+      inviteFeedback = { ok: false, error: inviteErrorText(res) };
+      draw(ctx.state);
+      return;
+    }
+    const inv = res.invite;
+    readInputs();
+    form.mode = inv.mode;
+    if (inv.name) {
+      form.name = inv.name;
+      nameInputEl.value = inv.name;
+    }
+    if (inv.mode === 'direct') {
+      form.address = inv.address;
+      form.port = String(inv.port);
+      form.server_id = '';
+      form.relay = '';
+    } else {
+      form.server_id = inv.server_id;
+      form.relay = inv.relay;
+      form.address = '';
+    }
+    if (inv.hasPassword) form.password = inv.password;
+    inviteGame = inv.game || '';
+    inviteFeedback = { ok: true, invite: inv };
+    formError = '';
+    errEl.hidden = true;
+    renderModeFields(true);
+    draw(ctx.state);
   }
 
   const onClick = async (e) => {
@@ -307,11 +366,40 @@ export function render(host, ctx) {
         if (entry) await coopStore.joinFriend(entry);
         return;
       }
+      case 'copy-invite': {
+        readInputs();
+        const enc = encodeWorldInvite({
+          name: form.name,
+          mode: form.mode,
+          server_id: form.server_id,
+          address: form.address,
+          port: form.port,
+          relay: form.relay,
+          game: inviteGame,
+          password: form.password,
+          includePassword,
+        });
+        if (!enc.ok) {
+          toast(t('Could not create invite. Check the fields below.'), 'error');
+          return;
+        }
+        await copyWithFeedback(actBtn, enc.text, enc.includesPassword ? t('Invite copied (includes password)') : t('Invite copied'));
+        return;
+      }
       case 'copy': {
-        const entry = findEntry(coopStore.state);
-        if (!entry) return;
-        const text = entryUsesRelay(entry) ? entry.server_id : formatConnectAddress(entry.address, entry.port);
-        await copyWithFeedback(actBtn, text, t('Server info copied'));
+        readInputs();
+        const text = form.mode !== 'direct' ? form.server_id : formatConnectAddress(form.address, form.port);
+        await copyWithFeedback(actBtn, text, form.mode !== 'direct' ? t('Server ID copied') : t('Server info copied'));
+        return;
+      }
+      case 'paste-invite': {
+        const clip = await readClipboardText();
+        if (!clip.ok) {
+          inviteFeedback = { ok: false, error: clip.error };
+          draw(ctx.state);
+          return;
+        }
+        applyInviteText(clip.text);
         return;
       }
       case 'save': {
@@ -344,26 +432,34 @@ export function render(host, ctx) {
   };
 
   const onPaste = (e) => {
-    if (e.target.id !== 'wf-sid') return;
     const text = e.clipboardData?.getData('text') ?? '';
-    const share = parseShareText(text);
-    if (!share) return;
+    const isInput = e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA';
+    if (!hasInviteToken(text) && isInput) return;
+    if (!text.trim()) return;
     e.preventDefault();
-    readInputs();
-    form.server_id = share.server_id;
-    if (share.relay) form.relay = share.relay;
-    if (share.password) form.password = share.password;
-    formError = '';
-    errEl.hidden = true;
-    renderModeFields(true);
+    applyInviteText(text);
+  };
+
+  const onInput = (e) => {
+    if (e.target.id === 'wf-pass') {
+      form.password = e.target.value;
+      const hasPw = Boolean(form.password);
+      if (!hasPw && includePassword) includePassword = false;
+      patchHtml(invitePwEl, invitePasswordOptionHtml('wf-invite-pw-cb', includePassword, hasPw));
+    }
   };
 
   const onChange = (e) => {
     if (e.target.id === 'wf-join-profile') coopStore.setJoinProfile(e.target.value);
+    if (e.target.id === 'wf-invite-pw-cb') {
+      includePassword = Boolean(e.target.checked);
+      patchHtml(invitePwEl, invitePasswordOptionHtml('wf-invite-pw-cb', includePassword, Boolean(form.password)));
+    }
   };
 
   host.addEventListener('click', onClick);
   host.addEventListener('paste', onPaste);
+  host.addEventListener('input', onInput);
   host.addEventListener('change', onChange);
   ctx?.beforeLeave?.(async () => {
     if (!isDirty()) return true;
@@ -391,6 +487,7 @@ export function render(host, ctx) {
     offStore?.();
     host.removeEventListener('click', onClick);
     host.removeEventListener('paste', onPaste);
+    host.removeEventListener('input', onInput);
     host.removeEventListener('change', onChange);
   };
 }

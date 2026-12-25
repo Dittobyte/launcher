@@ -267,9 +267,9 @@ let mockWorldFolders = params.get('worlds') === 'empty'
 let mockWorldHost = {
   world_dir: mockWorldFolders[0]?.path || '',
   port: 47620,
-  password: '',
+  password: params.get('ws') === 'pw' ? 'moss-pass' : '',
   max_players: 3,
-  mode: 'relay',
+  mode: params.get('ws') === 'direct' ? 'direct' : 'relay',
   relay: '',
   server_id: 'demo-world-7f3k',
 };
@@ -359,10 +359,34 @@ const MOCK_BUILDS = [
     reasons: ['Profiles (a separate save and name for each player) arrived in 0.8.0. An older version ignores profiles.json and uses one save, so a second player\'s save may not be found.', ...BACK], url: '', notes: '### Highlights\n- Frame pacing fixes' },
   { tag: 'v0.7.0', name: 'Recompia 0.7.0 (build K: Kangaroo)', date: '2026-10-30T18:12:00Z', prerelease: false, installable: false, relation: 'older', risk: 'high', reasons: BACK, url: '', notes: 'Old notes' },
 ];
-const mockBackups = [
-  { version: 1, name: '20261108-143000-auto', created: '2026-11-08T19:30:00Z', kind: 'auto', key: 'k', profile: 'Player', files: 6, bytes: 17825792, hash: 'a' },
-  { version: 1, name: '20261108-142000-auto', created: '2026-11-08T19:20:00Z', kind: 'auto', key: 'k', profile: 'Player', files: 6, bytes: 17825000, hash: 'b' },
-];
+const backupPreset = params.get('backup') || '';
+const mockBackups = ['empty', 'off'].includes(backupPreset)
+  ? []
+  : [
+      { version: 1, name: '20261108-143000-exit', created: '2026-11-08T19:30:00Z', kind: 'exit', key: 'k', profile: 'Player', files: 6, bytes: 17825792, hash: 'a' },
+      { version: 1, name: '20261108-142000-auto', created: '2026-11-08T19:20:00Z', kind: 'auto', key: 'k', profile: 'Player', files: 6, bytes: 17825000, hash: 'b' },
+    ];
+let mockBackupError = backupPreset === 'error'
+  ? 'Could not back up the save: the drive is full. Free some space, then try again under Saves.'
+  : null;
+function mockBackupSettings() {
+  const raw = String(settings.pkp['backup.interval_minutes'] ?? '').trim();
+  let minutes = 0;
+  let enabled = false;
+  if (!raw) {
+    enabled = true;
+  } else if (/^\d+$/.test(raw)) {
+    const m = Number(raw);
+    if (m >= 1 && m <= 240) {
+      minutes = m;
+      enabled = true;
+    }
+  }
+  const keepRaw = Number(settings.pkp['backup.keep']);
+  const keep = Number.isInteger(keepRaw) && keepRaw >= 1 ? Math.min(keepRaw, 50) : 10;
+  const exitPref = !['0', 'false', 'no', 'off'].includes(String(settings.pkp['backup.on_exit'] ?? '').trim().toLowerCase());
+  return { minutes, keep, on_exit: enabled && exitPref };
+}
 const mockProfiles = { active: 'default', profiles: [{ id: 'default', name: 'Player', uid: '', nickname: 'Player', net_uid: '' }] };
 const mockProfileSettings = {};   // profile id -> its own copy of `settings`, for a profile that is not the active one
 const settingsOf = (id) => (!id || id === mockProfiles.active ? settings : (mockProfileSettings[id] ??= structuredClone(settings)));
@@ -376,6 +400,7 @@ const settings = {
     'fs.romfs': 'D:/Dumps/Game/updates/2.0.1a/romfs', 'fs.save_dir': '', 'audio.volume': '0.8',
     'net.protocol': 'native', 'net.mode': 'auto', 'net.internet': 'false', 'net.relay': '', 'net.server': 'auto',
     'pkp.link_interact_everywhere': '0',
+    ...(backupPreset === 'off' ? { 'backup.interval_minutes': '0' } : {}),
   },
   controls: sc.noControls ? {} : {
     'display.window_mode': 'borderless', 'display.width': '1920', 'display.height': '1080', 'display.render_scale': 'auto', 'display.fps_limit': '60', 'display.vsync': '1',
@@ -774,13 +799,13 @@ function handle(cmd, args) {
       mockSteam[`${args.target}_added`] = 0;
       mockSteam[`${args.target}_other_name`] = 0;
       return 'Removed it from Steam. Start Steam again.';
-    case 'backup_status': return { settings: { minutes: 0, keep: 10, on_exit: true }, count: mockBackups.length, bytes: mockBackups.reduce((n, b) => n + b.bytes, 0), last: mockBackups[0] ?? null };
+    case 'backup_status': return { settings: mockBackupSettings(), count: mockBackups.length, bytes: mockBackups.reduce((n, b) => n + b.bytes, 0), last: mockBackups[0] ?? null, ...(mockBackupError ? { last_error: mockBackupError } : {}) };
     case 'backup_list': return structuredClone(mockBackups);
     case 'save_edit_read': return readMockSave();
     case 'save_edit_write': return writeMockSave(args.files, args.fingerprint);
     case 'save_edit_data_ready': return false;
     case 'save_edit_prepare': return runTicks('save-edit-data-progress', (i, n) => ({ done: i * 217, total: n * 217 })).then(() => null);
-    case 'backup_now': mockBackups.unshift({ version: 1, name: `20261108-15${String(mockBackups.length).padStart(2, '0')}00-manual`, created: '2026-11-08T20:00:00Z', kind: 'manual', key: 'k', profile: 'Player', files: 6, bytes: 17825792, hash: String(mockBackups.length) }); return { result: 'made', entry: mockBackups[0] };
+    case 'backup_now': mockBackupError = null; mockBackups.unshift({ version: 1, name: `20261108-15${String(mockBackups.length).padStart(2, '0')}00-manual`, created: '2026-11-08T20:00:00Z', kind: 'manual', key: 'k', profile: 'Player', files: 6, bytes: 17825792, hash: String(mockBackups.length) }); return { result: 'made', entry: mockBackups[0] };
     case 'backup_restore': return { restored: mockBackups.find((b) => b.name === args.name), safety: null };
     case 'open_backup_dir': console.info('[mock] open backups'); return null;
     case 'profiles_list': return structuredClone(mockProfiles);

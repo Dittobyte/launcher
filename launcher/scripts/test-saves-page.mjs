@@ -457,7 +457,16 @@ check(model.parseEditorFrameState({ dirtyFlag: true, statusText: 'No pending cha
 check(model.parseEditorFrameState({ dirtyFlag: false, statusText: 'No pending changes', writeDisabled: false, busy: false }).loaded === true, 'parseEditorFrameState loaded clean');
 check(model.preparePercent({ done: 50, total: 200 }) === 25 && model.preparePercent(null) === null, 'preparePercent');
 const testSrc = makeSource({ pkp: { 'fs.save_dir': 'save', 'backup.interval_minutes': '5', 'backup.keep': '20' }, controls: {}, controls_exists: true }, {});
-check(model.saveSettingsValues(testSrc).backup_minutes === '5' && model.saveSettingsValues(testSrc).backup_keep === '20', 'saveSettingsValues');
+check(model.saveSettingsValues(testSrc).backup_minutes === '5' && model.saveSettingsValues(testSrc).backup_keep === '20', 'saveSettingsValues timed');
+const defaultSrc = makeSource({ pkp: { 'fs.save_dir': 'save' }, controls: {}, controls_exists: true }, {});
+check(model.saveSettingsValues(defaultSrc).backup_minutes === 'exit', 'saveSettingsValues defaults to exit (When the game closes)');
+const offSrc = makeSource({ pkp: { 'backup.interval_minutes': '0' }, controls: {}, controls_exists: true }, {});
+check(model.saveSettingsValues(offSrc).backup_minutes === '0', 'saveSettingsValues respects explicit 0 (Off)');
+check(model.saveSettingEdits('backup_minutes', 'exit', offSrc)[0]?.value === '', 'choosing When the game closes clears interval_minutes');
+check(model.backupsEnabled({ settings: { minutes: 0, keep: 10, on_exit: true } }) === true, 'backupsEnabled true for on-close default');
+check(model.backupsEnabled({ settings: { minutes: 0, keep: 10, on_exit: false } }) === false, 'backupsEnabled false for explicit Off');
+check(model.overviewBackupLabel({ settings: { minutes: 0, on_exit: true }, last: null }, (x) => x) === 'Copies on close', 'overviewBackupLabel shows Copies on close when on');
+check(model.overviewBackupLabel({ settings: { minutes: 0, on_exit: false }, last: null }, (x) => x) === 'None, turn on', 'overviewBackupLabel shows None, turn on when off');
 check(model.saveSettingEdits('save_dir', 'D:\\MySaves', testSrc)[0]?.value === 'D:/MySaves', 'saveSettingEdits normalizes slashes');
 check(model.importResultState({ files: 12, backup: 'C:/b' }).path === 'C:/b', 'importResultState with backup');
 check(model.importResultState({ files: 12, backup: null }).path === '', 'importResultState without backup');
@@ -473,7 +482,8 @@ let mockSaveChangedOnDisk = false;
 const editorDirtyEvents = [];
 let mockProfiles = { active: 'default', profiles: [{ id: 'default', name: 'Player', uid: '', nickname: 'Player', net_uid: '' }] };
 let mockPlayTimes = { default: 13104 };
-let mockPkp = { 'fs.save_dir': '', 'backup.interval_minutes': '0', 'backup.keep': '10' };
+let mockPkp = { 'fs.save_dir': '', 'backup.keep': '10' };
+let mockBackupLastError = null;
 let mockBackups = [
   { version: 1, name: '20261108-143000-auto', created: '2026-11-08T19:30:00Z', kind: 'auto', key: 'k', profile: 'Player', files: 6, bytes: 17825792, hash: 'a' },
 ];
@@ -503,10 +513,21 @@ mockIPC((cmd, args) => {
       mockProfiles.profiles = mockProfiles.profiles.filter((p) => p.id !== args.id);
       mockProfiles.active = 'default';
       return structuredClone(mockProfiles);
-    case 'backup_status':
-      return { settings: { minutes: Number(mockPkp['backup.interval_minutes'] || 0), keep: Number(mockPkp['backup.keep'] || 10), on_exit: true }, count: mockBackups.length, bytes: mockBackups.reduce((n, b) => n + b.bytes, 0), last: mockBackups[0] ?? null };
+    case 'backup_status': {
+      const raw = String(mockPkp['backup.interval_minutes'] ?? '').trim();
+      const minutes = raw && /^\d+$/.test(raw) ? Number(raw) : 0;
+      const on_exit = raw === '' || minutes > 0;
+      return {
+        settings: { minutes, keep: Number(mockPkp['backup.keep'] || 10), on_exit },
+        count: mockBackups.length,
+        bytes: mockBackups.reduce((n, b) => n + b.bytes, 0),
+        last: mockBackups[0] ?? null,
+        ...(mockBackupLastError ? { last_error: mockBackupLastError } : {}),
+      };
+    }
     case 'backup_list': return structuredClone(mockBackups);
     case 'backup_now':
+      mockBackupLastError = null;
       mockBackups.unshift({ version: 1, name: '20261108-150000-manual', created: '2026-11-08T20:00:00Z', kind: 'manual', key: 'k', profile: 'Player', files: 6, bytes: 17825792, hash: 'b' });
       return { result: 'made', entry: mockBackups[0] };
     case 'backup_restore':
@@ -573,7 +594,8 @@ function openDialogs() {
   check(host.textContent.includes('Player') && host.textContent.includes('3 h 38 min'), 'Solo renders active profile and play time');
   check(host.textContent.includes('Automatic') && host.textContent.includes('17.0 MB'), 'Solo renders backup list entry');
   check(host.textContent.includes('Eden'), 'Solo renders found save source');
-  check(host.textContent.includes('While this is on, a copy is also made when the game closes.'), 'E4: Saves backup note clarifies on-close copy only happens while backups are on');
+  check(host.textContent.includes('A copy of your save is made when the game closes'), 'Saves backup note explains default copy on close');
+  check(host.textContent.includes('Manual and safety copies are never removed automatically.'), 'Saves backup note clarifies manual and safety copies are never pruned');
   check(!!host.querySelector('h2.page-title'), 'V18: Saves page heading uses .page-title');
 
   // Add a profile
@@ -604,14 +626,34 @@ function openDialogs() {
   await tick();
   check(!mockProfiles.profiles.some((p) => p.name === 'Second'), 'Confirm remove calls profile_remove');
 
-  // Automatic backups interval reveals keep dropdown
-  check(!host.querySelector('#backup_keep'), 'Backups to keep hidden when interval is Off');
+  // Default (no interval_minutes) is When the game closes and shows Backups to keep; Off hides Backups to keep
   const minSel = host.querySelector('#backup_minutes');
+  check(minSel.value === 'exit', 'backup_minutes defaults to exit (When the game closes)');
+  check(!!host.querySelector('#backup_keep'), 'Backups to keep shown when When the game closes is active');
+  minSel.value = '0';
+  minSel.dispatchEvent(new FakeEvent('change', { bubbles: true }));
+  await tick();
+  check(mockPkp['backup.interval_minutes'] === '0', 'Off writes backup.interval_minutes = 0');
+  check(!host.querySelector('#backup_keep'), 'Backups to keep hidden when interval is Off');
   minSel.value = '10';
   minSel.dispatchEvent(new FakeEvent('change', { bubbles: true }));
   await tick();
   check(mockPkp['backup.interval_minutes'] === '10', 'backup_minutes written to pkp.ini');
   check(!!host.querySelector('#backup_keep'), 'Backups to keep appears when interval > 0');
+  minSel.value = 'exit';
+  minSel.dispatchEvent(new FakeEvent('change', { bubbles: true }));
+  await tick();
+  check(mockPkp['backup.interval_minutes'] === '', 'When the game closes clears backup.interval_minutes');
+  check(!!host.querySelector('#backup_keep'), 'Backups to keep remains visible for When the game closes');
+
+  // Failed backup error from backend status is shown in Saves and cleared after Back up now succeeds
+  mockBackupLastError = 'Could not back up the save: the drive is full. Free some space, then try again under Saves.';
+  store.patch({ game: { state: 'running', message: 'pkp.exe' } }, 'game');
+  for (const fn of subs) fn(store.state, 'game');
+  store.patch({ game: { state: 'exited', code: 0, crashed: false, message: '' } }, 'game');
+  for (const fn of subs) fn(store.state, 'game');
+  await tick();
+  check(host.textContent.includes('the drive is full'), 'Saves displays failed backup error from backend status');
 
   // Back up now
   host.querySelector('[data-act="backup-now"]').click();

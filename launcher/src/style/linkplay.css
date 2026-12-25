@@ -65,13 +65,30 @@
 .lp-share-box {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px 14px;
   flex-wrap: wrap;
   padding: 12px 0;
 }
 
 .lp-share-box > div {
   flex: 1 1 220px;
+}
+
+.lp-share-box .acts {
+  margin-top: 0;
+}
+
+.lp-invite-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+
+.lp-invite-hint {
+  font-size: 13px;
+  color: var(--dim);
 }
 
 .lp-share-label {

@@ -287,6 +287,8 @@ const TEXTS = [
   msg('Your saves and settings could not be copied first ({1}), so nothing was changed.'),
 
   // savebackup.rs
+  msg('Could not back up the save: the drive is full. Free some space, then try again under Saves.'),
+  msg('Could not back up the save: {1}'),
   msg('Cannot finish the backup: {1}'),
   msg('The save was being written. Nothing was copied; try again in a moment.'),
   msg('That is not a backup name.'),

@@ -3,11 +3,13 @@
 import '../style/worlds.css';
 import { t } from '../i18n.js';
 import { button, errText, esc, icon, segmented, select, textField, toast } from '../ui/index.js';
+import { hasInviteToken, inviteErrorText, parseInviteText } from '../invite-model.js';
 import {
   DEFAULT_PORT, PUBLIC_WORLD_RELAY, parsePort, parseShareText, validateServerEntry,
 } from '../world-server-model.js';
 import {
-  clientExitBannersHtml, coopSetupBannerHtml, entryErrorText, handleCommonWorldClick, patchHtml, saveFailsBannerHtml,
+  clientExitBannersHtml, coopSetupBannerHtml, entryErrorText, handleCommonWorldClick,
+  inviteFeedbackHtml, inviteVersionBannerHtml, patchHtml, readClipboardText, saveFailsBannerHtml,
 } from './world-shared.js';
 import { coopStore } from './world-state.js';
 
@@ -19,6 +21,7 @@ const emptyDraft = () => ({
   password: '',
   relay: '',
   server_id: '',
+  game: '',
 });
 
 let joinDraft = emptyDraft();
@@ -33,11 +36,17 @@ export function render(host, ctx) {
   let added = false;
   let form = { ...joinDraft };
   let renderedMode = '';
+  let inviteFeedback = null;
 
   host.innerHTML = `<div class="one">
     <div id="wj-banners"></div>
     <section>
-      <p class="world-lead">${esc(t('Relay mode lets friends join by Server ID without forwarding ports on your router.'))}</p>
+      <div class="world-invite-bar">
+        ${button(t('Paste invite'), { variant: 'sm', icon: 'file-text', attrs: { 'data-wj-act': 'paste-invite' } })}
+        <span class="world-invite-hint">${esc(t('Or paste an invite anywhere in this form. A bare Server ID still works too.'))}</span>
+      </div>
+      <div id="wj-invite-status"></div>
+      <div id="wj-ver-warn"></div>
       <div class="world-form">
         <div class="world-fld">
           <span>${esc(t('Connection type'))}</span>
@@ -58,6 +67,8 @@ export function render(host, ctx) {
   </div>`;
 
   const bannersEl = host.querySelector('#wj-banners');
+  const inviteStatusEl = host.querySelector('#wj-invite-status');
+  const verWarnEl = host.querySelector('#wj-ver-warn');
   const modeSlotEl = host.querySelector('#wj-mode-slot');
   const modeFieldsEl = host.querySelector('#wj-mode-fields');
   const nameInputEl = host.querySelector('#wj-name');
@@ -167,6 +178,8 @@ export function render(host, ctx) {
       clientExitBannersHtml(coop.status, coop.profiles),
     ].filter(Boolean).join('');
     patchHtml(bannersEl, banners);
+    patchHtml(inviteStatusEl, inviteFeedbackHtml(inviteFeedback));
+    patchHtml(verWarnEl, inviteVersionBannerHtml(form.game, coop.game));
 
     const profiles = coop.profiles ?? [];
     if (profiles.length > 1) {
@@ -213,6 +226,32 @@ export function render(host, ctx) {
     joinDraft = { ...form };
   }
 
+  function applyInviteText(text) {
+    const res = parseInviteText(text, { expect: 'world' });
+    if (!res.ok) {
+      inviteFeedback = { ok: false, error: inviteErrorText(res) };
+      draw(ctx.state);
+      return;
+    }
+    const inv = res.invite;
+    form = {
+      mode: inv.mode,
+      name: inv.name || '',
+      address: inv.address || '',
+      port: String(inv.port || DEFAULT_PORT),
+      password: inv.password || '',
+      relay: inv.relay || '',
+      server_id: inv.server_id || '',
+      game: inv.game || '',
+    };
+    nameInputEl.value = form.name;
+    joinDraft = { ...form };
+    inviteFeedback = { ok: true, invite: inv };
+    errEl.hidden = true;
+    renderModeFields(true);
+    draw(ctx.state);
+  }
+
   const onClick = async (e) => {
     if (handleCommonWorldClick(e.target, ctx, coopStore)) return;
 
@@ -228,6 +267,16 @@ export function render(host, ctx) {
 
     const actBtn = e.target.closest('[data-wj-act]');
     if (!actBtn || actBtn.disabled) return;
+    if (actBtn.dataset.wjAct === 'paste-invite') {
+      const clip = await readClipboardText();
+      if (!clip.ok) {
+        inviteFeedback = { ok: false, error: clip.error };
+        draw(ctx.state);
+        return;
+      }
+      applyInviteText(clip.text);
+      return;
+    }
     const entry = buildValidatedEntry();
     if (!entry) return;
 
@@ -262,18 +311,12 @@ export function render(host, ctx) {
   };
 
   const onPaste = (e) => {
-    if (e.target.id !== 'wj-sid') return;
     const text = e.clipboardData?.getData('text') ?? '';
-    const share = parseShareText(text);
-    if (!share) return;
+    const isInput = e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA';
+    if (!hasInviteToken(text) && isInput) return;
+    if (!text.trim()) return;
     e.preventDefault();
-    readInputs();
-    form.server_id = share.server_id;
-    if (share.relay) form.relay = share.relay;
-    if (share.password) form.password = share.password;
-    joinDraft = { ...form };
-    errEl.hidden = true;
-    renderModeFields(true);
+    applyInviteText(text);
   };
 
   const onChange = (e) => {

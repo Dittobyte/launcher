@@ -167,7 +167,7 @@ export async function render(host, ctx) {
     </section>
     <section id="saves-sec-backups">
       <h2>${esc(t('Backups'))}</h2>
-      <p class="saves-note">${esc(t('Copies your save every few minutes while you play, so you can go back if a bug stops your progress. It is off until you pick a time. While this is on, a copy is also made when the game closes. Restoring needs the game closed, and your current save is copied first.'))}</p>
+      <p class="saves-note">${esc(t('A copy of your save is made when the game closes, so you can go back if a bug stops your progress. You can also copy every few minutes while you play, or turn backups off. Manual and safety copies are never removed automatically. Restoring needs the game closed, and your current save is copied first.'))}</p>
       <div id="saves-backup-settings"></div>
       <div id="saves-backup-list"></div>
     </section>

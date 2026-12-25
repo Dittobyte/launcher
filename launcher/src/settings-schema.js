@@ -652,11 +652,36 @@ export const SECTIONS = [
         rows: [
           {
             id: 'backup_note', type: 'note',
-            note: () => ({ text: t('Copies your save every few minutes while you play, so you can go back if a bug stops your progress. It is off until you pick a time. While this is on, a copy is also made when the game closes. Restoring needs the game closed, and your current save is copied first.') }),
+            note: () => ({ text: t('A copy of your save is made when the game closes, so you can go back if a bug stops your progress. You can also copy every few minutes while you play, or turn backups off. Manual and safety copies are never removed automatically. Restoring needs the game closed, and your current save is copied first.') }),
           },
           {
-            id: 'backup_minutes', label: t('Back up automatically'), type: 'select', at: pkp('backup', 'interval_minutes'), def: '0',
-            options: [{ value: '0', label: t('Off') }, { value: '5', label: t('Every 5 minutes') }, { value: '10', label: t('Every 10 minutes') }, { value: '15', label: t('Every 15 minutes') }],
+            id: 'backup_minutes', label: t('Back up automatically'), type: 'select', at: pkp('backup', 'interval_minutes'), def: 'exit',
+            options: [
+              { value: '0', label: t('Off') },
+              { value: 'exit', label: t('When the game closes') },
+              { value: '5', label: t('Every 5 minutes') },
+              { value: '10', label: t('Every 10 minutes') },
+              { value: '15', label: t('Every 15 minutes') },
+            ],
+            read: (src) => {
+              const raw = String(rawOf(src, pkp('backup', 'interval_minutes')) ?? '').trim();
+              const onExitRaw = String(rawOf(src, pkp('backup', 'on_exit')) ?? '').trim().toLowerCase();
+              const exitOff = ['0', 'false', 'no', 'off'].includes(onExitRaw);
+              if (!raw) return exitOff ? '0' : 'exit';
+              if (!/^\d+$/.test(raw)) return '0';
+              const n = Number(raw);
+              if (n <= 0 || n > 240) return '0';
+              return String(n);
+            },
+            write: (value, src) => {
+              if (String(value) === 'exit') {
+                const onExitRaw = String(rawOf(src, pkp('backup', 'on_exit')) ?? '').trim().toLowerCase();
+                const edits = [edit(pkp('backup', 'interval_minutes'), '')];
+                if (['0', 'false', 'no', 'off'].includes(onExitRaw)) edits.push(edit(pkp('backup', 'on_exit'), '1'));
+                return edits;
+              }
+              return [edit(pkp('backup', 'interval_minutes'), String(value))];
+            },
           },
           {
             id: 'backup_keep', label: t('Backups to keep'), type: 'select', at: pkp('backup', 'keep'), def: '10', when: (v) => v.backup_minutes !== '0',

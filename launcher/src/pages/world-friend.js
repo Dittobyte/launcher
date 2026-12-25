@@ -224,7 +224,7 @@ export function render(host, ctx) {
   }
 
   const onClick = async (e) => {
-    if (await handleCommonWorldClick(e.target, ctx, coopStore)) return;
+    if (handleCommonWorldClick(e.target, ctx, coopStore)) return;
 
     const retryBtn = e.target.closest('[data-world-act="join"]');
     if (retryBtn && !retryBtn.disabled) {

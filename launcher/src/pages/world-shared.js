@@ -262,25 +262,25 @@ export function coopBetaBannerHtml() {
   </div>`;
 }
 
-/** Handles clicks on shared banner actions (data-world-common). Returns true when handled. */
-export async function handleCommonWorldClick(target, ctx, coopStore) {
+/** Handles clicks on shared banner actions (data-world-common). Returns true synchronously when handled. */
+export function handleCommonWorldClick(target, ctx, coopStore) {
   const btn = target.closest?.('[data-world-common]');
   if (!btn || btn.disabled) return false;
   switch (btn.dataset.worldCommon) {
     case 'save-logs':
-      await saveLogs();
+      saveLogs();
       return true;
     case 'report-problem':
       api.openLink({ url: REPORT_URL }).catch((e) => toast(errText(e), 'error'));
       return true;
     case 'setup-coop':
-      await coopStore.startCoopSetup(ctx);
+      coopStore.startCoopSetup(ctx);
       return true;
     case 'pause-setup':
-      await store.pauseSetup();
+      store.pauseSetup();
       return true;
     case 'stop-server':
-      await coopStore.stopServer();
+      coopStore.stopServer();
       return true;
     case 'open-language':
       ctx?.openTab?.('settings');

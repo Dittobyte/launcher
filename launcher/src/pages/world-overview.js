@@ -240,7 +240,7 @@ export function mountCoopOverview(bodyEl, factsEl, ctx) {
   }
 
   const onClick = async (e) => {
-    if (await handleCommonWorldClick(e.target, ctx, coopStore)) return;
+    if (handleCommonWorldClick(e.target, ctx, coopStore)) return;
 
     const openOwn = e.target.closest('[data-world-open]');
     if (openOwn) {

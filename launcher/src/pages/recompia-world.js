@@ -468,7 +468,7 @@ export function render(host, ctx) {
   };
 
   const onClick = async (e) => {
-    if (await handleCommonWorldClick(e.target, ctx, coopStore)) return;
+    if (handleCommonWorldClick(e.target, ctx, coopStore)) return;
 
     const segBtn = e.target.closest('[data-seg="ws-host-mode"]');
     if (segBtn && !segBtn.disabled) {

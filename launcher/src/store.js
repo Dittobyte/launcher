@@ -94,7 +94,7 @@ async function onSetupEvent(p) {
     jobKey: 'recompia:setup',
     failed: p.state !== 'done',
     playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-    launch: () => store.play(),
+    launch: () => store.play({ automatic: true }),
   });
 }
 
@@ -324,7 +324,7 @@ export const store = {
         jobKey: 'recompia:repack',
         failed: !finished,
         playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-        launch: () => store.play(),
+        launch: () => store.play({ automatic: true }),
       });
     }
   },
@@ -357,7 +357,7 @@ export const store = {
         jobKey: 'recompia:repack',
         failed: !finished,
         playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-        launch: () => store.play(),
+        launch: () => store.play({ automatic: true }),
       });
     }
   },
@@ -515,10 +515,11 @@ export const store = {
     }
   },
 
-  /** `withoutMods`: this one start runs without mods. `safeGraphics`: this one start runs with conservative graphics env overrides. */
-  async play({ withoutMods = false, safeGraphics = false } = {}) {
+  /** `withoutMods`: this one start runs without mods. `safeGraphics`: this one start runs with conservative graphics env overrides.
+   *  `automatic`: started by countdown / play when ready / update and play — skips interactive questions like "Share that you are online?". */
+  async play({ withoutMods = false, safeGraphics = false, automatic = false } = {}) {
     if (store.state.starting) return;
-    await askOnlineOnce();   // once per install, before the first Play: online presence is off unless the player says yes
+    if (!automatic) await askOnlineOnce();   // once per install, before the first Play by hand: online presence is off unless the player says yes
     const step = safeGraphics ? 'safe-graphics' : withoutMods ? 'without-mods' : 'retry';
     notePlayStart('recompia', store.state.app?.version, step);
     set({ starting: true, playError: null }, 'task');
@@ -687,7 +688,7 @@ async function afterUpdate() {
       gameId: 'recompia',
       jobKey: 'recompia:update',
       playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-      launch: () => store.play(),
+      launch: () => store.play({ automatic: true }),
     });
   }
 }

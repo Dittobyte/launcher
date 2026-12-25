@@ -6,10 +6,11 @@ import { crestStore } from '../crest-store.js';
 import { emit } from '@tauri-apps/api/event';
 import { startCloseGuard } from '../close-guard.js';
 import { startGamepadNav } from '../gamepad-nav.js';
-import { setBeforePlayCheck } from '../play-when-done.js';
+import { cancelPlayCountdown, getAutoPlayState, setBeforePlayCheck } from '../play-when-done.js';
 import { loadPictures, onArtLoaded } from './art.js';
 import { mountActivity } from './activity.js';
 import { installClickGuard } from './click-guard.js';
+import { mountCountdown } from './countdown.js';
 import { mountFind } from './find.js';
 import { mountGameView } from './game-view.js';
 import { mountHints } from './hints.js';
@@ -24,9 +25,10 @@ export async function startShell() {
   const hintsHost = document.getElementById('padbar');
 
   const router = createRouter();
-  setBeforePlayCheck(() => router.runBeforePlay());
+  setBeforePlayCheck((opts) => router.runBeforePlay(opts));
   let find = null;
   let activity = null;
+  const countdown = mountCountdown(screenHost);
   const topbar = mountTopbar(topbarHost, router, {
     onOpenFind: () => find?.toggle(),
     onOpenActivity: () => activity?.toggle(),
@@ -66,6 +68,7 @@ export async function startShell() {
     const state = store.state;
     syncDocumentTitle(route);
     topbar.update(state, route);
+    countdown.update(state);
     hints.update(route);
 
     const want = route.view === 'library' ? 'library' : 'game';
@@ -139,6 +142,11 @@ export async function startShell() {
     const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
 
     if (e.key === 'Escape') {
+      if (getAutoPlayState().countdown) {
+        cancelPlayCountdown();
+        e.preventDefault();
+        return;
+      }
       if (typing && active.id === 'lib-search' && active.value) {
         active.value = '';
         active.dispatchEvent(new Event('input', { bubbles: true }));
@@ -172,6 +180,11 @@ export async function startShell() {
   startGamepadNav({
     switchGame: (step) => router.stepGame(step),
     switchPage: (step) => router.stepTab(step),
+    cancelCountdown: () => {
+      if (!getAutoPlayState().countdown) return false;
+      cancelPlayCountdown();
+      return true;
+    },
     back: () => router.back(),
     play: () => document.querySelector('[data-hero-play="play"]:not(:disabled)')?.click(),
     find: () => find?.toggle(),

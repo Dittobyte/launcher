@@ -232,6 +232,42 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   display: none;
 }
 
+/* Shell start countdown bar (shown on every page while counting down to auto-launch) */
+.shell-countdown {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  border-left: 4px solid var(--acc);
+  flex: none;
+}
+
+.shell-countdown[hidden] {
+  display: none;
+}
+
+.shell-countdown-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px var(--edge-x);
+}
+
+.shell-countdown-ic {
+  color: var(--acc);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.shell-countdown-tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: var(--text-body);
+}
+
 /* Screen mount inside #app */
 #screen {
   flex: 1;

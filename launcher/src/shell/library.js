@@ -47,7 +47,7 @@ export function mountLibrary(host, router, makeCtx) {
       variant: 'upd card-upd',
       icon: upd.icon,
       disabled: upd.disabled,
-      reason: upd.reason || upd.title || '',
+      reason: upd.reason || upd.title || upd.shortLabel,
       attrs: {
         'data-card-update': g.id,
         'data-focus-key': `lib-upd:${g.id}`,

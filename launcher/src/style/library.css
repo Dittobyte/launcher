@@ -63,7 +63,7 @@
   min-height: 0;
   display: flex;
   gap: 10px;
-  padding: 14px 20px 20px;
+  padding: 14px var(--pad-x) 20px;
 }
 
 .card {
@@ -135,10 +135,11 @@
 
 .card-acts {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   margin-top: 10px;
   pointer-events: auto;
+  container-type: inline-size;
 }
 
 .card-acts .btn.primary {
@@ -162,6 +163,17 @@
 
 .card-acts .btn.card-upd:hover:not(:disabled) {
   background: var(--hover);
+}
+
+@container (max-width: 270px) {
+  .card-acts .btn.card-upd {
+    width: 46px;
+    padding: 0;
+  }
+
+  .card-acts .btn.card-upd > span {
+    display: none;
+  }
 }
 
 /* Many games (>= 6): filter bar + poster grid */
@@ -278,7 +290,7 @@
 
 @media (max-height: 500px) {
   .cards {
-    padding: 10px 14px 14px;
+    padding: 10px var(--pad-x) 14px;
   }
 
   .card-ft {

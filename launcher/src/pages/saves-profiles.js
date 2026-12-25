@@ -1,8 +1,8 @@
 // Profiles section of the Recompia Saves tab: list, play time, switch, add, rename, remove, and Edit save entry.
 import { api } from '../api.js';
 import { t } from '../i18n.js';
-import { profileDetailLine } from '../saves-model.js';
-import { askText, button, confirm, errText, esc, problem, toast } from '../ui/index.js';
+import { profileDetailParts } from '../saves-model.js';
+import { askText, button, confirm, errText, esc, metaJoin, problem, toast } from '../ui/index.js';
 
 function errorHtml(msg) {
   if (!msg) return '';
@@ -19,7 +19,7 @@ export function renderProfilesHtml(st) {
   const rowsHtml = list.length
     ? `<div class="rows saves-wrap-rows">${list.map((p) => {
         const on = p.id === active;
-        const detail = profileDetailLine(p, active, st.playTimes);
+        const detailHtml = metaJoin(profileDetailParts(p, active, st.playTimes));
         const actions = [];
         if (on) {
           actions.push(button(t('Save Editor'), {
@@ -56,7 +56,7 @@ export function renderProfilesHtml(st) {
         return `<div class="row" data-profile="${esc(p.id)}">
           <div class="row-text">
             <span class="row-label">${esc(p.name)}</span>
-            ${detail ? `<small class="row-detail num">${esc(detail)}</small>` : ''}
+            ${detailHtml ? `<small class="row-detail num">${detailHtml}</small>` : ''}
             ${removeWhy ? `<small class="disabled-why">${esc(removeWhy)}</small>` : ''}
           </div>
           <div class="row-control saves-row-actions">${actions.join('')}</div>

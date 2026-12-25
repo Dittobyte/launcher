@@ -5,17 +5,14 @@ import '../style/worlds.css';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { FIELDS, makeSource, readField, writeField } from '../settings-schema.js';
-import { button, confirm, errText, esc, icon, row, segmented, select, textField, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, patchHtml, row, segmented, select, textField, toast } from '../ui/index.js';
 import { encodeWorldInvite } from '../invite-model.js';
 import {
   DEFAULT_PORT, EXIT_STUCK, MAX_PLAYERS, MIN_PLAYERS, PUBLIC_WORLD_RELAY, newServerId, parseMaxPlayers, parsePort,
   worldFit,
 } from '../world-server-model.js';
 import {
-  actionErrorBannerHtml,
-  allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, folderName, formatBackupStamp,
-  formatBytes, handleCommonWorldClick, invitePasswordOptionHtml, patchHtml, relayFaultBannerHtml, saveFailsBannerHtml,
-  stoppedItselfBannerHtml,
+  actionErrorBannerHtml, allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, folderName, formatBackupStamp, formatBytes, handleCommonWorldClick, invitePasswordOptionHtml, relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
 } from './world-shared.js';
 import { coopStore, isStopping, lastPlayTarget } from './world-state.js';
 
@@ -178,7 +175,7 @@ export function render(host, ctx) {
     const h = coop.host;
     const isDirect = h.mode === 'direct';
     const running = Boolean(coop.status?.running);
-    const lockReason = running ? t('Stop the world server first.') : '';
+    const lockReason = running ? t('To change the ID or settings, stop the server.') : '';
     const playerOpts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i).map((n) => ({
       value: String(n),
       label: n === 1 ? t('1 player') : t('{count} players', { count: n }),
@@ -282,7 +279,7 @@ export function render(host, ctx) {
         ? `<div class="prob prob-info" role="status">
             ${icon('info')}
             <h2>${esc(t('One-time fresh world setup'))}</h2>
-            <p>${esc(t('1. Press Set up fresh world to launch the game into this isolated world (your single-player save is never touched). 2. Pick your language and play until you arrive on the island. 3. Close the game — Start & Join will unlock automatically.'))}</p>
+            <p>${esc(t('Press Set up fresh world: the game starts in this new world, and your single-player save is not touched. Pick your language, play until you arrive on the island, then close the game. After that you can start and join this world.'))}</p>
             <div class="acts">
               ${button(coop.busy ? t('Launching...') : t('Set up fresh world'), {
                 variant: 'primary sm',
@@ -328,7 +325,7 @@ export function render(host, ctx) {
       statusHtml = `<p class="world-status-line">${icon('info')}<strong>${esc(t('Needs one-time setup'))}</strong></p>`;
     } else {
       const codePart = st?.worldDir === worldPath && st.exitCode && st.exitCode !== EXIT_STUCK
-        ? ` · <span class="world-tag danger">${esc(t('Stopped with code {code}', { code: st.exitCode }))}</span>`
+        ? `<span class="meta-dot" aria-hidden="true">·</span><span class="world-tag danger">${esc(t('Stopped with code {code}', { code: st.exitCode }))}</span>`
         : '';
       statusHtml = `<p class="world-status-line"><span class="world-dot"></span><strong>${esc(t('Server stopped'))}</strong>${codePart}</p>`;
     }
@@ -349,7 +346,7 @@ export function render(host, ctx) {
       ? `<div class="world-share">
           <div class="world-share-id">
             <small>${esc(t('Server ID'))}</small>
-            <span class="world-code" id="w-share-code">${esc(sid || t('Enter a Server ID below'))}</span>
+            <span class="world-code mono" id="w-share-code">${esc(sid || t('Enter a Server ID below'))}</span>
           </div>
           <div class="acts">
             ${button(t('Copy invite'), { variant: 'sm', icon: 'copy', disabled: !sid, reason: sid ? '' : t('Enter a Server ID below'), attrs: { 'data-w-act': 'copy-invite' } })}
@@ -410,7 +407,7 @@ export function render(host, ctx) {
               variant: 'sm',
               icon: 'refresh-cw',
               disabled: true,
-              reason: t('Stop the world server first.'),
+              reason: t('To change the ID or settings, stop the server.'),
               attrs: { 'data-w-act': 'regen-sid' },
             })
           : '',
@@ -435,7 +432,7 @@ export function render(host, ctx) {
         : '';
       actsHtml = [
         !barStartsThis
-          ? button(coop.busy ? t('Starting...') : t('Start & Join'), {
+          ? button(coop.busy ? t('Starting…') : t('Start & Join'), {
               variant: 'sm',
               icon: coop.busy ? 'loader-circle' : 'play',
               busy: coop.busy,
@@ -455,7 +452,7 @@ export function render(host, ctx) {
               variant: 'sm',
               icon: 'refresh-cw',
               disabled: coop.busy || st?.running,
-              reason: st?.running ? t('Stop the world server first.') : t('Generate a new random Server ID'),
+              reason: st?.running ? t('To change the ID or settings, stop the server.') : t('Generate a new random Server ID'),
               attrs: { 'data-w-act': 'regen-sid' },
             })
           : '',
@@ -463,10 +460,8 @@ export function render(host, ctx) {
     }
     patchHtml(mainActsEl, actsHtml);
     mainActsEl.hidden = !actsHtml;
-    const mainWhy = isLive && !stopping
-      ? (!st.ready && !barStartsThis
-          ? t('Waiting for the world server to finish starting before joining...')
-          : !isDirect ? t('Stop the world server first.') : '')
+    const mainWhy = isLive && !stopping && !st.ready && !barStartsThis
+      ? t('Waiting for the world server to finish starting before joining...')
       : '';
     if (mainWhyEl) {
       mainWhyEl.textContent = mainWhy;
@@ -475,7 +470,7 @@ export function render(host, ctx) {
 
     // Server settings inputs
     const settingsNote = st?.running
-      ? t('Stop the world server first.')
+      ? t('To change the ID or settings, stop the server.')
       : t('Changes apply the next time the server starts.');
     if (settingsNoteEl) {
       if (settingsNoteEl.textContent !== settingsNote) settingsNoteEl.textContent = settingsNote;

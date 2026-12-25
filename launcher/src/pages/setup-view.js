@@ -117,13 +117,13 @@ export function mountSetupView(host, ctx, opts = {}) {
         const firstRun = !flow.changing && kind === 'no_files';
         return `<section>
           <h2>${esc(t('Choose your game files'))}</h2>
-          <p class="setup-lead">${esc(t('You need your own copy of the game. None is included.'))} ${esc(t('Pick the folder that contains base/ or updates/ (or exefs/ and romfs/), for example Game_v3.0.0 — or choose a .nup or .nx file.'))}</p>
+          <p class="setup-lead">${esc(t('You need your own copy of the game. None is included.'))} ${esc(t("Choose your game file or folder. We'll check it for you."))}</p>
           ${firstRun ? `<p class="setup-lead dim num" id="setup-choose-fact">${esc(firstSetupInfoText(flow.preflight?.need_bytes))}</p>` : ''}
           <p class="setup-lead dim">${esc(t('The launcher only reads this folder and never writes to it (a .nup or .nx is unpacked into its own copy).'))}</p>
           <div class="acts">
             ${button(t('Choose a folder'), { variant: 'primary', icon: 'folder-open', attrs: { 'data-setup-act': 'folder', 'data-focus': '' } })}
             ${button(t('Choose a .nup or .nx file'), { icon: 'file-archive', attrs: { 'data-setup-act': 'package' } })}
-            ${flow.typing ? '' : button(t('Enter a path'), { variant: 'quiet', attrs: { 'data-setup-act': 'type' } })}
+            ${flow.typing ? '' : button(t('Enter a path'), { attrs: { 'data-setup-act': 'type' } })}
             ${canCancel ? button(t('Cancel'), { variant: 'quiet', attrs: { 'data-setup-act': 'cancel-change' } }) : ''}
           </div>
           ${flow.typing ? pathFormHtml(flow) : ''}
@@ -147,11 +147,11 @@ export function mountSetupView(host, ctx, opts = {}) {
             ? flow.report.errors.map(fromBackend)
             : [fromBackend(s.app?.readiness?.detail) || t('These files cannot be used.')];
         const foundHtml = filesListHtml(s, flow);
-        const badBodyHtml = `${errors.map((m) => `<p class="problem-body selectable">${esc(m)}</p>`).join('')}${flow.typing ? pathFormHtml(flow) : ''}`;
+        const badBodyHtml = `${errors.map((m) => `<p class="problem-body selectable">${esc(m)}</p>`).join('')}${flow.typing ? pathFormHtml(flow) : ''}${detailsHtml(flow)}`;
         const badActions = [
           button(t('Choose a folder'), { variant: 'primary', icon: 'folder-open', attrs: { 'data-setup-act': 'folder', 'data-focus': '' } }),
           button(t('Choose a .nup or .nx file'), { icon: 'file-archive', attrs: { 'data-setup-act': 'package' } }),
-          flow.typing ? '' : button(t('Enter a path'), { variant: 'quiet', attrs: { 'data-setup-act': 'type' } }),
+          flow.typing ? '' : button(t('Enter a path'), { attrs: { 'data-setup-act': 'type' } }),
           s.app?.dump ? button(t('Cancel'), { variant: 'quiet', attrs: { 'data-setup-act': 'cancel-change' } }) : '',
         ].join('');
         return `${problem({
@@ -163,10 +163,9 @@ export function mountSetupView(host, ctx, opts = {}) {
         })}
         ${flow.report?.path || foundHtml ? `<section>
           <h2>${esc(t('What was found'))}</h2>
-          ${flow.report?.path ? `<p class="dim cut selectable setup-path-line" title="${esc(flow.report.path)}">${esc(flow.report.path)}</p>` : ''}
+          ${flow.report?.path ? `<p class="dim mono cut selectable setup-path-line" title="${esc(flow.report.path)}">${esc(flow.report.path)}</p>` : ''}
           ${foundHtml}
-          ${detailsHtml(flow)}
-        </section>` : `<section>${detailsHtml(flow)}</section>`}`;
+        </section>` : ''}`;
       }
 
       case 'unpack':
@@ -222,8 +221,8 @@ export function mountSetupView(host, ctx, opts = {}) {
             </div>
           </div>
           ${progress(null, { label: t('Setup progress'), id: 'setup-bar' })}
-          <p class="setup-meta-line num"><b id="setup-step-name"></b><span class="dim" id="setup-eta"></span></p>
           <p class="setup-msg dim num" id="setup-msg"></p>
+          <p class="setup-eta dim num" id="setup-eta" hidden></p>
           ${steps(setupStepLabels(s.setup?.progress?.phase), 0, { id: 'setup-steps' })}
           <details class="tech-details" id="setup-raw-details" hidden>
             <summary>${icon('chevron-right')}<span>${esc(t('Show details'))}</span></summary>
@@ -257,7 +256,7 @@ export function mountSetupView(host, ctx, opts = {}) {
         <section>
           <h2>${esc(t('Setup paused'))}</h2>
           <p class="setup-lead dim">${esc(t('Finished work is kept.'))}</p>
-          ${savedPath ? `<p class="dim cut selectable setup-path-line" title="${esc(savedPath)}">${esc(savedPath)}</p>` : ''}
+          ${savedPath ? `<p class="dim mono cut selectable setup-path-line" title="${esc(savedPath)}">${esc(savedPath)}</p>` : ''}
           <div class="acts">
             <span id="setup-primary-slot">${primaryButtonHtml(s, view, flow)}</span>
             ${button(t('Change'), { icon: 'folder-open', attrs: { 'data-setup-act': 'change' } })}
@@ -280,7 +279,7 @@ export function mountSetupView(host, ctx, opts = {}) {
         <section>
           <h2>${esc(setupHeading(s, flow))}</h2>
           ${showDetail && s.app?.readiness?.detail ? `<p class="setup-lead selectable">${esc(fromBackend(s.app.readiness.detail))}</p>` : ''}
-          ${savedPath ? `<p class="dim cut selectable setup-path-line" title="${esc(savedPath)}">${esc(savedPath)}</p>` : ''}
+          ${savedPath ? `<p class="dim mono cut selectable setup-path-line" title="${esc(savedPath)}">${esc(savedPath)}</p>` : ''}
           <div class="acts">
             <span id="setup-primary-slot">${primaryButtonHtml(s, view, flow)}</span>
             ${button(t('Change'), { icon: 'folder-open', attrs: { 'data-setup-act': 'change' } })}
@@ -300,7 +299,7 @@ export function mountSetupView(host, ctx, opts = {}) {
         const note = playTestNoteText(flow.playTestNote);
         return `<section>
           <h2>${esc(s.setup?.progress?.state === 'done' ? t('Setup finished') : t('Ready to play'))}</h2>
-          ${savedPath ? `<p class="dim cut selectable setup-path-line" title="${esc(savedPath)}">${esc(savedPath)}</p>` : ''}
+          ${savedPath ? `<p class="dim mono cut selectable setup-path-line" title="${esc(savedPath)}">${esc(savedPath)}</p>` : ''}
           ${note ? `<p class="setup-playtest-note">${esc(note)}</p>` : ''}
           <div class="acts">
             ${button(t('Set up again'), { icon: 'wrench', attrs: { 'data-setup-act': 'again', 'data-focus': '' } })}
@@ -378,7 +377,7 @@ export function mountSetupView(host, ctx, opts = {}) {
         }
         const whyEl = root.querySelector('#setup-disabled-why');
         if (whyEl) {
-          const showWhy = !!a.disabled && !!a.reason;
+          const showWhy = !!a.disabled && !!a.reason && !flow.preflight?.blocked;
           whyEl.textContent = showWhy ? a.reason : '';
           whyEl.hidden = !showWhy;
         }
@@ -398,9 +397,9 @@ export function mountSetupView(host, ctx, opts = {}) {
       if (bannerSlot && topChecksSlot && warnChecksSlot) {
         const optsFix = { canOpenSettings: canOpenSettings() };
         if (pre?.blocked) {
-          patchHtml(bannerSlot, preflightBlockBannerHtml(pre, flow));
-          patchHtml(topChecksSlot, preflightChecksHtml(pre, flow, optsFix));
-          patchHtml(warnChecksSlot, '');
+          patchHtml(bannerSlot, preflightBlockBannerHtml(pre, flow, optsFix));
+          patchHtml(topChecksSlot, '');
+          patchHtml(warnChecksSlot, preflightChecksHtml(pre, flow, optsFix));
         } else if (pre?.warnings > 0) {
           patchHtml(bannerSlot, '');
           patchHtml(topChecksSlot, '');
@@ -434,13 +433,12 @@ export function mountSetupView(host, ctx, opts = {}) {
       }
 
       const labels = setupStepLabels(p.phase);
-      const stepNameEl = root.querySelector('#setup-step-name');
-      if (stepNameEl) stepNameEl.textContent = labels[step] || labels[0];
 
       const etaEl = root.querySelector('#setup-eta');
       if (etaEl) {
         const etaTxt = eta.update(p);
-        etaEl.textContent = etaTxt ? `· ${etaTxt}` : '';
+        etaEl.textContent = etaTxt;
+        etaEl.hidden = !etaTxt;
       }
 
       const prog = plainSetupProgress(p);

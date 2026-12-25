@@ -43,6 +43,8 @@
   --topbar-h: 58px;
   --ctl-h: 60px;
   --pad-x: 28px;
+  --page-max: 1500px;
+  --edge-x: max(var(--pad-x), calc((100vw - var(--page-max)) / 2));
   --target-min: 38px;
 }
 

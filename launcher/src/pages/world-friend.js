@@ -2,17 +2,14 @@
 // pick Join as profile, and remove world. Shows client exit errors at top with Try again.
 import '../style/worlds.css';
 import { t } from '../i18n.js';
-import { button, confirm, errText, esc, segmented, select, textField, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, patchHtml, segmented, select, textField, toast } from '../ui/index.js';
 import { encodeWorldInvite, hasInviteToken, inviteErrorText, parseInviteText } from '../invite-model.js';
 import {
   DEFAULT_PORT, PUBLIC_WORLD_RELAY, entryUsesRelay, formatConnectAddress, parsePort,
   validateServerEntry,
 } from '../world-server-model.js';
 import {
-  actionErrorBannerHtml,
-  clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, entryErrorText, handleCommonWorldClick,
-  inviteFeedbackHtml, invitePasswordOptionHtml, inviteVersionBannerHtml, patchHtml, readClipboardText,
-  saveFailsBannerHtml,
+  actionErrorBannerHtml, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, entryErrorText, handleCommonWorldClick, inviteFeedbackHtml, invitePasswordOptionHtml, inviteVersionBannerHtml, readClipboardText, saveFailsBannerHtml,
 } from './world-shared.js';
 import { coopStore, lastPlayTarget } from './world-state.js';
 
@@ -52,7 +49,7 @@ export function render(host, ctx) {
         </div>
         <div class="world-fld">
           <label for="wf-name">${esc(t('World name'))}</label>
-          ${textField('wf-name', '', t('Friends Island'))}
+          ${textField('wf-name', '', t("Friend's Island"))}
         </div>
         <div id="wf-mode-fields"></div>
         <div class="world-inline-err" id="wf-err" role="alert" hidden></div>

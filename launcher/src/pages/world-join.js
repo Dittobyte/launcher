@@ -2,15 +2,13 @@
 // pick Join as profile, and either Join right away (saving the world) or save for later.
 import '../style/worlds.css';
 import { t } from '../i18n.js';
-import { button, errText, esc, icon, segmented, select, textField, toast } from '../ui/index.js';
+import { button, errText, esc, icon, patchHtml, segmented, select, textField, toast } from '../ui/index.js';
 import { hasInviteToken, inviteErrorText, parseInviteText } from '../invite-model.js';
 import {
   DEFAULT_PORT, PUBLIC_WORLD_RELAY, parsePort, parseShareText, resolveJoinEntryTarget, validateServerEntry,
 } from '../world-server-model.js';
 import {
-  actionErrorBannerHtml,
-  clientExitBannersHtml, coopSetupBannerHtml, entryErrorText, handleCommonWorldClick,
-  inviteFeedbackHtml, inviteVersionBannerHtml, patchHtml, readClipboardText, saveFailsBannerHtml,
+  actionErrorBannerHtml, clientExitBannersHtml, coopSetupBannerHtml, entryErrorText, handleCommonWorldClick, inviteFeedbackHtml, inviteVersionBannerHtml, readClipboardText, saveFailsBannerHtml,
 } from './world-shared.js';
 import { coopStore } from './world-state.js';
 
@@ -57,7 +55,7 @@ export function render(host, ctx) {
         <div id="wj-mode-fields"></div>
         <div class="world-fld">
           <label for="wj-name">${esc(t('World name'))}</label>
-          ${textField('wj-name', form.name, t('Friends Island'))}
+          ${textField('wj-name', form.name, t("Friend's Island"))}
         </div>
         <div id="wj-profile"></div>
         <div class="world-inline-err" id="wj-err" role="alert" hidden></div>

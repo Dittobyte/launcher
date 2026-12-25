@@ -464,7 +464,7 @@ export async function render(el, ctx) {
       if (fill) fill.style.width = `${pct}%`;
     }
     const pctEl = el.querySelector('#saveedit-pct');
-    if (pctEl) pctEl.textContent = pct == null ? '' : `${pct}%`;
+    if (pctEl) pctEl.textContent = pct == null ? '…' : `${pct}%`;
   }
 
   ctx?.on?.((s, why) => {
@@ -481,15 +481,12 @@ export async function render(el, ctx) {
   async function prepare() {
     if (gone) return;
     el.innerHTML = `<div class="one">
-      <div class="ed-prep">
-        ${problem({
-          tone: 'info',
-          title: t('Save Editor'),
-          body: t("Making the editor's names and pictures from your game files. This happens once."),
-        })}
+      <section class="task-block">
+        <h2>${esc(t('Save Editor'))}</h2>
+        <p class="task-pc num" id="saveedit-pct">…</p>
         ${progress(null, { label: t('Save Editor'), id: 'saveedit-bar' })}
-        <span class="ed-prep-pct num" id="saveedit-pct"></span>
-      </div>
+        <p class="task-msg">${esc(t("Making the editor's names and pictures from your game files. This happens once."))}</p>
+      </section>
     </div>`;
     try {
       await api.saveEditPrepare();

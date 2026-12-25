@@ -5,9 +5,9 @@ import { t } from '../i18n.js';
 import { store } from '../store.js';
 import { FIELDS } from '../settings-schema.js';
 import {
-  backupDetailText, backupEntryMeta, backupSummaryText, formatWhen, saveSettingsValues,
+  backupDetailText, backupEntryParts, backupSummaryText, formatWhen, saveSettingsValues,
 } from '../saves-model.js';
-import { button, confirm, errText, esc, problem, row, select, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, metaJoin, problem, row, select, toast } from '../ui/index.js';
 
 function errorHtml(msg) {
   if (!msg) return '';
@@ -68,7 +68,7 @@ export function renderBackupListHtml(st) {
     ? list.map((e) => `<div class="row" data-backup="${esc(e.name)}">
         <div class="row-text">
           <span class="row-label num">${esc(formatWhen(e.created))}</span>
-          <small class="row-detail num">${esc(backupEntryMeta(e))}</small>
+          <small class="row-detail num">${metaJoin(backupEntryParts(e))}</small>
         </div>
         <div class="row-control">
           ${button(t('Restore'), {

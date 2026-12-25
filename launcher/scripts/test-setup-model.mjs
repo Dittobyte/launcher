@@ -135,6 +135,7 @@ const sorted = sortPreflightChecks([
 ]);
 check(sorted.map((c) => c.id).join(',') === 'disk,cpu,ram', 'fail -> warn -> ok ordering');
 check(preflightFixFor({ id: 'disk', level: 'fail' }, { canOpenSettings: true })?.action === 'open-settings', 'disk fail opens settings');
+check(preflightFixFor({ id: 'disk', level: 'fail' }, { canOpenSettings: true })?.label === 'Install on another drive', 'U12: disk fail says Install on another drive');
 check(preflightFixFor({ id: 'disk', level: 'fail' }, { canOpenSettings: false })?.action === 'open-game-dir', 'disk fail falls back to open-game-dir');
 check(preflightFixFor({ id: 'write', level: 'fail' }, { canOpenSettings: true })?.action === 'open-settings', 'write fail opens settings');
 check(preflightFixFor({ id: 'cpu', level: 'warn' }, { gentle: false })?.action === 'enable-gentle', 'cpu warn offers gentle toggle');

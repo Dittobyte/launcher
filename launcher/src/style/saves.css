@@ -201,17 +201,6 @@
   margin-top: 8px;
 }
 
-.ed-prep {
-  display: grid;
-  gap: 12px;
-  padding-top: 12px;
-}
-
-.ed-prep-pct {
-  font-size: 13px;
-  color: var(--dim);
-}
-
 /* Narrow / 900x440 responsive adjustments */
 @media (max-width: 960px) {
   .saves-row .row,

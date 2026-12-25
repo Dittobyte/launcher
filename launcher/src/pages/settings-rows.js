@@ -3,7 +3,7 @@ import { num, t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
 import { store } from '../store.js';
 import {
-  button, esc, icon, problem, progress, segmented, select, slider, textField, toggleSwitch,
+  button, esc, icon, metaJoin, problem, progress, segmented, select, slider, textField, toggleSwitch,
 } from '../ui/index.js';
 import {
   customStart, isAvailable, isEnabled, isVisible, optionsFor, readAll, shownChoice,
@@ -114,10 +114,9 @@ function actionsOf(r, e) {
 }
 
 function infoControl(r, e) {
-  const value = typeof r.value === 'function' ? r.value(e) : r.value;
   const actions = actionsOf(r, e);
-  const btns = actions.map((a) => button(a.label, {
-    variant: a.primary ? 'sm' : 'sm',
+  return actions.map((a) => button(a.label, {
+    variant: 'sm',
     icon: a.icon,
     disabled: !!a.disabled,
     reason: actionDisabledReason(a, e),
@@ -128,10 +127,6 @@ function infoControl(r, e) {
       'data-focus-key': a.act === 'repair-open' ? 'open-repair' : a.act === 'change-files' ? 'open-setup' : false,
     },
   })).join('');
-  const valHtml = value
-    ? `<span class="set-value cut${r.mono ? ' mono' : ''}${r.selectable ? ' selectable' : ''}" title="${esc(value)}">${esc(value)}</span>`
-    : '';
-  return valHtml + btns;
 }
 
 function extraProgressHtml(r, e) {
@@ -166,7 +161,27 @@ function glyphsControl(r, values, e) {
   }).join('')}</div>`;
 }
 
-function rowWrap(r, cls, controlHtml, { detail = '', reason = '', below = '' } = {}) {
+function detailNodesHtml(details) {
+  return details.map((d) => {
+    const cls = ['row-detail', d.cls || ''].filter(Boolean).join(' ');
+    const body = d.html ?? esc(d.text);
+    const title = d.title ? ` title="${esc(d.title)}"` : '';
+    return `<small class="${esc(cls)}"${title}>${body}</small>`;
+  }).join('');
+}
+
+function attachedNoteDetails(notes, e) {
+  const out = [];
+  for (const nr of notes) {
+    const n = nr.note?.(e);
+    if (!n?.text) continue;
+    const html = `${esc(n.text)}${n.path ? ` <span class="mono selectable">${esc(n.path)}</span>` : ''}`;
+    out.push({ html, cls: n.kind || '' });
+  }
+  return out;
+}
+
+function rowWrap(r, cls, controlHtml, { details = [], reason = '', below = '' } = {}) {
   const target = /<(?:input|select)\b[^>]*?\bid="([^"]+)"/.exec(controlHtml)?.[1];
   const tag = target ? 'label' : 'span';
   const forAttr = target ? ` for="${esc(target)}"` : '';
@@ -174,11 +189,11 @@ function rowWrap(r, cls, controlHtml, { detail = '', reason = '', below = '' } =
   return `<div class="row ${cls}" data-row="${esc(r.id)}">
     <div class="row-text">
       <${tag} class="row-label" id="lbl-${esc(r.id)}"${forAttr}>${esc(r.label)}${badge}</${tag}>
-      ${detail ? `<small class="row-detail">${esc(detail)}</small>` : ''}
+      ${detailNodesHtml(details)}
       ${reason ? `<small class="disabled-why">${esc(reason)}</small>` : ''}
       ${below}
     </div>
-    <div class="row-control">${controlHtml}</div>
+    ${controlHtml ? `<div class="row-control">${controlHtml}</div>` : ''}
   </div>`;
 }
 
@@ -199,20 +214,29 @@ function infoDisabledReason(r, e) {
   return actionDisabledReason(disabled[0], e);
 }
 
-function renderRow(st, r, values, e) {
+function renderRow(st, r, values, e, attachedNotes = []) {
   if (r.type === 'note') return noteRow(r, e);
-  if (r.type === 'glyphs') return rowWrap(r, 'set-glyphrow', glyphsControl(r, values, e));
-  if (r.type === 'keycap') return rowWrap(r, '', `<kbd class="set-key">${esc(r.key)}</kbd>`);
+  const noteDetails = attachedNoteDetails(attachedNotes, e);
+  if (r.type === 'glyphs') return rowWrap(r, 'set-glyphrow', glyphsControl(r, values, e), { details: noteDetails });
+  if (r.type === 'keycap') return rowWrap(r, '', `<kbd class="set-key">${esc(r.key)}</kbd>`, { details: noteDetails });
   if (r.type === 'info') {
+    const val = typeof r.value === 'function' ? r.value(e) : r.value;
+    const valDetail = val
+      ? [{
+          text: val,
+          cls: [r.mono ? 'mono' : '', r.mono || r.selectable ? 'selectable' : ''].filter(Boolean).join(' '),
+          title: r.mono ? val : '',
+        }]
+      : [];
     const below = extraProgressHtml(r, e);
     const reason = infoDisabledReason(r, e);
-    return rowWrap(r, 'set-info', infoControl(r, e), { reason, below });
+    return rowWrap(r, 'set-info', infoControl(r, e), { details: [...valDetail, ...noteDetails], reason, below });
   }
   const off = !isEnabled(r, st.src, e);
   const reason = off ? fieldDisabledReason(r, st.src, e) : '';
   const cls = r.type === 'path' ? 'set-pathrow' : r.type === 'clock' ? 'set-clockrow' : '';
   const ctl = CONTROL[r.type](st, r, values[r.id], e, off, reason);
-  return rowWrap(r, cls, ctl, { reason });
+  return rowWrap(r, cls, ctl, { details: noteDetails, reason });
 }
 
 function bannerHtml(st, groupObj, values, e) {
@@ -249,20 +273,35 @@ function bannerHtml(st, groupObj, values, e) {
   return parts.join('');
 }
 
-function subgroupHtml(st, title, rows, values, e) {
+function subgroupHtml(st, titleHtml, rows, values, e) {
   if (!rows.length) return '';
+  // Pair any `note` rows immediately following a setting row into that row's `.row-detail` (V11).
+  const rendered = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.type === 'note') {
+      rendered.push(noteRow(r, e));
+      continue;
+    }
+    const notes = [];
+    while (i + 1 < rows.length && rows[i + 1].type === 'note') {
+      notes.push(rows[++i]);
+    }
+    rendered.push(renderRow(st, r, values, e, notes));
+  }
   return `<div class="set-group">
-    ${title ? `<h3 class="set-subhead">${esc(title)}</h3>` : ''}
-    <div class="rows">${rows.map((r) => renderRow(st, r, values, e)).join('')}</div>
+    ${titleHtml ? `<h3 class="set-subhead">${titleHtml}</h3>` : ''}
+    <div class="rows">${rendered.join('')}</div>
   </div>`;
 }
 
 function searchExtraRow(extra) {
   const badge = extra.badge ? `<span class="set-badge">${esc(extra.badge)}</span>` : '';
+  const detailHtml = extra.noteText ? esc(extra.noteText) : metaJoin([t('Mods'), t('Built in')]);
   return `<div class="row set-extra-row" data-row="extra:${esc(extra.id)}">
     <div class="row-text">
       <span class="row-label">${esc(extra.label)}${badge}</span>
-      <small class="row-detail">${esc(extra.noteText || `${t('Mods')} · ${t('Built in')}`)}</small>
+      <small class="row-detail">${detailHtml}</small>
     </div>
     <div class="row-control">
       ${button(t('Open'), { variant: 'sm', icon: 'chevron-right', attrs: { 'data-open-extra': extra.id } })}
@@ -292,7 +331,7 @@ export function settingsBodyHtml(st, e) {
     const out = [bannerHtml(st, null, values, e)];
     for (const g of groups) {
       for (const sg of g.subgroups) {
-        const heading = sg.title ? `${g.label} · ${sg.title}` : g.label;
+        const heading = sg.title ? metaJoin([g.label, sg.title]) : esc(g.label);
         out.push(subgroupHtml(st, heading, sg.rows, values, e));
       }
     }
@@ -304,7 +343,7 @@ export function settingsBodyHtml(st, e) {
     }
     if (extras.length) {
       out.push(`<div class="set-group">
-        <h3 class="set-subhead">${esc(`${t('Mods')} · ${t('Built in')}`)}</h3>
+        <h3 class="set-subhead">${metaJoin([t('Mods'), t('Built in')])}</h3>
         <div class="rows">${extras.map(searchExtraRow).join('')}</div>
       </div>`);
     }
@@ -317,7 +356,7 @@ export function settingsBodyHtml(st, e) {
   const groupObj = GROUPS.find((g) => g.id === st.group) || GROUPS[0];
   const sections = groupObj.subgroups.map((sg) => {
     const visible = sg.rows.filter((r) => isVisible(r, values, e));
-    return subgroupHtml(st, sg.title, visible, values, e);
+    return subgroupHtml(st, sg.title ? esc(sg.title) : '', visible, values, e);
   });
   return bannerHtml(st, groupObj, values, e) + sections.join('');
 }

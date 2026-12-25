@@ -149,6 +149,7 @@
 .news-list li {
   padding: 4px 0;
   line-height: 1.45;
+  max-width: 68ch;
   overflow-wrap: anywhere;
 }
 
@@ -223,6 +224,12 @@
 .facts-select select {
   padding: 4px 28px 4px 8px;
   font-size: var(--text-body);
+}
+
+.facts-switch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 /* Overview setup / status copy */

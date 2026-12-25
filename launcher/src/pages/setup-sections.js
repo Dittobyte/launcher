@@ -31,35 +31,35 @@ export function filesListHtml(s, flow) {
       const failSummary = !v.ok && v.failedChecks.length
         ? `${v.label}: ${v.failedChecks.slice(0, 2).map((k) => fromBackend(k.label)).join(', ')}`
         : v.label;
-      const rightIcon = v.icon
+      const leadIcon = v.icon
         ? `<span class="row-icon ${v.ok ? 'ok' : 'bad'}">${icon(v.icon)}</span>`
-        : '';
+        : '<span class="row-icon" aria-hidden="true"></span>';
       rows.push(`<div class="row">
+        ${leadIcon}
         <div class="row-text">
           <span class="row-label">${esc(nameOf(c.kind, c.version))}</span>
           <small class="row-detail">${esc(failSummary)}</small>
         </div>
-        ${rightIcon}
       </div>`);
     }
   } else if (s.app?.dump) {
     rows.push(`<div class="row">
+      <span class="row-icon ok">${icon('check')}</span>
       <div class="row-text">
         <span class="row-label">${esc(nameOf(s.app.dump.kind, s.app.dump.version))}</span>
         <small class="row-detail">${esc(t('Will be used'))}</small>
       </div>
-      <span class="row-icon ok">${icon('check')}</span>
     </div>`);
   }
 
   const aoc = report?.aoc ?? [];
   if (aoc.length) {
     rows.push(`<div class="row">
+      <span class="row-icon ok">${icon('check')}</span>
       <div class="row-text">
         <span class="row-label">${esc(t('Add-on content: {count} found', { count: aoc.length }))}</span>
         <small class="row-detail">${esc(t('Will be included'))}</small>
       </div>
-      <span class="row-icon ok">${icon('check')}</span>
     </div>`);
   }
 
@@ -88,6 +88,7 @@ export function detailsHtml(flow) {
     <div class="setup-details-body">
       ${(r?.candidates ?? []).map((c) => candidateDetailHtml(c, r.chosen)).join('')}
       ${aoc.length ? `<p>${esc(t('Add-on content: {count} found', { count: aoc.length }))} (<span class="selectable">${aoc.map(esc).join(', ')}</span>)</p>` : ''}
+      <p>${esc(t('Pick the folder that contains base/ or updates/ (or exefs/ and romfs/), for example Game_v3.0.0 — or choose a .nup or .nx file.'))}</p>
       <pre class="setup-tree selectable">${esc(LAYOUT)}</pre>
       <p>${esc(t('The files must already be decrypted. The highest valid update is used, otherwise the base game.'))}</p>
       <p>${esc(t('A .nup or .nx is unpacked once into nup_dump next to the game and needs the free space of the full game. Add-ons (DLC) in it are unpacked to nup_dump/aoc and found on their own.'))}</p>
@@ -107,7 +108,9 @@ export function pathFormHtml(flow) {
 
 export function preflightChecksHtml(pre, flow, { canOpenSettings }) {
   if (!pre?.checks?.length) return '';
-  const items = sortPreflightChecks(pre.checks);
+  // Blocking items are already shown with their fix buttons inside the red problem panel (V7/U19/X12).
+  const items = sortPreflightChecks(pre.checks).filter((c) => !pre.blocked || c.level !== 'fail');
+  if (!items.length) return '';
   const rowsHtml = items.map((c) => {
     const isFail = c.level === 'fail';
     const isWarn = c.level === 'warn';
@@ -135,18 +138,27 @@ export function preflightChecksHtml(pre, flow, { canOpenSettings }) {
   </section>`;
 }
 
-export function preflightBlockBannerHtml(pre, flow) {
+export function preflightBlockBannerHtml(pre, flow, { canOpenSettings = true } = {}) {
   if (!pre?.blocked) return '';
   const fails = failedPreflightChecks(pre);
   const failsHtml = fails.length
-    ? `<ul class="setup-block-fails">${fails.map((c) => `<li><strong>${esc(fromBackend(c.title))}</strong>${c.detail ? `<span class="selectable">${esc(fromBackend(c.detail))}</span>` : ''}</li>`).join('')}</ul>`
+    ? `<ul class="setup-block-fails">${fails.map((c) => {
+        const fix = preflightFixFor(c, { gentle: flow.gentle, canOpenSettings });
+        return `<li>
+          <div class="setup-block-fail-tx">
+            <strong>${esc(fromBackend(c.title))}</strong>
+            ${c.detail ? `<span class="selectable">${esc(fromBackend(c.detail))}</span>` : ''}
+          </div>
+          ${fix ? button(fix.label, { variant: 'sm', icon: fix.icon, attrs: { 'data-setup-act': fix.action } }) : ''}
+        </li>`;
+      }).join('')}</ul>`
     : '';
   return problem({
     tone: 'danger',
     icon: 'triangle-alert',
     title: t('Set up cannot start yet'),
-    bodyHtml: `<p class="problem-body">${esc(t('Setup can start when the items below are fixed.'))} ${esc(t('Your saves and game files were not changed.'))}</p>${failsHtml}`,
-    actions: button(t('Check again'), { icon: 'refresh-cw', busy: flow.checkingPreflight, disabled: flow.checkingPreflight, attrs: { 'data-setup-act': 'recheck-preflight' } }),
+    bodyHtml: `<p class="problem-body">${esc(t('Your saves and game files were not changed.'))}</p>${failsHtml}`,
+    actions: button(t('Check again'), { variant: 'sm', icon: 'refresh-cw', busy: flow.checkingPreflight, disabled: flow.checkingPreflight, attrs: { 'data-setup-act': 'recheck-preflight' } }),
   });
 }
 
@@ -165,13 +177,15 @@ export function optionsSectionHtml(s, flow, { showSmall }) {
   ));
   if (flow.canOptimize) {
     items.push(row(
-      t('Optimized build (experimental): about 10 % less CPU work per frame. The first build takes about 2.5 times longer: it builds a test version and plays a short automatic session to learn how the game runs.'),
+      t('Optimized build (experimental)'),
       toggleSwitch('setup-opt-optimize', flow.optimize, { attrs: { 'data-setup-opt': 'optimize' } }),
+      { detail: t('About 10 % less CPU work per frame. The first build takes about 2.5 times longer: it builds a test version and plays a short automatic session to learn how the game runs.') },
     ));
   }
   items.push(row(
-    t('Tune for this CPU: about 3 to 5 % more fps. The game then only runs on this PC. No extra build time.'),
+    t('Tune for this CPU'),
     toggleSwitch('setup-opt-tune', flow.tune, { attrs: { 'data-setup-opt': 'tune' } }),
+    { detail: t('About 3 to 5 % more fps. The game then only runs on this PC. No extra build time.') },
   ));
   return `<section>
     <h2>${esc(t('Options'))}</h2>

@@ -11,7 +11,7 @@ import {
   resolveLayout,
   resolvePicture,
 } from '../shell/art.js';
-import { button, confirm, errText, esc, icon, row, segmented, stepper, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, metaJoin, patchHtml, row, segmented, stepper, toast } from '../ui/index.js';
 import {
   BG_POSITIONS,
   SLOTS,
@@ -58,13 +58,6 @@ export function render(host, ctx) {
     }
   }
 
-  function patchHtml(node, html) {
-    if (node && node.dataset.html !== html) {
-      node.innerHTML = html;
-      node.dataset.html = html;
-    }
-  }
-
   function renderSlots() {
     const gp = gamePicturesOf(game.id);
     const html = SLOTS.map((slot) => {
@@ -72,14 +65,14 @@ export function render(host, ctx) {
       const isCustom = !!custom;
       const busy = busySlot === slot.id || busySlot === 'all';
       const credit = custom?.source === 'griddb' && custom.artist
-        ? `<small class="row-detail">${esc(`${artistLine(custom.artist)} · SteamGridDB`)}</small>`
+        ? `<small class="row-detail">${metaJoin([artistLine(custom.artist), 'SteamGridDB'])}</small>`
         : '';
       return `<div class="row" data-slot-row="${esc(slot.id)}">
         ${renderSlotPreview(game, slot.id)}
         <div class="pics-info">
           <div class="pics-title">
             <span>${esc(slot.label())}</span>
-            ${isCustom ? `<span class="pics-tag">${esc(t('Yours'))}</span>` : ''}
+            ${isCustom ? `<span class="pics-tag">${esc(t('Your picture'))}</span>` : ''}
           </div>
           <small class="row-detail">${esc(slot.detail())}</small>
           ${credit}
@@ -175,7 +168,7 @@ export function render(host, ctx) {
       if (!picked) return;
       const updated = await api.picturesSetFile({ game: game.id, slot: slotId, path: picked });
       applyGamePictures(game.id, updated);
-      toast(t('{what} updated.', { what: slotMeta(slotId).label() }), 'ok');
+      toast(slotMeta(slotId).changed(), 'ok');
     } catch (e) {
       const msg = errText(e);
       setError(msg);
@@ -193,7 +186,7 @@ export function render(host, ctx) {
     try {
       const updated = await api.picturesReset({ game: game.id, slot: slotId });
       applyGamePictures(game.id, updated);
-      toast(t('{what} reset to default.', { what: slotMeta(slotId).label() }), 'ok');
+      toast(slotMeta(slotId).restored(), 'ok');
     } catch (e) {
       const msg = errText(e);
       setError(msg);

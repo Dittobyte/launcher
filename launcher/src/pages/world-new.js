@@ -3,9 +3,11 @@
 import '../style/worlds.css';
 import { api } from '../api.js';
 import { date, t } from '../i18n.js';
-import { button, confirm, esc, icon, select, textField, toast } from '../ui/index.js';
+import { button, confirm, esc, icon, metaJoin, patchHtml, select, textField, toast } from '../ui/index.js';
 import { normalizeWorldName } from '../world-server-model.js';
-import { handleCommonWorldClick, patchHtml, saveFailsBannerHtml } from './world-shared.js';
+import {
+  handleCommonWorldClick, saveFailsBannerHtml,
+} from './world-shared.js';
 import { coopStore } from './world-state.js';
 
 export function render(host, ctx) {
@@ -101,7 +103,7 @@ export function render(host, ctx) {
         <div class="rows">${v2List.map((s, i) => `<div class="row">
           <div class="row-text">
             <span class="row-label">${esc(s.name)}</span>
-            <small class="row-detail">${esc([s.players.join(', '), s.saved_at ? date(s.saved_at * 1000) : ''].filter(Boolean).join(' · '))}</small>
+            <small class="row-detail">${metaJoin([s.players.join(', '), s.saved_at ? date(s.saved_at * 1000) : ''])}</small>
             ${s.newer ? `<small class="row-detail">${esc(t('{player} hosted last and has a newer copy.', { player: s.newer }))}</small>` : ''}
           </div>
           <div class="row-control">

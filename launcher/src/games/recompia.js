@@ -277,7 +277,7 @@ export const recompia = {
       }
       if (c.busy || c.joiningId) {
         return {
-          label: c.joiningId ? t('Launching...') : t('Starting...'),
+          label: c.joiningId ? t('Launching...') : t('Starting…'),
           icon: 'loader-circle',
           disabled: true,
           busy: true,

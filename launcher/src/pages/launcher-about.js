@@ -7,7 +7,7 @@ import { LOOKS } from '../games.js';
 import { saveLogs } from '../log-bundle.js';
 import { formatDate, parseReleaseName, render as renderMarkdown } from '../markdown.js';
 import { BUG_CHOOSE_URL, DISCORD_URL, PRIVACY_URL, SOURCE_URL, pictureCredits } from '../launcher-settings-model.js';
-import { button, errText, esc, patchHtml, row, toast } from '../ui/index.js';
+import { button, errText, esc, metaJoin, patchHtml, row, toast } from '../ui/index.js';
 
 export function mountAbout(host, ctx) {
   let showNotes = false;
@@ -29,7 +29,7 @@ export function mountAbout(host, ctx) {
       return `<div class="ls-panel-box">
         <div class="ls-panel-box-head">
           <h3>${esc(t('What changed'))}</h3>
-          ${button(t('Close'), { variant: 'quiet sm', attrs: { 'data-ab': 'toggle-notes' } })}
+          ${button(t('Close'), { variant: 'quiet sm', icon: 'x', attrs: { 'data-ab': 'toggle-notes' } })}
         </div>
         <p class="dim">${esc(t('Release notes are unavailable while offline.'))}</p>
         <div class="acts">
@@ -39,11 +39,11 @@ export function mountAbout(host, ctx) {
       </div>`;
     }
     const { version, build } = parseReleaseName(rel.name, rel.tag);
-    const meta = [version, build, formatDate(rel.date)].filter(Boolean).join(' · ');
+    const metaParts = [version, build, formatDate(rel.date)].filter(Boolean);
     return `<div class="ls-panel-box">
       <div class="ls-panel-box-head">
-        <h3>${esc(meta || rel.name || t('What changed'))}</h3>
-        ${button(t('Close'), { variant: 'quiet sm', attrs: { 'data-ab': 'toggle-notes' } })}
+        <h3>${metaParts.length ? metaJoin(metaParts) : esc(rel.name || t('What changed'))}</h3>
+        ${button(t('Close'), { variant: 'quiet sm', icon: 'x', attrs: { 'data-ab': 'toggle-notes' } })}
       </div>
       <div class="ls-md selectable">${renderMarkdown(rel.body, { title: version })}</div>
       ${rel.url ? `<div class="acts">${button('GitHub', { variant: 'sm', icon: 'external-link', attrs: { 'data-ab': 'open-url', 'data-url': rel.url } })}</div>` : ''}
@@ -56,7 +56,7 @@ export function mountAbout(host, ctx) {
     return `<div class="ls-panel-box">
       <div class="ls-panel-box-head">
         <h3>${esc(t('Picture credits'))}</h3>
-        ${button(t('Close'), { variant: 'quiet sm', attrs: { 'data-ab': 'toggle-credits' } })}
+        ${button(t('Close'), { variant: 'quiet sm', icon: 'x', attrs: { 'data-ab': 'toggle-credits' } })}
       </div>
       <div class="rows">${list}</div>
     </div>`;
@@ -66,7 +66,7 @@ export function mountAbout(host, ctx) {
     const s = store.state;
     const version = s.app?.version ?? '';
     const credits = pictureCredits(getGames(), LOOKS);
-    const artistNames = credits.filter((c) => c.artist).map((c) => `${c.name}: ${c.artist}`).join(' · ');
+    const artistParts = credits.filter((c) => c.artist).map((c) => `${c.name}: ${c.artist}`);
     const sourceUrl = version ? `${SOURCE_URL}/tree/v${version}` : SOURCE_URL;
     const cliUrl = version ? `${SOURCE_URL}/blob/v${version}/docs/command-line.md` : `${SOURCE_URL}/blob/main/docs/command-line.md`;
 
@@ -101,7 +101,9 @@ export function mountAbout(host, ctx) {
       row(
         t('Picture credits'),
         button(showCredits ? t('Hide') : t('Show'), { variant: 'sm', attrs: { 'data-ab': 'toggle-credits', 'aria-expanded': showCredits ? 'true' : 'false' } }),
-        { detail: artistNames || t('Game art from SteamGridDB, by its artists.') },
+        artistParts.length
+          ? { detailHtml: metaJoin(artistParts) }
+          : { detail: t('Game art from SteamGridDB, by its artists.') },
       ),
       creditsBoxHtml(credits),
     ].join('');

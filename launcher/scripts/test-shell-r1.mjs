@@ -445,7 +445,10 @@ await coopStore.ensureLoaded();
   const router = createRouter();
   const tb = mountTopbar(topHost, router);
   tb.update(store.state, router.route);
-  check(topHost.querySelector('[data-top-game="recompia"] [data-top-pct]')?.textContent === 'Step 1 of 3, 95%', 'U5: top bar shows "Step 1 of 3, 95%"');
+  check(
+    topHost.querySelector('[data-top-game="recompia"] .top-status [data-top-pct]')?.textContent === '95%',
+    'V12: top bar shows percentage only inside fixed-width .top-status slot',
+  );
 
   // Setup view shows "Step 1 of 3, 95%"
   const setupHost = fakeDocument.createElement('div');

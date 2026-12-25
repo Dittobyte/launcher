@@ -330,9 +330,9 @@
   margin: 0;
 }
 
-.set-path {
-  width: min(320px, 40vw);
-  min-width: 180px;
+input.set-path {
+  width: min(440px, 50vw);
+  min-width: 240px;
 }
 
 .set-text {
@@ -375,7 +375,7 @@
     padding-bottom: 12px;
   }
 
-  .set-path,
+  input.set-path,
   .set-text {
     width: 100%;
     min-width: 0;

@@ -11,7 +11,7 @@ import {
   shownChoice, splitEdits, writeField,
 } from '../settings-schema.js';
 import { store } from '../store.js';
-import { button, errText, esc, icon, row, select, toast, toggleSwitch } from '../ui/index.js';
+import { button, errText, esc, icon, problem, row, select, toast, toggleSwitch } from '../ui/index.js';
 
 const SAVED_SHOW_MS = 1400;
 const gameBusy = (s) => ['starting', 'running', 'finishing'].includes(gamePhase(s.game));
@@ -28,7 +28,7 @@ function noteHtml(r, env) {
   return `<div class="mod-extra-note" data-row="${esc(r.id)}"><p>${esc(n.text)}</p></div>`;
 }
 
-function fieldRowHtml(r, value, disabled, isChild) {
+function fieldRowHtml(r, value, disabled, isChild, detail = '') {
   let ctl = '';
   if (r.type === 'toggle') {
     ctl = toggleSwitch(`extra-${r.id}`, !!value, {
@@ -43,7 +43,7 @@ function fieldRowHtml(r, value, disabled, isChild) {
       attrs: { 'data-extra-select': r.id },
     });
   }
-  const html = row(r.label, ctl, { id: `extra-label-${r.id}`, reason: disabled ? t('Not ready') : '' });
+  const html = row(r.label, ctl, { id: `extra-label-${r.id}`, detail, reason: disabled ? t('Not ready') : '' });
   return html.replace('<div class="row">', `<div class="row${isChild ? ' mod-sub-row' : ''}" data-row="${esc(r.id)}">`);
 }
 
@@ -120,11 +120,13 @@ export function mountBuiltin(host, ctx, { coop = false, focusRowId = '' } = {}) 
     const key = currentFocusKey();
 
     if (loadError) {
-      const html = `<div class="alert-block" role="alert">
-        <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Could not load settings'))}</h2></div>
-        <p class="alert-detail selectable">${esc(loadError)}</p>
-        <div class="acts">${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-extra-act': 'reload' } })}</div>
-      </div>`;
+      const html = problem({
+        tone: 'danger',
+        icon: 'circle-x',
+        title: t('Could not load settings'),
+        body: loadError,
+        actions: button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-extra-act': 'reload' } }),
+      });
       if (bodyEl.dataset.html !== html) {
         bodyEl.innerHTML = html;
         bodyEl.dataset.html = html;
@@ -147,11 +149,12 @@ export function mountBuiltin(host, ctx, { coop = false, focusRowId = '' } = {}) 
 
     const parts = [];
     if (env.gameBusy) {
-      parts.push(`<div class="alert-block info mods-inline-banner"><div class="alert-head">${icon('info')}<h2>${esc(t('Changes apply next time the game starts'))}</h2></div></div>`);
+      parts.push(problem({ tone: 'info', body: t('Changes apply next time the game starts'), cls: 'mods-inline-banner' }));
     }
 
     const items = [];
-    for (const r of rows) {
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
       if (r.type === 'note') {
         if (r.id === 'gameplay_note') {
           items.push(`<div class="mod-extra-intro" data-row="${esc(r.id)}"><p class="dim">${esc(r.note(env).text)}</p></div>`);
@@ -160,8 +163,13 @@ export function mountBuiltin(host, ctx, { coop = false, focusRowId = '' } = {}) 
         }
         continue;
       }
+      const notes = [];
+      while (i + 1 < rows.length && rows[i + 1].type === 'note' && rows[i + 1].id !== 'gameplay_note') {
+        const txt = rows[++i].note(env)?.text;
+        if (txt) notes.push(txt);
+      }
       const disabled = !isEnabled(r, src, env);
-      items.push(fieldRowHtml(r, values[r.id], disabled, !!rowParent(r)));
+      items.push(fieldRowHtml(r, values[r.id], disabled, !!rowParent(r), notes.join(' ')));
     }
     parts.push(`<div class="rows mods-builtin-rows">${items.join('')}</div>`);
     const html = parts.join('');

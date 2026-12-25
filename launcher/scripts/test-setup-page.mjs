@@ -388,7 +388,8 @@ check(!recompia.slimHeader(store.state), 'first-run keeps tall header');
 check(recompia.primary(store.state).hideOnOverview === true, 'first-run hides duplicate bar button');
 check(host.querySelector('#ov-layout')?.className === 'one', 'not-ready Overview uses .one layout');
 check(host.textContent.includes('Choose your game files'), 'first-run shows Choose your game files');
-check(host.textContent.includes('Game_v3.0.0') && host.textContent.includes('base/'), 'E11/U11: first-run explains which folder to pick with an example');
+check(host.querySelector('.setup-lead')?.textContent.includes("Choose your game file or folder. We'll check it for you."), 'U13: first-run leads with plain prompt without folder names');
+check(host.querySelector('#setup-details')?.textContent.includes('Game_v3.0.0') && host.querySelector('#setup-details')?.textContent.includes('base/'), 'U13: folder name example lives under Show details');
 check(host.querySelector('#setup-choose-fact')?.textContent.includes('2 hours') && host.querySelector('#setup-choose-fact')?.textContent.includes('14 GB'), 'U11/E10: first-run shows real setup time and preflight space');
 
 // Click "Enter a path", submit a bad path -> shows bad-files + slim header + What was found
@@ -451,9 +452,10 @@ host.querySelector('#setup-opt-small')?.click(); // triggers preflight refresh
 await tick(60);
 const blockBanner = host.querySelector('#setup-preflight-banner .problem.danger');
 check(!!blockBanner && blockBanner.textContent.includes('Set up cannot start yet'), 'V3: preflight-block uses unified danger problem block');
-check(blockBanner?.textContent.includes('Setup can start when the items below are fixed.'), 'U19: preflight-block says Setup can start when the items below are fixed.');
-check(blockBanner?.querySelector('.setup-block-fails')?.textContent.includes('Not enough disk space') && blockBanner?.querySelector('.setup-block-fails')?.textContent.includes('Needs 36 GB free'), 'V2: failed check name and detail appear inside the preflight-block banner');
-check(!!host.querySelector('.setup-check-icon.fail') && !!host.querySelector('.tag.danger'), 'V16: failed preflight icon and Must be fixed tag use danger colour');
+check(blockBanner?.querySelector('.setup-block-fails')?.textContent.includes('Not enough disk space') && blockBanner?.querySelector('.setup-block-fails')?.textContent.includes('Needs 36 GB free'), 'V7/X12: failed check name and detail appear inside the preflight-block banner');
+check(blockBanner?.querySelector('[data-setup-act="open-settings"]')?.textContent.includes('Install on another drive'), 'U12/V7: disk fix button sits inside the red block with Install on another drive label');
+check(!host.querySelector('#setup-preflight-top')?.textContent.trim(), 'V7/X12: no checks block above Set up when preflight is blocked');
+check(!host.querySelector('#setup-preflight-warn')?.textContent.includes('Not enough disk space'), 'V7/U19/X12: blocking item is not repeated in Checks');
 check(host.querySelector('#setup-primary-btn')?.disabled === true, 'preflight-block disables Set up button');
 host.querySelector('[data-setup-act="open-settings"]')?.click();
 check(openedTab === 'settings' && openedTabParams?.row === 'game_dir', 'U3/E7: disk fix button opens Settings directly to game_dir row');

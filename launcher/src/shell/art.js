@@ -178,6 +178,19 @@ function cardObjectPosition(game) {
   return game?.art?.cardPosition || '50% 50%';
 }
 
+/** Returns dark ink on light tile backgrounds so single-letter fallbacks keep >= 4.5:1 contrast (V22). */
+export function contrastInk(hex) {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return '#ffffff';
+  const n = parseInt(m[1], 16);
+  const chan = (c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const lum = 0.2126 * chan((n >> 16) & 255) + 0.7152 * chan((n >> 8) & 255) + 0.0722 * chan(n & 255);
+  return lum > 0.19 ? '#150912' : '#ffffff';
+}
+
 const motifShape = (game) => SHAPES[(game?.art?.motif ?? 0) % SHAPES.length];
 
 /** Renders a card/grid cover box (.cv) with resolved card art or finished colour + motif + logo fallback. */
@@ -192,15 +205,16 @@ export function renderCover(game, { off = false, hideLogo = false } = {}) {
 }
 
 /** Renders the game header background (.stage-art) with resolved bg art or finished colour + motif + logo fallback. */
-export function renderStageArt(game, { off = false, slim = false } = {}) {
+export function renderStageArt(game, { off = false } = {}) {
   const bg = resolvePicture(game, 'bg');
   const logoPic = resolvePicture(game, 'logo');
-  const pos = heroObjectPosition(game, { slim });
+  const heroPos = heroObjectPosition(game, { slim: false });
+  const slimPos = heroObjectPosition(game, { slim: true });
   const shape = motifShape(game);
   const motif = `<svg class="stage-motif" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" fill="${esc(game.colourSoft || '#ffffff')}" aria-hidden="true"><g transform="translate(0)">${shape}</g><g transform="translate(200)">${shape}</g><g transform="translate(400)">${shape}</g></svg>`;
   const logo = logoPic.src ? `<img class="stage-logo" src="${esc(logoPic.src)}" alt="" />` : '';
   const fallback = `<div class="stage-fallback">${motif}${logo}</div>`;
-  const img = bg.src ? `<img class="stage-hero" src="${esc(bg.src)}" style="object-position:${esc(pos)}" alt="" onerror="this.remove();" />` : '';
+  const img = bg.src ? `<img class="stage-hero" src="${esc(bg.src)}" style="--hero-pos:${esc(heroPos)};--slim-pos:${esc(slimPos)}" alt="" onerror="this.remove();" />` : '';
   return `<div class="stage-art${off ? ' off' : ''}${bg.src ? ' has-art' : ''}" style="--c:${esc(game.colour)};--c-soft:${esc(game.colourSoft || '#ffffff')}">${fallback}${img}</div>`;
 }
 
@@ -218,9 +232,10 @@ export function renderStageTitle(game) {
 export function renderTopbarIcon(game) {
   const iconPic = resolvePicture(game, 'icon');
   const initial = esc(game.name.slice(0, 1).toUpperCase());
-  const fallback = `<span class="q-fallback" style="background:${esc(game.colour)}">${initial}</span>`;
+  const style = `background:${esc(game.colour)};color:${contrastInk(game.colour)}`;
+  const fallback = `<span class="q-fallback" style="${style}">${initial}</span>`;
   if (iconPic.src) {
-    return `<span class="q"><img src="${esc(iconPic.src)}" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false;" /><span class="q-fallback" style="background:${esc(game.colour)}" hidden>${initial}</span></span>`;
+    return `<span class="q"><img src="${esc(iconPic.src)}" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false;" /><span class="q-fallback" style="${style}" hidden>${initial}</span></span>`;
   }
   return `<span class="q">${fallback}</span>`;
 }
@@ -244,6 +259,6 @@ export function renderSlotPreview(game, slot) {
   const initial = esc(game.name.slice(0, 1).toUpperCase());
   const inner = iconPic.src
     ? `<img class="pv-mark" src="${esc(iconPic.src)}" alt="" />`
-    : `<span class="q-fallback pv-mark" style="background:${esc(game.colour)}">${initial}</span>`;
+    : `<span class="q-fallback pv-mark" style="background:${esc(game.colour)};color:${contrastInk(game.colour)}">${initial}</span>`;
   return `<div class="pv ico">${inner}</div>`;
 }

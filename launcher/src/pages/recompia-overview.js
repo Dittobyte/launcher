@@ -22,7 +22,7 @@ import { RELEASES_PAGE_URL, checkErrorNotice, diskNewerNotice } from '../updates
 import { store } from '../store.js';
 import { STABLE, channelOf, pickedOf } from '../version-model.js';
 import { dismissNotice, getNotices, onNoticesChange, renderNoticesHtml } from '../shell/notices.js';
-import { button, errText, esc, icon, patchHtml, problem, progress, select, toast } from '../ui/index.js';
+import { button, errText, esc, icon, metaJoin, patchHtml, problem, progress, select, toast, toggleSwitch } from '../ui/index.js';
 import { confirmVersionInstall } from './recompia-versions-dialogs.js';
 import { mountSetupView } from './setup-view.js';
 import { mountCoopOverview } from './world-overview.js';
@@ -103,7 +103,7 @@ function crashBlock(game, s, meta) {
       attrs: { 'data-ov': 'report-problem', 'data-focus-key': 'recover-report' },
     }),
     meta?.backups && !lastBackup
-      ? button(t('Open Saves'), { variant: 'quiet sm', attrs: { 'data-open-tab': 'saves' } })
+      ? button(t('Open Saves'), { variant: 'sm', attrs: { 'data-open-tab': 'saves' } })
       : '',
   ].join('')}</div>`;
   const othersHtml = otherWaysHtml(plan.others, files, { canPlay });
@@ -218,7 +218,7 @@ function releaseSection(s) {
       <p class="dim">${esc(t('Release notes are unavailable while offline.'))}</p>
       <div class="acts">
         ${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-ov': 'refresh-news' } })}
-        ${button(t('Versions'), { variant: 'quiet sm', attrs: { 'data-subpage': 'versions' } })}
+        ${button(t('Versions'), { variant: 'sm', attrs: { 'data-subpage': 'versions' } })}
       </div>
     </section>`;
   }
@@ -232,14 +232,14 @@ function releaseSection(s) {
 
   return `<section>
     <h2>${esc(heading)}</h2>
-    ${metaParts.length ? `<p class="news-meta num cut" title="${esc(metaParts.join(' · '))}">${metaParts.map(esc).join('<span class="meta-dot" aria-hidden="true">·</span>')}</p>` : ''}
+    ${metaParts.length ? `<p class="news-meta num cut" title="${esc(metaParts.join(' · '))}">${metaJoin(metaParts)}</p>` : ''}
     ${lines.length
       ? `<ul class="news-list">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
       : `<p class="dim">${esc(target.name || version)}</p>`}
     <div class="acts">
       ${showUpdateOffer ? button(t('Update and play'), { variant: 'sm', icon: 'play', attrs: { 'data-ov': 'update-and-play', 'data-focus-key': 'ov-update-and-play' } }) : ''}
       ${showUpdateOffer ? button(t('Update'), { variant: 'sm', icon: 'download', attrs: { 'data-ov': 'install-update', 'data-focus-key': 'ov-install-update' } }) : ''}
-      ${button(t('Versions'), { variant: 'sm quiet', attrs: { 'data-subpage': 'versions' } })}
+      ${button(t('Versions'), { variant: 'sm', attrs: { 'data-subpage': 'versions' } })}
     </div>
   </section>`;
 }
@@ -550,9 +550,12 @@ export function render(host, ctx) {
     }
 
     if (meta.online !== null) {
-      const label = meta.online ? t('Online: shown') : t('Online: hidden');
-      rows.push(`<div class="facts-row"><dt>${esc(t('Online'))}</dt><dd>
-        <button type="button" class="facts-link" data-ov="toggle-online" aria-pressed="${meta.online ? 'true' : 'false'}" title="${esc(t('Share that I am online'))}">${esc(label)}</button>
+      rows.push(`<div class="facts-row"><dt>${esc(t('Online'))}</dt><dd class="facts-switch">
+        ${toggleSwitch('ov-online', meta.online, {
+          label: t('Share that I am online'),
+          cls: 'sm',
+          attrs: { 'data-ov': 'toggle-online', title: t('Share that I am online') },
+        })}
       </dd></div>`);
     }
 

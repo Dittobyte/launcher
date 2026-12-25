@@ -62,7 +62,7 @@ export function mountLibrary(host, router, makeCtx) {
     return '';
   }
 
-  function patchActionButton(btn, p, isSoft, { iconOnly = false, gameName = '' } = {}) {
+  function patchActionButton(btn, p, isSoft, { iconOnly = false, gameName = '', running = false } = {}) {
     const ic = icon(p.icon, p.busy ? 'spin' : '');
     const html = iconOnly
       ? ic
@@ -78,6 +78,8 @@ export function mountLibrary(host, router, makeCtx) {
       btn.classList.toggle('has-sub', !!p.sublabel);
     }
     btn.disabled = !!p.disabled;
+    if (running) btn.setAttribute('data-running', 'true');
+    else btn.removeAttribute('data-running');
     if (p.busy) btn.setAttribute('aria-busy', 'true');
     else btn.removeAttribute('aria-busy');
     if (gameName) btn.setAttribute('aria-label', `${p.label} ${gameName}`);
@@ -126,6 +128,7 @@ export function mountLibrary(host, router, makeCtx) {
                 attrs: {
                   'data-card-play': g.id,
                   'data-focus-key': `lib-play:${g.id}`,
+                  'data-running': g.running?.(state) ? 'true' : false,
                   'aria-label': `${p.label} ${g.name}`,
                 },
               })}
@@ -152,7 +155,7 @@ export function mountLibrary(host, router, makeCtx) {
       }
       const p = cardActionOf(g, state, gMode);
       const playBtn = card.querySelector('[data-card-play]');
-      if (playBtn) patchActionButton(playBtn, p, i > 0, { gameName: g.name });
+      if (playBtn) patchActionButton(playBtn, p, i > 0, { gameName: g.name, running: !!g.running?.(state) });
       const updSlot = card.querySelector('[data-card-upd-slot]');
       if (updSlot) {
         patchHtml(updSlot, cardUpdateBtnHtml(g, cardUpdateOf(g, state, gMode)), {

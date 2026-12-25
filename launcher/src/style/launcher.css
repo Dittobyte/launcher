@@ -55,6 +55,10 @@
   margin-top: 12px;
 }
 
+.ls-panel section section {
+  margin-top: 20px;
+}
+
 .ls-panel h2 {
   font-size: var(--text-section);
   font-weight: 700;

@@ -13,7 +13,7 @@ import {
 } from '../mods-model.js';
 import { store } from '../store.js';
 import {
-  button, confirm, errText, esc, icon, progress, row, select, slider, textField, toast,
+  button, confirm, errText, esc, icon, metaJoin, problem, progress, row, select, slider, textField, toast,
   toggleSwitch,
 } from '../ui/index.js';
 
@@ -102,26 +102,23 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
     const parts = [];
     if (s.app?.readiness?.kind === 'mods') {
       const dis = !!s.task || s.starting;
-      parts.push(`<div class="alert-block warn" role="status">
-        <div class="alert-head">${icon('triangle-alert')}<h2>${esc(t('Set up again'))}</h2></div>
-        <p class="alert-detail selectable">${esc(fromBackend(s.app.readiness.detail))}</p>
-        <div class="acts">${button(t('Set up again'), {
+      parts.push(problem({
+        tone: 'warn',
+        title: t('Set up again'),
+        body: fromBackend(s.app.readiness.detail),
+        actions: button(t('Set up again'), {
           variant: 'sm',
           icon: 'wrench',
           disabled: dis,
           reason: dis ? (s.task?.label || t('One moment')) : '',
           attrs: { 'data-act': 'setup' },
-        })}</div>
-      </div>`);
+        }),
+      }));
     }
     if (gameActive(s)) {
-      parts.push(`<div class="alert-block info" role="status">
-        <div class="alert-head">${icon('info')}<h2>${esc(t('Close the game to change your mods.'))}</h2></div>
-      </div>`);
+      parts.push(problem({ tone: 'info', body: t('Close the game to change your mods.') }));
     } else if (s.task) {
-      parts.push(`<div class="alert-block info" role="status">
-        <div class="alert-head">${icon('info')}<h2>${esc(s.task.label || t('One moment'))}</h2></div>
-      </div>`);
+      parts.push(problem({ tone: 'info', body: s.task.label || t('One moment') }));
     }
     patchNode(bannersEl, parts.join(''));
   }
@@ -129,7 +126,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
   function drawScopeHeader() {
     if (coop) {
       patchNode(scopeSlotEl, `<span class="mod-tag">${esc(t('Co-op'))}</span>`);
-    } else if (scopes?.length) {
+    } else if ((scopes?.length ?? 0) > 1) {
       const dis = isLockedBusy();
       const html = `<div class="mods-scope-pick">
         <label class="dim" for="mods-scope">${esc(t('Settings for'))}</label>
@@ -146,6 +143,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
 
     const summary = scopeSummary(kind, scopes, scope);
     if (scopeNoteEl.textContent !== summary) scopeNoteEl.textContent = summary;
+    scopeNoteEl.hidden = !summary;
   }
 
   function lockButtonHtml(item, what) {
@@ -203,20 +201,18 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
     }
 
     const extraBtns = lockButtonHtml(s, 'sharing') + (scope ? button(s.overridden ? inheritLabel : t('Override'), {
-      variant: 'quiet sm',
+      variant: 'sm',
       disabled: dis,
       reason,
       attrs: { 'data-act': 'setting-inheritance', 'data-id': m.id, 'data-key': s.key },
     }) : '');
 
-    let detail = s.description || '';
-    const hints = [];
-    if (s.restart) hints.push(t('(after a restart of the game)'));
-    if (scope) hints.push(s.overridden ? t('Override') : t('Inherited'));
-    if (hints.length) detail = detail ? `${detail} · ${hints.join(' · ')}` : hints.join(' · ');
+    const detailParts = [s.description || ''];
+    if (s.restart) detailParts.push(t('(after a restart of the game)'));
+    if (scope) detailParts.push(s.overridden ? t('Override') : t('Inherited'));
 
     return row(s.label, ctl + extraBtns, {
-      detail,
+      detailHtml: metaJoin(detailParts),
       reason: s.locked ? t('Sharing is locked on. Unlock it to switch sharing off.') : '',
       id: `mod-${mi}-set-lbl-${si}`,
     });
@@ -231,7 +227,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
     const reasonGlobal = busyReason();
 
     const summary = cardSummary(m, 140) || byLine(m);
-    const metaLine = m.version ? `${summary} · ${m.version}` : summary;
+    const metaHtml = metaJoin([summary, m.version]);
     const allBadges = badges(m);
     if (updCard) allBadges.unshift({ text: t('Update {version}', { version: updCard.version }), kind: 'upd' });
 
@@ -276,9 +272,13 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
     }) : '';
 
     const msg = m.message && (m.state === 'error' || m.enabled)
-      ? `<div class="alert-block ${m.state === 'error' ? '' : 'warn'} mod-msg" role="status">
-          <div class="alert-head">${icon(m.state === 'error' ? 'circle-x' : 'circle-alert')}<span>${esc(fromBackend(m.message))}</span></div>
-        </div>`
+      ? problem({
+          tone: m.state === 'error' ? 'danger' : 'warn',
+          icon: m.state === 'error' ? 'circle-x' : 'circle-alert',
+          body: fromBackend(m.message),
+          cls: 'mod-msg',
+          role: 'status',
+        })
       : '';
 
     const installingBar = isUpdating
@@ -309,7 +309,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
       const extraDesc = m.description && m.description.trim() !== summary ? m.description : '';
       detailHtml = `<div class="mod-detail">
         ${extraDesc ? `<p class="mod-detail-text selectable">${esc(extraDesc)}</p>` : ''}
-        <p class="dim mod-detail-meta selectable">${esc(facts.join(' · '))}</p>
+        <p class="dim mod-detail-meta selectable">${metaJoin(facts)}</p>
         ${allBadges.length || tagChips ? `<div class="mod-chips">${allBadges.map(chipHtml).join('')}${tagChips}</div>` : ''}
         ${achHtml}
         ${setsHtml}
@@ -360,7 +360,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
               <span class="row-label">${esc(name)}</span>
               ${compactChips.map(chipHtml).join('')}
             </span>
-            <small class="row-detail num">${esc(metaLine)}</small>
+            <small class="row-detail num">${metaHtml}</small>
             ${m.locked ? `<small class="disabled-why">${esc(t('Locked: the launcher keeps it on, so your achievements and stats are recorded. Unlock it to switch it off or remove it.'))}</small>` : ''}
           </span>
         </button>
@@ -377,11 +377,13 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
 
   function drawList() {
     if (listError) {
-      patchNode(listEl, `<div class="alert-block" role="alert">
-        <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Could not load mods'))}</h2></div>
-        <p class="alert-detail selectable">${esc(listError)}</p>
-        <div class="acts">${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-act': 'reload' } })}</div>
-      </div>`);
+      patchNode(listEl, problem({
+        tone: 'danger',
+        icon: 'circle-x',
+        title: t('Could not load mods'),
+        body: listError,
+        actions: button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-act': 'reload' } }),
+      }));
       return;
     }
     if (!view) {
@@ -450,7 +452,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
 
     const autoRow = !scope && !coop
       ? `<div class="mods-pref-rows"><div class="rows">${row(
-          t('Update mods by themselves'),
+          t('Update mods automatically'),
           toggleSwitch('mods-auto-update', autoUpdate, {
             disabled: dis,
             reason: busyReason(),

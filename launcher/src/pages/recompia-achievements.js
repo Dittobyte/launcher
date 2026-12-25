@@ -19,7 +19,7 @@ import {
   sharingText,
   totals,
 } from '../achievements-model.js';
-import { button, confirm, errText, esc, icon, progress, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, metaJoin, problem, progress, toast } from '../ui/index.js';
 
 const pictureHtml = (item) =>
   `<span class="ach-pic">${item.picture ? `<img src="${esc(item.picture)}" alt="" draggable="false">` : icon('trophy')}</span>`;
@@ -123,17 +123,19 @@ export async function render(host, _ctx) {
       ${pictureHtml(a)}
       <span class="ach-name">${esc(a.name)}</span>
       ${status}
-      <span class="ach-desc">${esc(subParts.join(' · '))}</span>
+      <span class="ach-desc">${metaJoin(subParts)}</span>
     </li>`;
   }
 
   function draw() {
     if (error) {
-      root.innerHTML = `<div class="one"><div class="alert-block" role="alert">
-        <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Achievements'))}</h2></div>
-        <p class="alert-detail selectable">${esc(error)}</p>
-        <div class="acts">${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', disabled: busy, attrs: { 'data-act': 'refresh' } })}</div>
-      </div></div>`;
+      root.innerHTML = `<div class="one">${problem({
+        tone: 'danger',
+        icon: 'circle-x',
+        title: t('Achievements'),
+        body: error,
+        actions: button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', disabled: busy, attrs: { 'data-act': 'refresh' } }),
+      })}</div>`;
       return;
     }
 
@@ -144,13 +146,9 @@ export async function render(host, _ctx) {
 
     let statsBanner = '';
     if (!view.stats) {
-      statsBanner = `<div class="alert-block info" role="status">
-        <div class="alert-head">${icon('info')}<h2>${esc(t("Everyone's counts are not available right now."))}</h2></div>
-      </div>`;
+      statsBanner = problem({ tone: 'info', body: t("Everyone's counts are not available right now.") });
     } else if (view.stats.kept) {
-      statsBanner = `<div class="alert-block warn" role="status">
-        <div class="alert-head">${icon('triangle-alert')}<h2>${esc(t('The counts cannot be reached: these are the last ones the launcher saw.'))}</h2></div>
-      </div>`;
+      statsBanner = problem({ tone: 'warn', body: t('The counts cannot be reached: these are the last ones the launcher saw.') });
     }
 
     const state = modState(modsView, view.mod_id);

@@ -112,6 +112,22 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   color: #fff;
 }
 
+.sws .top-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex: none;
+}
+
+/* Room only while something shows; a percentage keeps one width so the tabs next to it stay put. */
+.sws .top-status:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.sws:not(.many) .top-status:has(> [data-top-pct]:not([hidden])) {
+  width: 38px;
+}
+
 .sws .dot {
   width: 8px;
   height: 8px;
@@ -254,6 +270,11 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--hero-pos, 50% 35%);
+}
+
+.stage.slim .stage-art > img.stage-hero {
+  object-position: var(--slim-pos, var(--hero-pos, 50% 35%));
 }
 
 /* No-art finished header backdrop */
@@ -306,7 +327,7 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   position: absolute;
   z-index: 1;
   inset: 0;
-  padding: 20px var(--pad-x);
+  padding: 20px var(--edge-x);
   display: flex;
   align-items: flex-end;
   gap: 12px;
@@ -345,7 +366,7 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
 .stage-pics-btn {
   position: absolute;
   top: 12px;
-  right: 16px;
+  right: var(--edge-x);
   z-index: 2;
   padding: 7px 10px;
   background: #150912b8;
@@ -388,13 +409,13 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   background: var(--bar);
   flex: none;
   min-height: var(--ctl-h);
-  padding-right: var(--pad-x);
+  padding: 0 var(--edge-x);
 }
 
 .nav {
   display: flex;
   gap: 24px;
-  padding: 0 var(--pad-x);
+  padding: 0;
   align-self: stretch;
   flex: none;
 }
@@ -419,9 +440,24 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   border-bottom-color: var(--acc);
 }
 
+.nav button {
+  position: relative;
+}
+
+/* The ring sits around the tab with room at the sides; on the button itself it would touch the letters. */
 .nav button:focus-visible,
 .pad-nav .nav button:focus {
-  outline-offset: -4px;
+  outline: none;
+}
+
+body:not(.pointer-nav) .nav button:focus-visible::after,
+.pad-nav .nav button:focus::after {
+  content: "";
+  position: absolute;
+  inset: 2px -8px;
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+  pointer-events: none;
 }
 
 .ctl-actions {
@@ -443,7 +479,7 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
 .bd {
   flex: 1;
   min-height: 0;
-  padding: 0 var(--pad-x) 24px;
+  padding: 0 var(--edge-x) 24px;
 }
 
 .bd section {
@@ -465,14 +501,14 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   margin-bottom: 8px;
 }
 
-/* One content width for every page, heading, divider, list, grid and notice. */
+/* Content spans the window up to --page-max, aligned with the header and game bar edges. */
 .page-host {
-  max-width: 1040px;
+  width: 100%;
 }
 
 .two {
   display: grid;
-  grid-template-columns: minmax(0, 1.9fr) minmax(220px, 1fr);
+  grid-template-columns: minmax(0, 1.9fr) minmax(240px, min(1fr, 400px));
   gap: 0 clamp(28px, 5vw, 90px);
 }
 
@@ -526,7 +562,7 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   gap: 18px;
   font-size: 13px;
   align-items: center;
-  padding: 7px var(--pad-x);
+  padding: 7px var(--edge-x);
   border-top: 1px solid var(--line);
   background: var(--bar);
   flex: none;
@@ -587,12 +623,12 @@ body.pad-nav .hints {
 
   .ctl {
     gap: 8px;
-    padding-right: var(--pad-x);
+    padding: 0 var(--edge-x);
   }
 
   .nav {
     gap: 14px;
-    padding: 0 var(--pad-x);
+    padding: 0;
   }
 
   .ctl-actions {
@@ -617,23 +653,36 @@ body.pad-nav .hints {
 }
 
 @media (max-height: 500px) {
-  .stage {
-    height: 150px;
-  }
-
+  .stage,
   .stage.slim {
     height: 70px;
   }
 
-  .stage h1 {
-    font-size: 52px;
+  .stage-art > img.stage-hero {
+    object-position: var(--slim-pos, var(--hero-pos, 50% 35%));
   }
 
+  .stage h1,
   .stage.slim h1 {
     font-size: 36px;
   }
 
   .stage-tx {
-    padding: 14px var(--pad-x);
+    align-items: center;
+    padding: 10px var(--edge-x);
+  }
+
+  .stage-meta {
+    display: none;
+  }
+
+  .stage-title-logo {
+    height: 46px;
+    max-width: min(36vw, 260px);
+    object-position: left center;
+  }
+
+  .stage-pics-btn {
+    display: none;
   }
 }

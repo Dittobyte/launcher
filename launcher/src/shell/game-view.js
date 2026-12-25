@@ -3,7 +3,7 @@
 import { t } from '../i18n.js';
 import { getGame } from '../games/index.js';
 import * as launcherSettings from '../pages/launcher-settings.js';
-import { button, errText, esc, icon, patchHtml, segmented } from '../ui/index.js';
+import { button, errText, esc, icon, metaJoin, patchHtml, problem, segmented } from '../ui/index.js';
 import { heroObjectPosition, renderStageArt, renderStageTitle } from './art.js';
 import { dismissNotice, raiseNotice } from './notices.js';
 import { store } from '../store.js';
@@ -118,14 +118,18 @@ export function mountGameView(host, router) {
 
   function patchGameBar(game, state, route) {
     const mode = router.modeOf(game.id);
-    const slim = route.tab !== 'overview' || !!route.subpage || !!game.slimHeader?.(state, mode);
+    // Keep one header height across all tabs of a game; only entering a game or a sub-page changes it (X11).
+    const slim = !!route.subpage || !!game.slimHeader?.(state, mode);
     const stage = host.querySelector('#stage');
     if (stage) stage.classList.toggle('slim', slim);
 
     const artEl = host.querySelector('#stage-art-slot .stage-art');
     if (artEl) artEl.classList.toggle('off', !game.installed(state) && !game.task(state));
     const heroImg = host.querySelector('#stage-art-slot .stage-hero');
-    if (heroImg) heroImg.style.objectPosition = heroObjectPosition(game, { slim });
+    if (heroImg) {
+      heroImg.style.setProperty('--hero-pos', heroObjectPosition(game, { slim: false }));
+      heroImg.style.setProperty('--slim-pos', heroObjectPosition(game, { slim: true }));
+    }
 
     const picsBtn = host.querySelector('#stage-pics-btn');
     if (picsBtn) picsBtn.hidden = slim || !game.installed(state) || !game.pages?.pictures;
@@ -135,8 +139,7 @@ export function mountGameView(host, router) {
     const metaEl = host.querySelector('#stage-meta');
     if (metaEl) {
       const parts = game.meta(state, mode).filter(Boolean);
-      const html = parts.map((p) => `<span>${esc(p)}</span>`).join('<span class="meta-dot" aria-hidden="true">·</span>');
-      patchHtml(metaEl, html);
+      patchHtml(metaEl, metaJoin(parts));
       metaEl.hidden = !parts.length;
     }
 
@@ -210,6 +213,7 @@ export function mountGameView(host, router) {
           'data-ctl-primary': '',
           'data-focus-key': 'ctl-primary',
           'data-hero-play': pri.play ? 'play' : '',
+          'data-running': game.running?.(state) ? 'true' : false,
         },
       });
       patchHtml(priEl, priHtml, { fallback: () => barFocusFallback(false) });
@@ -287,7 +291,7 @@ export function mountGameView(host, router) {
         }
       } catch (e) {
         console.error(e);
-        pageRoot.innerHTML = `<div class="one"><div class="alert-block" role="alert"><div class="alert-head">${icon('circle-x')}<h2>${esc(t('Not ready'))}</h2></div><p class="alert-detail selectable">${esc(errText(e))}</p></div></div>`;
+        pageRoot.innerHTML = `<div class="one">${problem({ tone: 'danger', icon: 'circle-x', title: t('Not ready'), body: errText(e) })}</div>`;
       }
     }
 

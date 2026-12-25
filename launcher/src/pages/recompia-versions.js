@@ -11,28 +11,13 @@ import { EXPERIMENTAL, LATEST, STABLE, channelOf, channelOptions, pickKind, pick
 import { formatDate, parseReleaseName, render as renderNote } from '../markdown.js';
 import { OVERVIEW_TAG, overviewEntry } from '../testing-log.js';
 import { RELEASES_PAGE_URL } from '../updates-model.js';
-import { button, errText, esc, icon, problem, progress, row, select, toast } from '../ui/index.js';
+import { button, errText, esc, icon, metaJoin, patchHtml, problem, progress, row, select, toast } from '../ui/index.js';
 import { askExperimental, confirmVersionInstall } from './recompia-versions-dialogs.js';
 
 const isGithub = (url) => /^https:\/\/github\.com\//.test(url ?? '');
 
 const EXP_BANNER = () =>
   t('An Experimental build: it tests new features and is less tested than the stable releases. If you try it, please tell us what you find and attach pkp.log (Launcher settings > About).');
-
-function patchHtml(node, html) {
-  if (!node || node.dataset.html === html) return false;
-  const active = document.activeElement;
-  let key = null;
-  if (node.contains(active)) {
-    if (active.dataset?.focusKey) key = `[data-focus-key="${CSS.escape(active.dataset.focusKey)}"]`;
-    else if (active.dataset?.step) key = `[data-step="${CSS.escape(active.dataset.step)}"][data-delta="${CSS.escape(active.dataset.delta)}"]`;
-    else if (active.id) key = `#${CSS.escape(active.id)}`;
-  }
-  node.innerHTML = html;
-  node.dataset.html = html;
-  if (key) node.querySelector(key)?.focus({ preventScroll: true });
-  return true;
-}
 
 function lockReason(s, busy) {
   if (busy) return t('One moment');
@@ -239,7 +224,7 @@ export function render(host, ctx) {
     if (b.relation === 'older' && b.risk === 'high' && b.reasons?.[0]) {
       detailParts.push(b.reasons[0]);
     }
-    const detailText = detailParts.filter(Boolean).join(' · ');
+    const detailHtml = metaJoin(detailParts);
 
     const notesBtn = button(t('What changed'), {
       variant: 'sm',
@@ -273,7 +258,7 @@ export function render(host, ctx) {
 
     const notesPanel = isOpen ? `<div class="ver-notes">
       <div class="ver-notes-head">
-        <span class="ver-notes-meta num">${esc([ver, build, formatDate(b.date, 'long')].filter(Boolean).join(' · '))}</span>
+        <span class="ver-notes-meta num">${metaJoin([ver, build, formatDate(b.date, 'long')])}</span>
         ${isGithub(b.url) ? button(t('Open on GitHub'), { variant: 'quiet sm', icon: 'external-link', attrs: { 'data-url': b.url } }) : ''}
       </div>
       <div class="md selectable">${noteBodyHtml(b)}</div>
@@ -283,7 +268,7 @@ export function render(host, ctx) {
       <div class="row">
         <div class="row-text">
           <span class="row-label num">${esc(ver)}${tags.join('')}</span>
-          ${detailText ? `<small class="row-detail">${esc(detailText)}</small>` : ''}
+          ${detailHtml ? `<small class="row-detail">${detailHtml}</small>` : ''}
         </div>
         <div class="row-control">${notesBtn}${actionBtn}</div>
       </div>

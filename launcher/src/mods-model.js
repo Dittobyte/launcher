@@ -121,7 +121,8 @@ export function scopeSummary(kind, scopes, scope) {
     return t('Showing your Solo mods. Every player in a co-op save needs the same gameplay mods on, or they cannot join each other. Install and remove mods under Solo.');
   }
   if (!scope) {
-    return t('Editing Global defaults. Profiles inherit these switches and settings unless overridden.');
+    if ((scopes?.length ?? 0) <= 1) return '';
+    return t('These settings apply to every profile. Pick a profile to change only that one.');
   }
   const name = (scopes || []).find((p) => p.id === scope)?.name || scope;
   return t('Editing mods for {name}. Unchanged mods follow Global defaults; this does not change the profile used by Play.', { name });
@@ -136,6 +137,12 @@ export function badges(mod) {
   out.push(scopeBadge(mod));
   if (mod.network) out.push({ text: t('Goes online'), kind: '' });
   return out;
+}
+
+/** "By A, B" for a Browse card (licence stays in Details, V19). */
+export function authorLine(m) {
+  const authors = Array.isArray(m.authors) ? m.authors.join(', ') : m.authors;
+  return authors ? t('By {authors}', { authors }) : '';
 }
 
 /** "By A, B. Licence: MIT." for a mod or a card (authors are a string from the core, a list from the catalog). */

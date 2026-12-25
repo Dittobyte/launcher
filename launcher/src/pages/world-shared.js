@@ -7,7 +7,7 @@ import { saveLogs } from '../log-bundle.js';
 import { REPORT_URL } from '../settings-schema.js';
 import { formatWhen } from '../saves-model.js';
 import { store } from '../store.js';
-import { button, confirm, errText, esc, icon, problem, progress, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, metaJoin, problem, progress, toast } from '../ui/index.js';
 import { inviteSummaryItems, inviteVersionMismatch } from '../invite-model.js';
 import { EXIT_STUCK, MAX_PLAYERS, isDisplayFailure } from '../world-server-model.js';
 
@@ -67,9 +67,9 @@ export function relayFaultText(state) {
 export function exitReasonText(reason) {
   switch (reason) {
     case 'no_answer': return t('The world could not be reached. Ask the host whether the server is running, and check the Server ID or address.');
-    case 'password': return t('The password is wrong. Ask the host for it, then change it with Open.');
+    case 'password': return t('The password is wrong. Ask the host for it, then change the saved password.');
     case 'full': return t('The world is full. Try again when somebody has left.');
-    case 'other_package': return t('The host uses another version of this program. All players need the same package.');
+    case 'other_package': return t('The host uses another version of this program. All players need the same version.');
     case 'server_newer_game': return t('The world plays game version {world}, yours is {own}. All players need the same game version.', { world: '3.0.0', own: '2.0.1a' });
     case 'server_older_game': return t('The world plays game version {world}, yours is {own}. All players need the same game version.', { world: '2.0.1a', own: '3.0.0' });
     case 'starting': return t('The server is still starting. Wait a moment, then join again.');
@@ -131,7 +131,7 @@ export async function copyWithFeedback(btn, text, okMsg) {
     await navigator.clipboard.writeText(text);
     if (btn) {
       const orig = btn.innerHTML;
-      btn.innerHTML = `${icon('check')}<span>${esc(t('Copied!'))}</span>`;
+      btn.innerHTML = `${icon('check')}<span>${esc(t('Copied.'))}</span>`;
       btn.disabled = true;
       setTimeout(() => {
         if (btn.isConnected) {
@@ -295,7 +295,7 @@ export function clientExitBannersHtml(status, profiles = [], opts = {}) {
       <h2>${esc(clientExitText(exit, profiles))}</h2>
       ${hint}
       ${log}
-      ${exit.logPath ? `<span class="prob-meta selectable">${esc(exit.logPath)}</span>` : ''}
+      ${exit.logPath ? `<span class="prob-meta mono selectable">${esc(exit.logPath)}</span>` : ''}
       ${retry}
     </div>`;
   }).join('');
@@ -313,7 +313,7 @@ export function coopSetupBannerHtml(coop, appState) {
     return `<div class="prob prob-info" role="status">
       ${icon('loader-circle', 'spin')}
       <h2>${esc(title)}</h2>
-      <p class="num">${esc(stepLine)}${fromBackend(p.message) ? ` · ${esc(fromBackend(p.message))}` : ''}</p>
+      <p class="num">${metaJoin([stepLine, fromBackend(p.message)])}</p>
       ${progress(pct, { label: t('Setup progress') })}
       <div class="acts">
         ${button(t('Pause'), { variant: 'sm', icon: 'pause', attrs: { 'data-world-common': 'pause-setup' } })}
@@ -421,13 +421,5 @@ export function handleCommonWorldClick(target, ctx, coopStore) {
       return true;
     default:
       return false;
-  }
-}
-
-export function patchHtml(node, html) {
-  if (!node) return;
-  if (node.dataset.html !== html) {
-    node.innerHTML = html;
-    node.dataset.html = html;
   }
 }

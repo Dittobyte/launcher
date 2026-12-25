@@ -84,8 +84,12 @@
 .btn.primary:disabled {
   opacity: 1;
   background: var(--surface);
-  color: var(--ink);
+  color: color-mix(in srgb, var(--ink) 50%, transparent);
   border-color: var(--line);
+}
+
+.btn.primary[data-running="true"]:disabled {
+  color: var(--ink);
 }
 
 .btn.has-sub {
@@ -123,6 +127,7 @@
   font-size: 13px;
   color: var(--dim);
   margin-top: 4px;
+  max-width: 68ch;
 }
 
 /* Icon button */
@@ -195,6 +200,7 @@
   color: var(--dim);
   display: block;
   margin-top: 2px;
+  max-width: 68ch;
 }
 
 .row-control {
@@ -232,6 +238,26 @@
 .sw[aria-checked="true"]::after {
   transform: translateX(20px);
   background: var(--acc-ink);
+}
+
+.sw.sm {
+  width: 40px;
+  height: 22px;
+  border-radius: 11px;
+}
+
+.sw.sm::before {
+  content: "";
+  position: absolute;
+  inset: -7px 0;
+}
+
+.sw.sm::after {
+  width: 16px;
+}
+
+.sw.sm[aria-checked="true"]::after {
+  transform: translateX(18px);
 }
 
 /* Legacy checkbox toggle compatibility (for kept modules) */
@@ -695,13 +721,20 @@ dialog.modal::backdrop {
   border-left-color: var(--danger);
 }
 
-.problem-ic,
+.problem-ic {
+  display: inline-grid;
+  place-items: center;
+  height: 24px;
+  color: var(--danger);
+  flex: none;
+}
+
 .prob > svg,
 .ls-prob > svg,
 .set-banner > svg {
   display: inline-grid;
   place-items: center;
-  margin-top: 2px;
+  margin-top: 3px;
   color: var(--danger);
   flex: none;
 }
@@ -747,6 +780,11 @@ dialog.modal::backdrop {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 24px;
+}
+
+.problem-head .ib {
+  margin: -7px -6px -7px 0;
 }
 
 .alert-head svg {

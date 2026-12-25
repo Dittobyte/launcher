@@ -7,12 +7,12 @@ import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
 import { gamePhase } from '../action.js';
 import {
-  availableTags, byLine, cardAction, cardSummary, detailsView, filterBrowseCards, installQuestion,
+  authorLine, availableTags, cardAction, cardSummary, detailsView, filterBrowseCards, installQuestion,
   nextVote, ratingState, reviewNotice, runsCode, scopeBadge, tagLabel,
 } from '../mods-model.js';
 import { store } from '../store.js';
 import {
-  button, confirm, errText, esc, icon, iconButton, progress, select, textField, toast,
+  button, confirm, errText, esc, icon, iconButton, problem, progress, select, textField, toast,
 } from '../ui/index.js';
 
 const REPORT_URL = 'https://github.com/Dittobyte/modtopia/issues/new';
@@ -112,37 +112,33 @@ export function render(host, ctx) {
     const parts = [];
     if (s.app?.readiness?.kind === 'mods') {
       const dis = !!s.task || s.starting;
-      parts.push(`<div class="alert-block warn" role="status">
-        <div class="alert-head">${icon('triangle-alert')}<h2>${esc(t('Set up again'))}</h2></div>
-        <p class="alert-detail selectable">${esc(fromBackend(s.app.readiness.detail))}</p>
-        <div class="acts">${button(t('Set up again'), {
+      parts.push(problem({
+        tone: 'warn',
+        title: t('Set up again'),
+        body: fromBackend(s.app.readiness.detail),
+        actions: button(t('Set up again'), {
           variant: 'sm',
           icon: 'wrench',
           disabled: dis,
           reason: dis ? (s.task?.label || t('One moment')) : '',
           attrs: { 'data-act': 'setup' },
-        })}</div>
-      </div>`);
+        }),
+      }));
     }
     if (coop) {
-      parts.push(`<div class="alert-block info" role="status">
-        <div class="alert-head">${icon('info')}<h2>${esc(t('Install and remove mods under Solo.'))}</h2></div>
-      </div>`);
+      parts.push(problem({ tone: 'info', body: t('Install and remove mods under Solo.') }));
     }
     if (gameActive(s)) {
-      parts.push(`<div class="alert-block info" role="status">
-        <div class="alert-head">${icon('info')}<h2>${esc(t('Close the game to change your mods.'))}</h2></div>
-      </div>`);
+      parts.push(problem({ tone: 'info', body: t('Close the game to change your mods.') }));
     } else if (!coop && !catalog?.offline && s.task) {
-      parts.push(`<div class="alert-block info" role="status">
-        <div class="alert-head">${icon('info')}<h2>${esc(s.task.label || t('One moment'))}</h2></div>
-      </div>`);
+      parts.push(problem({ tone: 'info', body: s.task.label || t('One moment') }));
     }
     if (catalog?.offline) {
-      parts.push(`<div class="alert-block warn" role="status">
-        <div class="alert-head">${icon('triangle-alert')}<h2>${esc(t('Offline'))}</h2></div>
-        <p class="alert-detail">${esc(t('The mod hub cannot be reached: this is the last list the launcher saw. Installing needs the hub.'))}</p>
-      </div>`);
+      parts.push(problem({
+        tone: 'warn',
+        title: t('Offline'),
+        body: t('The mod hub cannot be reached: this is the last list the launcher saw. Installing needs the hub.'),
+      }));
     }
     patchNode(bannersEl, parts.join(''));
   }
@@ -219,7 +215,7 @@ export function render(host, ctx) {
     const tagChips = c.soon ? [] : (c.tags || []).map((tag) => ({ text: tagLabel(tag), kind: '' }));
 
     const summary = cardSummary(c, 160);
-    const subLine = c.soon ? c.repo : byLine(c);
+    const subLine = c.soon ? c.repo : authorLine(c);
 
     const r = ratingState(c, ratings);
     const voteBtn = (vote, ic, n, label) => {
@@ -261,11 +257,13 @@ export function render(host, ctx) {
     }
 
     if (catalogError) {
-      patchNode(gridEl, `<div class="alert-block" role="alert">
-        <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Could not load mod list'))}</h2></div>
-        <p class="alert-detail selectable">${esc(catalogError)}</p>
-        <div class="acts">${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-act': 'refresh' } })}</div>
-      </div>`);
+      patchNode(gridEl, problem({
+        tone: 'danger',
+        icon: 'circle-x',
+        title: t('Could not load mod list'),
+        body: catalogError,
+        actions: button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-act': 'refresh' } }),
+      }));
       return;
     }
 

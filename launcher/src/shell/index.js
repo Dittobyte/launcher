@@ -72,6 +72,13 @@ export async function startShell() {
     screenCtrl?.refreshArt?.(store.state);
   });
 
+  // Track input modality: keep moving focus on navigation, but hide the focus ring when the last input was mouse/touch.
+  const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
+  document.addEventListener('pointerdown', () => document.body.classList.add('pointer-nav'), true);
+  document.addEventListener('keydown', (e) => {
+    if (!MODIFIER_KEYS.has(e.key)) document.body.classList.remove('pointer-nav');
+  }, true);
+
   // Global keyboard shortcuts (Escape goes back; arrow keys move across tab/segment/library rows)
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]')) return;

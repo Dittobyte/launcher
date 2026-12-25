@@ -1,5 +1,14 @@
 /* Marquee shell: top bar, game header (stage), game bar (ctl), page body, sub-page header, controller hint bar. */
 
+/* Keep programmatic focus moving (e.g. sub-page Back button), but show focus rings only after keyboard or controller input. */
+body.pointer-nav :focus-visible:not(input[type="text"], input[type="search"], input[type="password"], input[type="number"], input[type="datetime-local"], textarea),
+body.pointer-nav .select:focus-within,
+body.pointer-nav .toggle input:focus-visible + .track,
+body.pointer-nav .gr button:not([aria-checked="true"]):focus-visible .pv,
+body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
+  outline: none;
+}
+
 #app {
   height: 100%;
   display: flex;

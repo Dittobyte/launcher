@@ -185,6 +185,7 @@ function scroll(amount) {
 
 function setPadClass(doc, on) {
   doc.body?.classList.toggle('pad-nav', on);
+  if (on) doc.body?.classList.remove('pointer-nav');
 }
 
 function setPadActive(on) {

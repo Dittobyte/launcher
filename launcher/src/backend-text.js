@@ -30,6 +30,7 @@ const TEXTS = [
   msg('The game is running. Close it first, then update.'),
   msg('Setup is running. Wait for it to finish, then repair.'),
   msg('Setup is running. Pause it first, then update.'),
+  msg('The save editor has unsaved changes. Write or discard them first.'),
   msg('Setup is running. Pause it first.'),
   msg('An update is being installed. Wait for it to finish.'),
   msg('The shader files are being repacked. Wait for it to finish, or stop it in Settings.'),

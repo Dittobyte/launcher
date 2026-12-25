@@ -85,17 +85,17 @@ export function mountFind(router, { onBeforeOpen } = {}) {
   const shellActions = {
     async checkUpdates() {
       const games = getGames();
-      await Promise.allSettled(games.map((g) => g.checkUpdates?.()));
+      const results = await Promise.allSettled(games.map((g) => g.checkUpdates?.()));
+      const failed = results.find((r) => r.status === 'rejected');
       const updates = games.filter((g) => g.hasUpdate?.(store.state)).map((g) => g.name);
       const title = updates.length
         ? t('Updates available: {games}', { games: updates.join(', ') })
         : t('Everything is up to date');
-      toast(title, 'ok');
-      store.notifyActivity?.({
-        kind: 'update-check',
-        tone: 'ok',
-        title,
-      });
+      const tone = failed && !updates.length ? 'error' : 'ok';
+      const shown = tone === 'error' ? t('Could not check for updates') : title;
+      const detail = tone === 'error' ? errText(failed.reason) : '';
+      toast(detail ? `${shown}. ${detail}` : shown, tone);
+      store.notifyActivity?.({ kind: 'update-check', tone, title: shown, detail });
     },
     reportProblem() {
       api.openLink({ url: BUG_CHOOSE_URL }).catch((e) => toast(errText(e), 'error'));

@@ -18,6 +18,7 @@ import {
 import { planRecovery, previousBuildOf } from '../recover-model.js';
 import { getRecoveryEntry, reportProblem } from '../recover.js';
 import { isNotReadyOverview, isSetupRunning } from '../setup-model.js';
+import { RELEASES_PAGE_URL, checkErrorNotice, diskNewerNotice } from '../updates-model.js';
 import { store } from '../store.js';
 import { STABLE, channelOf, pickedOf } from '../version-model.js';
 import { dismissNotice, getNotices, onNoticesChange, renderNoticesHtml } from '../shell/notices.js';
@@ -170,7 +171,37 @@ function updateErrorBlock(s) {
     body: t('Your current version and saves were not changed. Try again in a moment.'),
     details: s.updateError || '',
     dismiss: { label: t('Dismiss'), attrs: { 'data-ov': 'dismiss-update-error' } },
-    actions: button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', disabled: !ok, reason: ok ? '' : t('One moment'), attrs: { 'data-ov': 'install-update' } }),
+    actions: [
+      button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', disabled: !ok, reason: ok ? '' : t('One moment'), attrs: { 'data-ov': 'install-update' } }),
+      button(t('Download it yourself'), { variant: 'quiet sm', icon: 'external-link', attrs: { 'data-ov': 'download-manual', 'data-url': RELEASES_PAGE_URL } }),
+    ].join(''),
+  });
+}
+
+function updateCheckErrorBlock(s) {
+  const notice = checkErrorNotice(s.updateCheck, { dismissedAt: s.updateCheckErrorDismissedAt });
+  if (!notice) return '';
+  const checking = s.updateCheck?.state === 'checking';
+  return problem({
+    tone: 'warn',
+    title: notice.title,
+    body: notice.reason,
+    dismiss: { label: t('Dismiss'), attrs: { 'data-ov': 'dismiss-check-error' } },
+    actions: [
+      button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', disabled: checking, reason: checking ? t('Checking') : '', attrs: { 'data-ov': 'retry-check' } }),
+      button(t('Download it yourself'), { variant: 'quiet sm', icon: 'external-link', attrs: { 'data-ov': 'download-manual', 'data-url': notice.url } }),
+    ].join(''),
+  });
+}
+
+function diskNewerBlock(s) {
+  const notice = diskNewerNotice(s.updateCheck);
+  if (!notice) return '';
+  return problem({
+    tone: 'warn',
+    title: notice.title,
+    body: notice.body,
+    actions: button(notice.actionLabel, { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-ov': 'restart-launcher' } }),
   });
 }
 
@@ -423,7 +454,9 @@ export function render(host, ctx) {
     const html = (crashed ? crashBlock(s.game, s, meta) : '')
       + backupErrorBlock(s, meta)
       + (s.playError ? playErrorBlock(s, meta) : '')
-      + (s.updateError ? updateErrorBlock(s) : '');
+      + (s.updateError ? updateErrorBlock(s) : '')
+      + diskNewerBlock(s)
+      + updateCheckErrorBlock(s);
     patchHtml(alertsEl, html);
   }
 
@@ -644,6 +677,18 @@ export function render(host, ctx) {
         return;
       case 'install-update':
         store.installUpdate();
+        return;
+      case 'retry-check':
+        store.checkUpdates({ manual: true });
+        return;
+      case 'dismiss-check-error':
+        store.dismissCheckError();
+        return;
+      case 'download-manual':
+        api.openLink({ url: actBtn.dataset.url || RELEASES_PAGE_URL }).catch((err) => toast(errText(err), 'error'));
+        return;
+      case 'restart-launcher':
+        store.restartLauncher();
         return;
       case 'refresh-news':
         store.refreshNews(true);

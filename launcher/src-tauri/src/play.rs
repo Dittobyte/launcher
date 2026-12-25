@@ -44,6 +44,7 @@ pub fn start(app: &AppHandle, dir: &Path, cfg: &Config, without_mods: bool, safe
             }
             Err(message) => set_status(&app, Status { state: GameState::Exited, crashed: true, message, ..Default::default() }),
         }
+        crate::update_schedule::on_game_closed(&app);
     });
     Ok(())
 }

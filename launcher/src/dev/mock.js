@@ -143,6 +143,10 @@ const SCENARIOS = {
     modUpdates: [{ name: 'Community Achievements', from: '1.1.0', to: '1.2.0' }],
     game: { state: 'exited', code: -1073741819, crashed: true, message: 'pkp.exe exited with code -1073741819 (0xC0000005).', files: [{ name: 'pkp_crash.txt', fresh: true }, { name: 'pkp.log', fresh: true }] },
   },
+  'update-check-error': { updateCheckState: 'error' },
+  'update-pending': { updateCheckState: 'pending' },
+  'update-disk-newer': { updateCheckState: 'disk-newer' },
+  'update-install-error': { update: NEXT, updateInstallFail: true },
 };
 
 const sc = { ...ready, ...SCENARIOS[scenario] };
@@ -717,7 +721,9 @@ function handle(cmd, args) {
     case 'setup_status': return structuredClone(setup);
     case 'game_status': return game;
     case 'get_releases': return { releases: sc.releases ?? (mockChannel === 'experimental' ? [{ ...release('v0.8.1-beta.2', 'Recompia 0.8.1-beta.2 (Testing)', '2026-11-12T12:00:00Z'), prerelease: true }, { ...release('v0.8.1-beta.1', 'Recompia 0.8.1-beta.1 (Testing)', '2026-11-10T12:00:00Z'), prerelease: true }, ...(sc.update ? [NEXT, ...RELEASES] : RELEASES)] : (sc.update ? [NEXT, ...RELEASES] : RELEASES)), update: sc.update && mockChannel !== 'testing' ? { tag: NEXT.tag, name: NEXT.name, url: NEXT.url, size: 148_000_000 } : null };   // Testing offers no update (update.rs Channel::offers_updates)
-    case 'install_update': return runUpdate(!!args?.playAfter);
+    case 'install_update':
+      if (sc.updateInstallFail) throw 'The launcher folder (C:/Program Files/Recompia) is not writable (Access is denied). Move the launcher to a writable folder or allow it in your antivirus. Nothing was changed.';
+      return runUpdate(!!args?.playAfter);
     case 'set_update_play_after': updatePlayAfter = !!args?.playAfter; return null;
     case 'cancel_update': return updateStop?.();
     case 'play': return runPlay();
@@ -1044,6 +1050,15 @@ function handle(cmd, args) {
     case 'crest_prepare': case 'crest_play': case 'crest_open_dir':
     case 'crest_settings': case 'crest_write_settings':
       return crestMock(cmd, args);
+    case 'update_check_status': return structuredClone(mockUpdateCheckState());
+    case 'check_updates': {
+      const next = mockRunUpdateCheck(args?.manual);
+      emit('update-check', structuredClone(next));
+      return structuredClone(next);
+    }
+    case 'reload_fresh_page': return false;
+    case 'take_preserved_storage': return null;
+    case 'restart_launcher': return null;
     default: {
       const crest = crestMock(cmd, args);   // Crest's commands (mock-crest.js, &c=<state>)
       if (crest !== undefined) return crest;
@@ -1051,6 +1066,63 @@ function handle(cmd, args) {
       throw `The mock has no command ${cmd}`;
     }
   }
+}
+
+const MOCK_RELEASES_URL = 'https://github.com/Dittobyte/Recompia/releases';
+let mockCheckAt = Math.floor(Date.now() / 1000) - 5 * 60;
+let mockUpdateCheck = null;
+
+function mockUpdateCheckState() {
+  if (mockUpdateCheck) return mockUpdateCheck;
+  const base = {
+    state: 'up_to_date',
+    last_checked_at: mockCheckAt,
+    last_ok_at: mockCheckAt,
+    update: null,
+    pending_tag: null,
+    error_kind: null,
+    error_message: null,
+    show_error: false,
+    consecutive_failures: 0,
+    next_check_at: mockCheckAt + 30 * 60,
+    releases_url: MOCK_RELEASES_URL,
+    disk_newer: false,
+  };
+  if (sc.updateCheckState === 'error' || scenario === 'offline') {
+    mockUpdateCheck = {
+      ...base,
+      state: 'error',
+      last_ok_at: mockCheckAt - 26 * 3600,
+      error_kind: scenario === 'offline' ? 'offline' : 'rate_limited',
+      error_message: scenario === 'offline' ? 'Could not reach GitHub.' : 'GitHub temporarily limited update checks from this connection.',
+      show_error: sc.updateCheckState === 'error',
+      consecutive_failures: 12,
+    };
+  } else if (sc.updateCheckState === 'pending') {
+    mockUpdateCheck = { ...base, state: 'pending', pending_tag: 'v0.7.1' };
+  } else if (sc.updateCheckState === 'disk-newer') {
+    mockUpdateCheck = { ...base, state: 'up_to_date', disk_newer: true };
+  } else if (sc.update) {
+    mockUpdateCheck = {
+      ...base,
+      state: 'available',
+      update: { tag: NEXT.tag, name: NEXT.name, url: NEXT.url, size: 148_000_000 },
+    };
+  } else {
+    mockUpdateCheck = base;
+  }
+  return mockUpdateCheck;
+}
+
+function mockRunUpdateCheck(manual) {
+  mockCheckAt = Math.floor(Date.now() / 1000);
+  const cur = mockUpdateCheckState();
+  if (sc.updateCheckState === 'error' || scenario === 'offline') {
+    mockUpdateCheck = { ...cur, last_checked_at: mockCheckAt, show_error: !!manual || cur.show_error };
+  } else {
+    mockUpdateCheck = { ...cur, last_checked_at: mockCheckAt, last_ok_at: mockCheckAt };
+  }
+  return mockUpdateCheck;
 }
 
 // Zonith (zonith.rs). &z=<state> picks its state:

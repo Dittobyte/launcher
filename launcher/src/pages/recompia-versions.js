@@ -10,6 +10,7 @@ import { actionLabel, forChannel, versionOf } from '../builds-model.js';
 import { EXPERIMENTAL, LATEST, STABLE, channelOf, channelOptions, pickKind, pickedOf, pickerNote } from '../version-model.js';
 import { formatDate, parseReleaseName, render as renderNote } from '../markdown.js';
 import { OVERVIEW_TAG, overviewEntry } from '../testing-log.js';
+import { RELEASES_PAGE_URL } from '../updates-model.js';
 import { button, errText, esc, icon, problem, progress, row, select, toast } from '../ui/index.js';
 import { askExperimental, confirmVersionInstall } from './recompia-versions-dialogs.js';
 
@@ -155,6 +156,7 @@ export function render(host, ctx) {
         title: t('The update did not finish'),
         body: t('Your current version and saves were not changed. Try again in a moment.'),
         details: s.updateError,
+        actions: button(t('Download it yourself'), { variant: 'quiet sm', icon: 'external-link', attrs: { 'data-url': RELEASES_PAGE_URL } }),
       }));
     } else {
       patchHtml(errorEl, '');

@@ -4,9 +4,10 @@ import { AUTO, LANGUAGES, savedLanguage, setLanguage, t } from '../i18n.js';
 import { store } from '../store.js';
 import { canUpdate } from '../action.js';
 import { REPORT_URL, updateStatusText } from '../launcher-settings-model.js';
+import { RELEASES_PAGE_URL, checkErrorNotice, diskNewerNotice } from '../updates-model.js';
 import { loadPicker, onPicker, onPickerChange, pickerChannel, pickerHtml, pickerVersion } from './version-picker.js';
 import { pickerNote } from '../version-model.js';
-import { button, errText, esc, patchHtml, row, select, toast, toggleSwitch } from '../ui/index.js';
+import { button, errText, esc, patchHtml, problem, row, select, toast, toggleSwitch } from '../ui/index.js';
 import { setReopenRoute } from '../shell/router.js';
 
 export function mountGeneral(host, ctx) {
@@ -37,12 +38,14 @@ export function mountGeneral(host, ctx) {
   </section>
   <section>
     <h2>${esc(t('Updates'))}</h2>
+    <div id="lg-updates-alerts"></div>
     <div class="rows" id="lg-updates-rows"></div>
   </section>`;
 
   const minBtn = host.querySelector('#launcher-minimize');
   const discordBtn = host.querySelector('#launcher-discord');
   const modsAutoBtn = host.querySelector('#launcher-mods-auto');
+  const updatesAlertsHost = host.querySelector('#lg-updates-alerts');
   const updatesHost = host.querySelector('#lg-updates-rows');
 
   function syncSwitches() {
@@ -62,24 +65,48 @@ export function mountGeneral(host, ctx) {
 
   function drawUpdates() {
     const s = store.state;
+    const chk = s.updateCheck;
+    const isChecking = checking || chk?.state === 'checking';
     const status = updateStatusText({
-      checking,
+      checking: isChecking,
       checked,
       update: s.news?.update ?? null,
       releases: s.news?.releases ?? [],
       version: s.app?.version ?? '',
+      check: chk,
     });
     const updBtns = [
       ...(canUpdate(s) ? [button(t('Update'), { variant: 'primary sm', icon: 'download', attrs: { 'data-lg': 'install-update' } })] : []),
-      button(t('Check for updates'), {
+      button(t('Check now'), {
         variant: 'sm',
         icon: 'refresh-cw',
-        busy: checking,
-        disabled: checking,
-        reason: checking ? t('Checking') : '',
+        busy: isChecking,
+        disabled: isChecking,
+        reason: isChecking ? t('Checking') : '',
         attrs: { 'data-lg': 'check-updates' },
       }),
     ].join('');
+
+    const errNotice = checkErrorNotice(chk);
+    const diskNotice = diskNewerNotice(chk);
+    const alertsHtml = [
+      diskNotice ? problem({
+        tone: 'warn',
+        title: diskNotice.title,
+        body: diskNotice.body,
+        actions: button(diskNotice.actionLabel, { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-lg': 'restart-launcher' } }),
+      }) : '',
+      errNotice ? problem({
+        tone: 'warn',
+        title: errNotice.title,
+        body: errNotice.reason,
+        actions: [
+          button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', disabled: isChecking, reason: isChecking ? t('Checking') : '', attrs: { 'data-lg': 'check-updates' } }),
+          button(t('Download it yourself'), { variant: 'quiet sm', icon: 'external-link', attrs: { 'data-lg': 'download-manual', 'data-url': errNotice.url } }),
+        ].join(''),
+      }) : '',
+    ].join('');
+    patchHtml(updatesAlertsHost, alertsHtml);
 
     const channel = pickerChannel();
     const note = pickerNote(channel, pickerVersion());
@@ -149,6 +176,7 @@ export function mountGeneral(host, ctx) {
         checking = true;
         drawUpdates();
         try {
+          await store.checkUpdates({ manual: true });
           await store.refreshNews(true);
           await loadPicker(true);
         } finally {
@@ -160,6 +188,12 @@ export function mountGeneral(host, ctx) {
       }
       case 'install-update':
         store.installUpdate();
+        return;
+      case 'restart-launcher':
+        store.restartLauncher();
+        return;
+      case 'download-manual':
+        api.openLink({ url: actBtn.dataset.url || RELEASES_PAGE_URL }).catch((err) => toast(errText(err), 'error'));
         return;
       case 'report':
         api.openLink({ url: REPORT_URL }).catch((err) => toast(errText(err), 'error'));
@@ -180,6 +214,10 @@ export function mountGeneral(host, ctx) {
     if (alive) drawUpdates();
   });
 
+  const ageTimer = setInterval(() => {
+    if (alive && store.state.updateCheck?.last_checked_at) drawUpdates();
+  }, 30_000);
+
   drawUpdates();
   api.getConfig()
     .then((c) => {
@@ -192,6 +230,7 @@ export function mountGeneral(host, ctx) {
 
   return () => {
     alive = false;
+    clearInterval(ageTimer);
     host.removeEventListener('change', onChange);
     host.removeEventListener('click', onClick);
     offPicker();

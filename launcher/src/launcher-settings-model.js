@@ -1,6 +1,7 @@
 // Pure logic for Launcher settings (General, Account, Steam, About): no DOM and no Tauri, so Node tests run it directly.
 import { num, t } from './i18n.js';
 import { needsPasskey, shown } from './cloud-signin-model.js';
+import { updateSummaryText } from './updates-model.js';
 
 export const LAUNCHER_SECTIONS = [
   { id: 'general', label: () => t('General') },
@@ -22,11 +23,8 @@ export function resolveSection(section) {
 }
 
 /** Detail line for the Launcher updates row in General. */
-export function updateStatusText({ checking = false, checked = false, update = null, releases = [], version = '' } = {}) {
-  if (checking) return t('Checking');
-  if (update?.tag) return t('Version {version} is available', { version: String(update.tag).replace(/^v/, '') });
-  if (checked) return releases?.length ? t('You have the latest version') : t('Could not reach GitHub');
-  return version ? t('Version {version}', { version }) : '';
+export function updateStatusText(opts = {}) {
+  return updateSummaryText(opts);
 }
 
 /**

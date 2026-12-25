@@ -23,6 +23,7 @@ import * as modsBrowse from '../pages/mods-browse.js';
 import * as saves from '../pages/recompia-saves.js';
 import * as settings from '../pages/recompia-settings.js';
 import * as versions from '../pages/recompia-versions.js';
+import { checkErrorReason } from '../updates-model.js';
 import * as achievements from '../pages/recompia-achievements.js';
 import * as saveEditor from '../pages/recompia-save-editor.js';
 import * as repair from '../pages/recompia-repair.js';
@@ -447,8 +448,10 @@ export const recompia = {
     return out;
   },
 
-  checkUpdates() {
-    return store.refreshNews(true);
+  async checkUpdates() {
+    const check = await store.checkUpdates({ manual: true });
+    await store.refreshNews(true);
+    if (check?.state === 'error') throw new Error(checkErrorReason(check));
   },
 
   async loadFindData(s) {

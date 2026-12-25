@@ -23,6 +23,9 @@ static ATTENTION_REQUESTED: AtomicBool = AtomicBool::new(false);
 /// Whether the save editor page currently holds unsaved edits (reported by the page via `"editor-dirty"`).
 static EDITOR_DIRTY: AtomicBool = AtomicBool::new(false);
 
+/// Why a restart must wait while the save editor holds unsaved edits.
+pub const EDITOR_UNSAVED: &str = "The save editor has unsaved changes. Write or discard them first.";
+
 pub fn set_editor_dirty(dirty: bool) {
     EDITOR_DIRTY.store(dirty, Ordering::SeqCst);
 }
@@ -360,6 +363,7 @@ pub fn on_event(window: &tauri::Window, event: &WindowEvent) {
             if ATTENTION_REQUESTED.swap(false, Ordering::SeqCst) {
                 let _ = window.request_user_attention(None);
             }
+            crate::update_schedule::on_focus(window.app_handle());
         }
         WindowEvent::CloseRequested { api, .. } => {
             if window.updates().applying() {
@@ -519,6 +523,16 @@ impl TaskbarProgress {
         self.ended = true;
         self.last = Some(TaskbarAction::ClearAndNotify);
         Some(TaskbarAction::ClearAndNotify)
+    }
+}
+
+/// Requests taskbar attention once when the window is not focused (cleared automatically on focus).
+pub fn notify_if_unfocused(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        if !w.is_focused().unwrap_or(false) {
+            ATTENTION_REQUESTED.store(true, Ordering::SeqCst);
+            let _ = w.request_user_attention(Some(UserAttentionType::Informational));
+        }
     }
 }
 

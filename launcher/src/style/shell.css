@@ -468,6 +468,13 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   margin-inline-start: -13px;
 }
 
+.subpage-head > .btn.quiet:first-child:focus-visible,
+.pad-nav .subpage-head > .btn.quiet:first-child:focus,
+.acts > .btn.quiet:first-child:focus-visible,
+.pad-nav .acts > .btn.quiet:first-child:focus {
+  outline-offset: 0;
+}
+
 .subpage-head h2 {
   font-size: 20px;
   font-weight: 700;

@@ -39,6 +39,12 @@ export function mountGameView(host, router) {
         leaving.push(off);
         return off;
       },
+      beforeLeave(fn) {
+        if (token !== navToken) return () => {};
+        const off = router.setLeaveGuard(fn);
+        leaving.push(off);
+        return off;
+      },
       openTab: (tabId) => router.openTab(tabId),
       openSubpage: (subId, params = {}) => router.openSubpage(subId, params),
       openLauncher: (section = '') => router.openLauncher(section),

@@ -59,6 +59,11 @@ pub fn downloading() -> bool {
     CREST.running() && !preparing()
 }
 
+/// Crest is running (started by the launcher).
+pub fn game_running() -> bool {
+    GAME.load(SeqCst)
+}
+
 fn forget_status() {
     *lock(&STATUS) = None;
 }

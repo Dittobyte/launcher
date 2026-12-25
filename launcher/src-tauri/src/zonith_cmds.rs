@@ -42,6 +42,11 @@ pub fn job_running() -> bool {
     S.busy.load(SeqCst)
 }
 
+/// Zonith is running (started by the launcher).
+pub fn game_running() -> bool {
+    S.game.load(SeqCst)
+}
+
 /// Why the launcher must not restart now (its own update, update_cmds.rs): a Zonith download would be cut off, and a Zonith game
 /// started by Play would no longer be known as running (Play twice, Set up under it). None when Zonith is idle.
 pub fn busy_reason() -> Option<&'static str> {

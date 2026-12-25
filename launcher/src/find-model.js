@@ -83,6 +83,7 @@ export function matchesQuery(query, haystacks, langCode = language) {
 }
 
 const KIND_PRIORITY = {
+  play: 6,
   game: 5,
   page: 4,
   setting: 3,
@@ -99,25 +100,28 @@ export function prepareEntry(entry, langCode = language) {
 
   const title = String(entry.title || '');
   const enTitle = String(entry.enTitle || englishFor(title, langCode) || '');
+  const gameName = String(entry.gameName || '');
   const sub = String(entry.subtitle || '');
   const enSub = String(entry.enSubtitle || englishFor(sub, langCode) || '');
   const kw = String(entry.keywords || '');
 
   const normTitle = normalizeText(title);
   const normEnTitle = normalizeText(enTitle);
+  const normGameName = normalizeText(gameName);
   const normSub = normalizeText(sub);
   const normEnSub = normalizeText(enSub);
   const normKw = normalizeText(kw);
 
   const titleWords = normTitle ? normTitle.split(' ') : [];
   const enTitleWords = normEnTitle ? normEnTitle.split(' ') : [];
-  const allText = [normTitle, normEnTitle, normSub, normEnSub, normKw].filter(Boolean).join(' ');
+  const allText = [normTitle, normEnTitle, normGameName, normSub, normEnSub, normKw].filter(Boolean).join(' ');
   const allWords = allText ? allText.split(' ') : [];
 
   const prep = {
     langCode,
     normTitle,
     normEnTitle,
+    normGameName,
     normSub,
     normEnSub,
     normKw,
@@ -150,7 +154,20 @@ export function scoreEntry(entry, tokens, rawNorm, { recentIndex = -1, langCode 
   }
 
   let score = 0;
-  if (p.normTitle === rawNorm) {
+  if (entry.kind === 'play' && p.normGameName) {
+    if (p.normTitle === rawNorm || (p.normEnTitle && p.normEnTitle === rawNorm)) {
+      score = 1060;
+    } else if (p.normGameName === rawNorm) {
+      score = 1050;
+    } else if (p.normTitle.startsWith(rawNorm) || (p.normEnTitle && p.normEnTitle.startsWith(rawNorm))) {
+      score = 920;
+    } else if (p.normGameName.startsWith(rawNorm)) {
+      score = 910;
+    }
+  }
+  if (score > 0) {
+    // Ready "Play <game>" already outranks its game entry.
+  } else if (p.normTitle === rawNorm) {
     score = 1000;
   } else if (p.normEnTitle && p.normEnTitle === rawNorm) {
     score = 960;
@@ -238,6 +255,11 @@ export function emptyStateGroups(entries, recentIds = [], { maxRecent = 8, maxSu
   const groups = [];
   if (recent.length) {
     groups.push({ id: 'recent', label: t('Recent'), items: recent });
+  }
+
+  const plays = entries.filter((e) => e.kind === 'play' && !used.has(e.id)).slice(0, maxSuggested);
+  if (plays.length) {
+    groups.push({ id: 'play', label: t('Play'), items: plays });
   }
 
   const games = entries.filter((e) => e.kind === 'game' && !used.has(e.id)).slice(0, maxSuggested);
@@ -339,6 +361,7 @@ export function launcherSettingsEntries(actions = {}) {
     item('language', secGen, '#launcher-language', t('Language'), 'Language', 'locale translation deutsch japanese english'),
     item('minimize', secGen, '#launcher-minimize', t('Minimise while playing'), 'Minimise while playing', 'minimize hide window'),
     item('discord', secGen, '#launcher-discord', t('Show on Discord while playing'), 'Show on Discord while playing', 'rich presence status'),
+    item('notify', secGen, '#launcher-notify', t('Notify when setup or an update finishes'), 'Notify when setup or an update finishes', 'notifications alert desktop background setup update'),
     item('mods-auto', secGen, '#launcher-mods-auto', t('Update mods by themselves'), 'Update mods by themselves', 'auto update mods hub'),
     item('updates', secGen, '[data-lg="check-updates"]', t('Launcher updates'), 'Launcher updates', 'check for updates version'),
     item('channel', secGen, '#version-channel', t('Update channel'), 'Update channel', 'stable experimental beta testing'),
@@ -409,11 +432,31 @@ export function launcherSettingsEntries(actions = {}) {
  * Builds the full Find index from registered game descriptors without knowing any game by name.
  * Each game supplies its own pages, settings, saves, mods and actions through `game.findEntries(state, extras)`.
  */
-export function buildFindEntries(games, state, { extras = {}, shellActions = {} } = {}) {
+export function buildFindEntries(games, state, { extras = {}, shellActions = {}, modeOf = null } = {}) {
   const entries = [];
 
   for (const g of games) {
-    const st = g.status ? g.status(state) : null;
+    const mode = typeof modeOf === 'function' ? modeOf(g.id) : null;
+    const st = g.status ? g.status(state, mode) : null;
+    const pri = typeof g.primary === 'function' ? g.primary(state, mode) : null;
+    if (pri?.play && !pri.disabled && !g.hasCrash?.(state)) {
+      const sub = pri.sublabel ? `${g.name} · ${pri.sublabel}` : (g.kind || t('Game'));
+      entries.push({
+        id: `play:${g.id}`,
+        kind: 'play',
+        gameId: g.id,
+        gameName: g.name,
+        title: t('Play {game}', { game: g.name }),
+        enTitle: `Play ${g.name}`,
+        subtitle: sub,
+        enSubtitle: pri.sublabel ? `${g.name} ${pri.sublabel}` : (g.kind || 'Game'),
+        keywords: `${g.name} play start launch`,
+        icon: 'play',
+        badge: t('Play'),
+        harmless: true,
+        run: (ctx) => (typeof ctx?.playGame === 'function' ? ctx.playGame(g.id) : pri.action?.(ctx)),
+      });
+    }
     entries.push({
       id: `game:${g.id}`,
       kind: 'game',

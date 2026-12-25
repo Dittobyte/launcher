@@ -11,7 +11,7 @@ import { button, errText, esc, patchHtml, problem, row, select, toast, toggleSwi
 import { setReopenRoute } from '../shell/router.js';
 
 export function mountGeneral(host, ctx) {
-  let cfg = { minimize_on_play: false, discord_presence: false, mods_auto_update: false };
+  let cfg = { minimize_on_play: false, discord_presence: false, notify_on_done: true, mods_auto_update: false };
   let checking = false;
   let checked = false;
   let saving = new Set();
@@ -30,6 +30,11 @@ export function mountGeneral(host, ctx) {
       ${row(t('Minimise while playing'), toggleSwitch('launcher-minimize', false, { label: t('Minimise while playing') }))}
       ${row(t('Show on Discord while playing'), toggleSwitch('launcher-discord', false, { label: t('Show on Discord while playing') }))}
       ${row(
+        t('Notify when setup or an update finishes'),
+        toggleSwitch('launcher-notify', true, { label: t('Notify when setup or an update finishes') }),
+        { detail: t('Shows a system notification when long work finishes or fails while the launcher is in the background.') },
+      )}
+      ${row(
         t('Update mods automatically'),
         toggleSwitch('launcher-mods-auto', false, { label: t('Update mods automatically') }),
         { detail: t('Once each time the launcher starts, from the mod hub. Mods you switched off stay off.') },
@@ -44,6 +49,7 @@ export function mountGeneral(host, ctx) {
 
   const minBtn = host.querySelector('#launcher-minimize');
   const discordBtn = host.querySelector('#launcher-discord');
+  const notifyBtn = host.querySelector('#launcher-notify');
   const modsAutoBtn = host.querySelector('#launcher-mods-auto');
   const updatesAlertsHost = host.querySelector('#lg-updates-alerts');
   const updatesHost = host.querySelector('#lg-updates-rows');
@@ -56,6 +62,10 @@ export function mountGeneral(host, ctx) {
     if (discordBtn) {
       discordBtn.setAttribute('aria-checked', cfg.discord_presence ? 'true' : 'false');
       discordBtn.disabled = saving.has('discord_presence');
+    }
+    if (notifyBtn) {
+      notifyBtn.setAttribute('aria-checked', cfg.notify_on_done !== false ? 'true' : 'false');
+      notifyBtn.disabled = saving.has('notify_on_done');
     }
     if (modsAutoBtn) {
       modsAutoBtn.setAttribute('aria-checked', cfg.mods_auto_update ? 'true' : 'false');
@@ -166,6 +176,7 @@ export function mountGeneral(host, ctx) {
       const next = sw.getAttribute('aria-checked') !== 'true';
       if (sw.id === 'launcher-minimize') return void saveToggle('minimize_on_play', next);
       if (sw.id === 'launcher-discord') return void saveToggle('discord_presence', next);
+      if (sw.id === 'launcher-notify') return void saveToggle('notify_on_done', next);
       if (sw.id === 'launcher-mods-auto') return void saveToggle('mods_auto_update', next);
     }
 

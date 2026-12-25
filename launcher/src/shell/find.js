@@ -80,6 +80,22 @@ export function mountFind(router, { onBeforeOpen } = {}) {
     openLauncher: (sec = '', params = {}) => router.openLauncher(sec, params),
     openLibrary: () => router.openLibrary({ restore: true }),
     setMode: (gameId, modeId) => router.setMode(gameId, modeId),
+    playGame: (id) => {
+      const g = getGames().find((x) => x.id === id);
+      if (!g) return;
+      const run = () => {
+        const fresh = g.primary?.(store.state, router.modeOf(id));
+        if (fresh?.play && !fresh.disabled) {
+          router.rememberLastGame?.(id);
+          fresh.action?.(navCtx);
+        }
+      };
+      if (typeof router.runBeforePlay === 'function') {
+        router.runBeforePlay().then((ok) => { if (ok) run(); });
+      } else {
+        run();
+      }
+    },
   };
 
   const shellActions = {
@@ -109,6 +125,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
     entries = buildFindEntries(getGames(), store.state, {
       extras: asyncExtras,
       shellActions,
+      modeOf: (id) => router.modeOf(id),
     });
   }
 

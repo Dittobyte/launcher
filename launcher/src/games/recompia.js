@@ -13,6 +13,7 @@ import { playTimeText } from '../play-time-model.js';
 import * as overview from '../pages/recompia-overview.js';
 import * as setup from '../pages/recompia-setup.js';
 import * as mods from '../pages/recompia-mods.js';
+import * as modsBrowse from '../pages/mods-browse.js';
 import * as saves from '../pages/recompia-saves.js';
 import * as settings from '../pages/recompia-settings.js';
 import * as versions from '../pages/recompia-versions.js';
@@ -288,6 +289,7 @@ export const recompia = {
   overview,
   pages: {
     mods: { title: t('Mods'), mod: mods },
+    'mods-browse': { title: t('Browse mods'), parentTab: 'mods', mod: modsBrowse },
     saves: { title: t('Saves'), mod: saves },
     settings: { title: t('Settings'), mod: settings },
     setup: { title: t('Choose your game files'), parentTab: 'overview', mod: setup },

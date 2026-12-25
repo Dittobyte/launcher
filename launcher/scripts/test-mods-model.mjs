@@ -1,5 +1,5 @@
 // Tests for the pure part of the Mods page (src/mods-model.js). Run: node launcher/scripts/test-mods-model.mjs
-import { allowQuestion, availableTags, badges, byLine, canMove, cardAction, cardSummary, detailsView, filterCardsByTag, hostsLine, installQuestion, isSlider, keptLine, lockAction, modScope, modsTabs, nativeLine, nextVote, openingTab, ratingState, runsCode, scopeBadge, settingValue, sizeText, tagLabel, unlockQuestion, updatedLine, warningLines } from '../src/mods-model.js';
+import { allowQuestion, availableTags, badges, byLine, canMove, cardAction, cardSummary, detailsView, filterBrowseCards, filterCardsByTag, hostsLine, installQuestion, isSlider, keptLine, lockAction, matchesBrowseQuery, modScope, modsTabs, nativeLine, nextVote, openingTab, ratingState, runsCode, scopeBadge, scopeSummary, settingValue, sizeText, tagLabel, unlockQuestion, updatedLine, updatesById, warningLines } from '../src/mods-model.js';
 import { joinProfile, pickJoinProfile } from '../src/join-profile.js';
 import { FIELDS, NATIVE_MODS, gameplayKeys, schemaKey } from '../src/settings-schema.js';
 
@@ -88,6 +88,25 @@ const cardsList = [
 check(availableTags(cardsList, ['time', 'weather', 'audio']).join() === 'time,weather,future_z', 'availableTags orders known first and excludes soon');
 check(filterCardsByTag(cardsList, 'time').map((x) => x.id).join() === 'b', 'filterCardsByTag');
 check(filterCardsByTag(cardsList, '').length === 3, 'filterCardsByTag empty shows all');
+
+// Browse search, sort, updates map and scope summary
+const browseSet = [
+  { ...card, key: 'k__a', id: 'a', name: 'Zeta Camera', tags: ['camera'], description: 'Zoom further out.', installed: '1.0.0', newer: false },
+  { ...card, key: 'k__b', id: 'b', name: 'Alpha Stacks', tags: ['gameplay', 'inventory'], description: 'Bigger bags.', installed: '1.0.0', newer: true },
+  { ...card, key: 'k__c', id: 'c', name: 'Beta Sounds', tags: ['audio'], description: 'Quieter steps.', installed: '', newer: false },
+  { ...card, key: 'k__s', id: '', name: 'weather', repo: 'a/weather', soon: true, available: false },
+];
+const browseRatings = { available: true, counts: { k__a: { up: 2, down: 1 }, k__b: { up: 10, down: 0 }, k__c: { up: 5, down: 1 } }, mine: {} };
+check(matchesBrowseQuery(browseSet[0], 'camera') && matchesBrowseQuery(browseSet[0], 'zoom') && !matchesBrowseQuery(browseSet[0], 'audio'), 'matchesBrowseQuery checks name, description and tags');
+check(filterBrowseCards(browseSet, { sort: 'popular', ratings: browseRatings }).map((x) => x.card.id).join() === 'b,c,a,', 'popular sorts by net votes with soon last');
+check(filterBrowseCards(browseSet, { sort: 'name' }).map((x) => x.card.id).join() === 'b,c,a,', 'name sorts alphabetically with soon last');
+check(filterBrowseCards(browseSet, { sort: 'updates' }).map((x) => x.card.id).join() === 'b,c,a,', 'updates puts update then install then installed then soon');
+check(filterBrowseCards(browseSet, { tag: 'inventory', query: 'bags' }).map((x) => x.index).join() === '1', 'combined tag and query filter preserves original index');
+const updMap = updatesById({ mods: browseSet });
+check(updMap.size === 1 && updMap.get('b')?.name === 'Alpha Stacks', 'updatesById indexes downloadable updates');
+check(scopeSummary('profiles', [], null).includes('Global defaults'), 'scopeSummary global');
+check(scopeSummary('profiles', [{ id: 'p2', name: 'Misty' }], 'p2').includes('Misty'), 'scopeSummary profile');
+check(scopeSummary('coop', [], null).includes('Solo'), 'scopeSummary coop');
 
 // locks (mods_lock.rs marks the list)
 check(lockAction({ lockable: true, locked: true }) === 'unlock' && lockAction({ lockable: true, locked: false }) === 'lock', 'a lockable row offers unlock or lock');

@@ -177,6 +177,12 @@ class FakeElement extends FakeNode {
   }
   removeAttribute(k) { this.attrs.delete(k); }
   hasAttribute(k) { return this.attrs.has(k); }
+  toggleAttribute(k, force) {
+    const on = force === undefined ? !this.hasAttribute(k) : !!force;
+    if (on) this.setAttribute(k, '');
+    else this.removeAttribute(k);
+    return on;
+  }
   matches(sel) { return matchSelector(this, sel); }
   closest(sel) { for (let n = this; n && n.nodeType === 1; n = n.parentNode) if (n.matches(sel)) return n; return null; }
   querySelectorAll(sel) {
@@ -570,6 +576,81 @@ store.patch({
   inputEl.dispatchEvent(new FakeEvent('input', { bubbles: true }));
   assert.ok(statusEl.textContent.includes('No matches'), `#22: announces No matches (got "${statusEl.textContent}")`);
   find.dispose();
+}
+
+// ==== #6: Failed update & Play failure show on Games card until next attempt ====
+{
+  const recompia = getGame('recompia');
+  const router = createRouter();
+  router.setMode('recompia', 'solo', { persist: false });
+  const libHost = fakeDocument.createElement('div');
+  body.appendChild(libHost);
+  const lib = mountLibrary(libHost, router, () => ({ state: store.state, openGame: () => {} }));
+
+  const prevNews = store.state.news;
+  store.patch({
+    news: { releases: [], update: { tag: 'v0.7.1', name: 'Recompia 0.7.1' } },
+    updateError: 'Connection reset by peer',
+    playError: null,
+  }, 'update');
+  lib.update(store.state);
+
+  const stErr = recompia.status(store.state, 'solo');
+  assert.equal(stErr.text, 'Update failed. Try again', '#6: status() shows Update failed. Try again');
+  assert.equal(stErr.tone, 'error', '#6: failed update uses error tone');
+  const cardStatus = libHost.querySelector('[data-card="recompia"] [data-card-status]');
+  assert.equal(cardStatus?.textContent, 'Update failed. Try again', '#6: Games card renders Update failed. Try again');
+  assert.equal(cardStatus?.classList.contains('err'), true, '#6: Games card status gets err class');
+  assert.ok(libHost.querySelector('[data-card-update="recompia"]'), '#6: Update button stays available to try again');
+
+  // Next attempt clears updateError -> card no longer shows failed status
+  store.patch({ updateError: null }, 'update');
+  lib.update(store.state);
+  assert.equal(recompia.status(store.state, 'solo').tone, 'update', '#6: clearing updateError restores Update status');
+
+  // Failed Play also shows on card until next Play
+  store.patch({ news: { releases: [], update: null }, playError: 'Could not launch pkp.exe' }, 'game');
+  lib.update(store.state);
+  assert.equal(recompia.status(store.state, 'solo').text, 'Could not start the game', '#6: playError shows on card');
+  assert.equal(recompia.status(store.state, 'solo').tone, 'error', '#6: playError uses error tone');
+  store.patch({ playError: null, news: prevNews }, 'game');
+
+  lib.dispose();
+  libHost.remove();
+}
+
+// ==== #7: Setup disk-full error offers "Install on another drive" ====
+{
+  const { plainSetupError } = await import('../src/setup-model.js');
+  const { mountSetupView } = await import('../src/pages/setup-view.js');
+  const err = plainSetupError('write failed: No space left on device (os error 112)');
+  assert.equal(err.kind, 'disk', '#7: plainSetupError classifies disk full as disk');
+
+  const prevApp = store.state.app;
+  const prevSetup = store.state.setup;
+  store.patch({
+    app: { version: '0.7.0', readiness: { kind: 'resume', detail: '' }, dump: { path: 'C:/Game', kind: 'base', version: '3.0.0' } },
+    setup: { progress: { state: 'error', message: 'write failed: No space left on device (os error 112)' } },
+  }, 'setup');
+
+  let openedSettings = null;
+  const setupHost = fakeDocument.createElement('div');
+  body.appendChild(setupHost);
+  const dispose = mountSetupView(setupHost, {
+    game: getGame('recompia'),
+    mode: 'solo',
+    openTab: (tab, params) => { openedSettings = { tab, params }; },
+  }, { mode: 'overview' });
+
+  const driveBtn = setupHost.querySelector('[data-setup-act="open-settings"]');
+  assert.ok(driveBtn, '#7: setup disk error renders Install on another drive button');
+  assert.equal(driveBtn.textContent.trim(), 'Install on another drive', '#7: button label matches disk check');
+  driveBtn.click();
+  assert.deepEqual(openedSettings, { tab: 'settings', params: { row: 'game_dir' } }, '#7: Install on another drive opens Settings > game_dir');
+
+  dispose();
+  setupHost.remove();
+  store.patch({ app: prevApp, setup: prevSetup }, 'setup');
 }
 
 console.log('r3 usability tests passed');

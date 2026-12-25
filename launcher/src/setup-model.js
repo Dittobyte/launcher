@@ -169,16 +169,20 @@ export function plainSetupError(message) {
   const raw = fromBackend(message) || '';
   const low = raw.toLowerCase();
   let summary = '';
+  let kind = 'other';
   if (/disk is full|no space left|os error 112|enospc/.test(low)) {
+    kind = 'disk';
     summary = t('Setup stopped because the drive ran out of free space. Free some space or move the game folder, then try again.');
   } else if (/access is denied|permission denied|os error 5|os error 13|read-only/.test(low)) {
+    kind = 'write';
     summary = t('Setup could not write to the game folder. Check antivirus or folder permissions, then try again.');
   } else if (/not found|cannot find|no such file|missing:/.test(low)) {
+    kind = 'missing';
     summary = t('A required setup file was missing or could not be read. Check the game folder and try again.');
   } else {
     summary = t('Setup stopped before it could finish. Try again, or open the setup log to see what happened.');
   }
-  return { summary, raw };
+  return { summary, raw, kind };
 }
 
 /** Sorts preflight checks so blocking failures come first, then warnings, then passing checks. */

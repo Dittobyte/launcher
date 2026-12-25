@@ -99,6 +99,7 @@ export const crest = {
     }
     if (c.running) return { text: t('Running'), tone: 'running' };
     if (this.hasCrash(s)) return { text: t('Stopped unexpectedly'), tone: 'error' };
+    if (s.crestPlayError) return { text: t('Could not start the game'), tone: 'error' };
     if (this.hasUpdate(s)) {
       const ver = c.latest?.tag ? versionOf(c.latest.tag) : '';
       return { text: ver ? `${t('Update')} ${ver}` : t('Update'), tone: 'update' };

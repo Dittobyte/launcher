@@ -17,6 +17,7 @@ import {
   plainSetupError,
   plainSetupProgress,
   playTestNoteText,
+  preflightFixFor,
   setupActionOf,
   setupHeading,
   setupStepLabels,
@@ -233,8 +234,12 @@ export function mountSetupView(host, ctx, opts = {}) {
 
       case 'error': {
         const err = plainSetupError(s.setup?.progress?.message);
+        const diskFix = err.kind === 'disk'
+          ? preflightFixFor({ id: 'disk', level: 'fail' }, { canOpenSettings: canOpenSettings() })
+          : null;
         const errActions = [
           `<span id="setup-primary-slot">${primaryButtonHtml(s, view, flow)}</span>`,
+          diskFix ? button(diskFix.label, { icon: diskFix.icon, attrs: { 'data-setup-act': diskFix.action } }) : '',
           button(t('Change game files'), { icon: 'folder-open', attrs: { 'data-setup-act': 'change' } }),
           button(t('Open setup log'), { icon: 'file-text', attrs: { 'data-setup-act': 'log' } }),
           s.app?.readiness?.kind === 'ready' ? button(t('Play'), { variant: 'quiet', icon: 'play', disabled: !!s.starting, reason: s.starting ? t('One moment') : '', attrs: { 'data-setup-act': 'play' } }) : '',

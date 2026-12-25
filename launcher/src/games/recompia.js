@@ -165,6 +165,8 @@ export const recompia = {
     if (phase === 'finishing') return { text: t('Finishing up'), tone: 'busy' };
     if (!s.app) return { text: s.loadError ? t('Not ready') : t('Loading'), tone: s.loadError ? 'error' : 'normal' };
     if (this.hasCrash(s)) return { text: t('Stopped unexpectedly'), tone: 'error' };
+    if (s.updateError) return { text: t('Update failed. Try again'), tone: 'error' };
+    if (s.playError) return { text: t('Could not start the game'), tone: 'error' };
     if (s.news?.update) {
       const ver = parseReleaseName(s.news.update.name, s.news.update.tag).version;
       return { text: `${t('Update')} ${ver}`, tone: 'update' };

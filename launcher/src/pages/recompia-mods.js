@@ -8,6 +8,7 @@ import { mountBuiltin } from './mods-builtin.js';
 export function render(host, ctx) {
   const coop = ctx?.mode === 'coop';
   const focusRowId = ctx?.params?.row || '';
+  const focusModId = ctx?.params?.mod || '';
   const initialScope = ctx?.params?.scope ?? null;
 
   host.innerHTML = `<div class="one mods-page">
@@ -15,7 +16,7 @@ export function render(host, ctx) {
     <div id="mods-builtin-host"></div>
   </div>`;
 
-  const installed = mountInstalled(host.querySelector('#mods-installed-host'), ctx, { coop, initialScope });
+  const installed = mountInstalled(host.querySelector('#mods-installed-host'), ctx, { coop, initialScope, focusModId });
   const builtin = mountBuiltin(host.querySelector('#mods-builtin-host'), ctx, { coop, focusRowId });
 
   return () => {

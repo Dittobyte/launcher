@@ -341,7 +341,7 @@ export const coopStore = {
       return false;
     }
     if (worldNeedsInit(targetDir, c)) {
-      toast(t('This fresh world needs one-time setup first. Click Set up fresh world above.'), 'error');
+      toast(t('This fresh world needs one-time setup first. Press Set up fresh world to begin.'), 'error');
       return false;
     }
     if (worldFitFor(targetDir, c) === 'newer') {
@@ -422,6 +422,15 @@ export const coopStore = {
   },
 
   async stopServer() {
+    if (!current().status?.running || isStopping()) return false;
+    const yes = await confirm({
+      title: t('Stop the world server?'),
+      body: t('Everyone currently playing in this world will be disconnected.'),
+      ok: t('Stop server'),
+      danger: true,
+      focusCancel: true,
+    });
+    if (!yes) return false;
     stopRequested = true;
     patch({ stopPending: true, joiningWhenReady: false, busy: true });
     try {

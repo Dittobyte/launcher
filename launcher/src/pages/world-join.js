@@ -11,18 +11,27 @@ import {
 } from './world-shared.js';
 import { coopStore } from './world-state.js';
 
+const emptyDraft = () => ({
+  mode: 'relay',
+  name: '',
+  address: '',
+  port: String(DEFAULT_PORT),
+  password: '',
+  relay: '',
+  server_id: '',
+});
+
+let joinDraft = emptyDraft();
+
+export function resetJoinDraft() {
+  joinDraft = emptyDraft();
+}
+
 export function render(host, ctx) {
   const stopPoll = coopStore.acquirePoll();
   let alive = true;
-  let form = {
-    mode: 'relay',
-    name: '',
-    address: '',
-    port: String(DEFAULT_PORT),
-    password: '',
-    relay: '',
-    server_id: '',
-  };
+  let added = false;
+  let form = { ...joinDraft };
   let renderedMode = '';
 
   host.innerHTML = `<div class="one">
@@ -37,7 +46,7 @@ export function render(host, ctx) {
         <div id="wj-mode-fields"></div>
         <div class="world-fld">
           <label for="wj-name">${esc(t('World name'))}</label>
-          ${textField('wj-name', '', t('Friends Island'))}
+          ${textField('wj-name', form.name, t('Friends Island'))}
         </div>
         <div id="wj-profile"></div>
         <div class="world-inline-err" id="wj-err" role="alert" hidden></div>
@@ -199,6 +208,11 @@ export function render(host, ctx) {
     }
   }
 
+  function syncDraft() {
+    readInputs();
+    joinDraft = { ...form };
+  }
+
   const onClick = async (e) => {
     if (handleCommonWorldClick(e.target, ctx, coopStore)) return;
 
@@ -206,6 +220,7 @@ export function render(host, ctx) {
     if (segBtn && !segBtn.disabled) {
       readInputs();
       form.mode = segBtn.dataset.value === 'direct' ? 'direct' : 'relay';
+      joinDraft = { ...form };
       errEl.hidden = true;
       renderModeFields(true);
       return;
@@ -219,6 +234,8 @@ export function render(host, ctx) {
     if (actBtn.dataset.wjAct === 'save') {
       try {
         await coopStore.saveFriend(entry);
+        added = true;
+        resetJoinDraft();
         toast(t('World added'), 'ok');
         ctx?.back?.();
       } catch (err) {
@@ -230,12 +247,18 @@ export function render(host, ctx) {
     if (actBtn.dataset.wjAct === 'join') {
       try {
         await coopStore.saveFriend(entry);
+        added = true;
+        resetJoinDraft();
         const ok = await coopStore.joinFriend(entry);
         if (ok && alive) ctx?.openSubpage?.('world-friend', { id: entry.id, name: entry.name });
       } catch (err) {
         toast(errText(err), 'error');
       }
     }
+  };
+
+  const onInput = () => {
+    syncDraft();
   };
 
   const onPaste = (e) => {
@@ -248,6 +271,7 @@ export function render(host, ctx) {
     form.server_id = share.server_id;
     if (share.relay) form.relay = share.relay;
     if (share.password) form.password = share.password;
+    joinDraft = { ...form };
     errEl.hidden = true;
     renderModeFields(true);
   };
@@ -257,6 +281,7 @@ export function render(host, ctx) {
   };
 
   host.addEventListener('click', onClick);
+  host.addEventListener('input', onInput);
   host.addEventListener('paste', onPaste);
   host.addEventListener('change', onChange);
 
@@ -265,10 +290,12 @@ export function render(host, ctx) {
   draw(ctx.state);
 
   return () => {
+    if (!added) syncDraft();
     alive = false;
     stopPoll();
     offStore?.();
     host.removeEventListener('click', onClick);
+    host.removeEventListener('input', onInput);
     host.removeEventListener('paste', onPaste);
     host.removeEventListener('change', onChange);
   };

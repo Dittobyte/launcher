@@ -12,6 +12,7 @@ import { offer300 } from './update-300.js';
 import { feedNativePad } from './gamepad-nav.js';
 import { productOf } from './games.js';
 import { fromReply, playable, updateAction } from './zonith-model.js';
+import { buildVersion, shouldReloadStalePage } from './updates-model.js';
 
 const subs = new Set();
 let autoFinishDone = false;   // `updated` is acted on once
@@ -104,6 +105,8 @@ export const store = {
     setup: null,          // setup_status
     game: null,           // game_status
     news: { releases: [], update: null },
+    updateCheck: null,    // update_check_status / "update-check" event from Rust scheduler
+    updateCheckErrorDismissedAt: 0,
     task: null,           // derived: { kind: 'setup'|'update'|'unpack'|'dlss', label, pct (null: unknown) } | null
     update: null,         // last update-progress while an update runs
     updateError: null,
@@ -149,6 +152,8 @@ export const store = {
       on('setup-status', onSetupEvent),
       on('launcher-notice', (p) => toast(recompiaSays(errText(p.message)))),   // launch.rs: something the launcher fixed or found on the way to Recompia's Play
       on('update-progress', (p) => set({ update: p }, 'update')),
+      on('update-check', (chk) => applyUpdateCheck(chk)),
+      on('zonith-update', () => store.refreshZonith(false)),
       on('dlss-progress', (p) => store.state.dlss && set({ dlss: p }, 'task')),
       on('save-edit-data-progress', (p) => set({ saveEditData: p }, 'saveedit')),
       on('unpack-progress', (p) => store.state.unpack && set({ unpack: p }, 'task')),
@@ -168,8 +173,13 @@ export const store = {
       on('tauri://drag-drop', (p) => set({ dragging: false, dropped: p.paths ?? [] }, 'drop')),
     ]);
     await store.refresh();
+    if (await reloadIfStalePage(store.state.app?.version)) return;
+    api.updateCheckStatus().then(applyUpdateCheck, () => {});
     store.refreshNews(false).then(() => store.refreshNews(true));
     store.refreshZonith(false).then(() => store.refreshZonith(true));
+    globalThis.window?.addEventListener?.('online', () => {
+      store.checkUpdates({ manual: false, reason: 'online' });
+    });
     api.padPoll().then(feedNativePad, () => {});   // a pad already connected before the first pad-state
     afterUpdate().catch((e) => console.error(e));
     afterProfileStart();
@@ -280,10 +290,38 @@ export const store = {
   async refreshNews(refresh = false) {
     try {
       const news = await api.getReleases({ refresh });
-      set({ news: { releases: news?.releases ?? [], update: news?.update ?? null } }, 'news');
+      const checkUpdate = store.state.updateCheck?.state === 'available' ? store.state.updateCheck.update : null;
+      set({ news: { releases: news?.releases ?? [], update: news?.update ?? checkUpdate ?? null } }, 'news');
     } catch (e) {
       console.warn('get_releases', e);
     }
+  },
+
+  /** Triggers Rust's single-flight update check (manual: true bypasses the 10-minute cooldown and surfaces failure immediately). */
+  async checkUpdates({ manual = false, reason = '' } = {}) {
+    try {
+      const chk = await api.checkUpdates({ manual, reason: reason || undefined });
+      applyUpdateCheck(chk);
+      return chk;
+    } catch (e) {
+      console.warn('check_updates', e);
+      return store.state.updateCheck;
+    }
+  },
+
+  /** Restarts into a newer launcher binary already installed on disk. */
+  async restartLauncher() {
+    try {
+      await api.restartLauncher();
+    } catch (e) {
+      toast(errText(e), 'error');
+    }
+  },
+
+  /** Dismisses the current failed-check notice on Overview until a newer failure arrives. */
+  dismissCheckError() {
+    const at = store.state.updateCheck?.last_checked_at || Date.now();
+    set({ updateCheckErrorDismissedAt: at }, 'news');
   },
 
   /** zonith_status. refresh=false serves the cache, true asks GitHub. A failure, or a reply a newer request overtook, keeps the last status. */
@@ -539,4 +577,52 @@ async function afterUpdate() {
   toast(t('Updated to {version}', { version: app.version }), 'ok');
   await questionsFree();
   if (needsFinish(store.state.app?.readiness?.kind)) store.startSetup();
+}
+
+/** Merges Rust's `UpdateCheckState` into store.state and keeps `news.update` in sync when a new release arrives in the background. */
+function applyUpdateCheck(chk) {
+  if (!chk) return;
+  const prevNews = store.state.news ?? { releases: [], update: null };
+  let nextUpdate = prevNews.update;
+  let fetchNotes = false;
+  if (chk.state === 'available' && chk.update) {
+    nextUpdate = chk.update;
+    fetchNotes = !prevNews.releases.some((r) => r.tag === chk.update.tag);
+  } else if (chk.state === 'up_to_date') {
+    nextUpdate = null;
+  }
+  const resetDismiss = chk.state === 'error' && chk.last_checked_at !== store.state.updateCheckErrorDismissedAt
+    ? { updateCheckErrorDismissedAt: 0 }
+    : {};
+  set({
+    updateCheck: chk,
+    news: { ...prevNews, update: nextUpdate },
+    ...resetDismiss,
+  }, 'news');
+  if (fetchNotes) store.refreshNews(true);
+}
+
+/** If the loaded frontend bundle was built for a different version than Rust, ask Rust to clear cache and reload once. */
+async function reloadIfStalePage(rustVersion) {
+  const pageVersion = buildVersion();
+  const isDevMock = typeof globalThis.window === 'undefined' || !globalThis.window.__TAURI_INTERNALS__;
+  const freshParam = typeof globalThis.location !== 'undefined'
+    && new URLSearchParams(globalThis.location.search || '').get('fresh') === '1';
+  if (!shouldReloadStalePage({ pageVersion, rustVersion, freshParam, isDevMock })) return false;
+  const storage = {};
+  try {
+    const ls = globalThis.localStorage;
+    if (ls) {
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i);
+        if (k !== null) storage[k] = ls.getItem(k) ?? '';
+      }
+    }
+  } catch { /* ignore */ }
+  try {
+    return !!(await api.reloadFreshPage({ buildVersion: pageVersion, storage }));
+  } catch (e) {
+    console.warn('reload_fresh_page', e);
+    return false;
+  }
 }

@@ -20,6 +20,11 @@ export const api = {
   installUpdate: () => invoke('install_update'),
   installVersion: (args) => invoke('install_version', args),   // { tag, channel, accepted }
   cancelUpdate: () => invoke('cancel_update'),
+  updateCheckStatus: () => invoke('update_check_status'),
+  checkUpdates: (args) => invoke('check_updates', args),   // { manual, reason }
+  reloadFreshPage: (args) => invoke('reload_fresh_page', args),   // { buildVersion, storage }
+  takePreservedStorage: () => invoke('take_preserved_storage'),
+  restartLauncher: () => invoke('restart_launcher'),
 
   // Opening links, files and folders
   openLink: (args) => invoke('open_link', args),   // { url }

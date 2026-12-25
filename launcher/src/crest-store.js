@@ -56,7 +56,12 @@ export const crestStore = {
     store.state.crestStarting = false;
     store.state.crestPlayError = null;
     const on = (event, fn) => listen(event, (ev) => fn(ev.payload)).catch((e) => console.error(event, e));
-    await Promise.all([on('crest-progress', onProgress), on('crest-prepare', onPrepare), on('crest-game', onGame)]);
+    await Promise.all([
+      on('crest-progress', onProgress),
+      on('crest-prepare', onPrepare),
+      on('crest-game', onGame),
+      on('crest-update', () => crestStore.refresh({ refresh: false })),
+    ]);
     await crestStore.refresh();
     await crestStore.refresh({ refresh: true });
   },

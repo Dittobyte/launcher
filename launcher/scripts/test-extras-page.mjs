@@ -279,12 +279,20 @@ docEl.parentNode = fakeDocument;
 fakeDocument.childNodes.push(docEl);
 
 let copiedText = '';
+let clipReadText = '';
 const fakeWindow = {
   document: fakeDocument,
   location: { href: 'http://localhost:5316/', search: '', pathname: '/', hash: '' },
   localStorage: fakeStorage,
   sessionStorage: fakeStorage,
-  navigator: { language: 'en-US', languages: ['en-US'], clipboard: { writeText: async (txt) => { copiedText = txt; } } },
+  navigator: {
+    language: 'en-US',
+    languages: ['en-US'],
+    clipboard: {
+      writeText: async (txt) => { copiedText = txt; },
+      readText: async () => clipReadText,
+    },
+  },
   crypto: webcrypto,
   CSS: { escape: (s) => String(s).replace(/([^\w-])/g, '\\$1') },
   matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
@@ -305,6 +313,7 @@ const { api } = await import('../src/api.js');
 const versions = await import('../src/pages/recompia-versions.js');
 const achievements = await import('../src/pages/recompia-achievements.js');
 const linkPlay = await import('../src/pages/recompia-link-play.js');
+const { encodeWorldInvite, parseInviteText } = await import('../src/invite-model.js');
 
 await store.start();
 
@@ -502,6 +511,24 @@ const makeCtx = () => {
   host.querySelector('#lp-run-relay').click();
   await tick(40);
   check(host.textContent.includes('198.51.100.23:47610') && !!host.querySelector('#lp-links'), 'link play host with relay shows public address and Links count');
+
+  // Copy invite on Link Play Internet host and Paste invite on Link Play
+  copiedText = '';
+  host.querySelector('[data-lp-act="copy-invite"]')?.click();
+  await tick(20);
+  const lpInv = parseInviteText(copiedText, { expect: 'linkplay' });
+  check(lpInv.ok && lpInv.invite.mode === 'relay' && lpInv.invite.address === '198.51.100.23:47610', 'link play Copy invite copies valid DITTO1 Link Play invite');
+
+  clipReadText = `Friend: join my town!\n${copiedText}`;
+  host.querySelector('[data-lp-act="paste-invite"]')?.click();
+  await tick(30);
+  check(host.querySelector('#lp-addr')?.value === '198.51.100.23:47610' && host.querySelector('#lp-through')?.getAttribute('aria-checked') === 'true', 'link play Paste invite fills Visit through relay');
+  check(host.querySelector('#lp-invite-status')?.textContent.includes('Invite filled in'), 'link play Paste invite shows what was understood');
+
+  clipReadText = encodeWorldInvite({ name: 'Demo', mode: 'relay', server_id: 'demo-1' }).text;
+  host.querySelector('[data-lp-act="paste-invite"]')?.click();
+  await tick(20);
+  check(host.querySelector('#lp-invite-status')?.textContent.includes('Join a world'), 'link play rejects Co-op world invite with clear message');
 
   // Switch to Visit and check Through a relay toggle
   host.querySelector('[data-seg="role"][data-value="visit"]').click();

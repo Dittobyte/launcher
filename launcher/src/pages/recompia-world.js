@@ -6,13 +6,15 @@ import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { FIELDS, makeSource, readField, writeField } from '../settings-schema.js';
 import { button, confirm, errText, esc, icon, row, segmented, select, textField, toast } from '../ui/index.js';
+import { encodeWorldInvite } from '../invite-model.js';
 import {
   DEFAULT_PORT, EXIT_STUCK, MAX_PLAYERS, MIN_PLAYERS, PUBLIC_WORLD_RELAY, newServerId, parseMaxPlayers, parsePort,
   worldFit,
 } from '../world-server-model.js';
 import {
   allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, folderName, formatBackupStamp,
-  formatBytes, handleCommonWorldClick, patchHtml, relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
+  formatBytes, handleCommonWorldClick, invitePasswordOptionHtml, patchHtml, relayFaultBannerHtml, saveFailsBannerHtml,
+  stoppedItselfBannerHtml,
 } from './world-shared.js';
 import { coopStore, isStopping, lastPlayTarget } from './world-state.js';
 
@@ -27,7 +29,18 @@ export function render(host, ctx) {
   let langProfile = '';
   let langBusy = false;
   let dirtyHost = false;
+  let includePassword = false;
+  let publicIp; // undefined = not asked yet, null = lookup failed
+  let askingPublicIp = false;
   const inFlight = new Set();
+
+  async function ensurePublicIp() {
+    if (publicIp !== undefined || askingPublicIp) return;
+    askingPublicIp = true;
+    publicIp = (await api.publicIp().catch(() => null)) ?? null;
+    askingPublicIp = false;
+    if (alive) draw(ctx.state);
+  }
 
   function trackWrite(promise) {
     const task = promise.then(() => true, (err) => {
@@ -314,6 +327,14 @@ export function render(host, ctx) {
     // Share block
     const isDirect = coop.host.mode === 'direct';
     const sid = coop.host.server_id || '';
+    const hasPw = Boolean(coop.host.password);
+    if (!hasPw && includePassword) includePassword = false;
+    if (isDirect) ensurePublicIp();
+    const directInviteReason = publicIp === null
+      ? t("Could not find this PC's public address.")
+      : !publicIp
+        ? t('Looking it up…')
+        : '';
     const shareHtml = !isDirect
       ? `<div class="world-share">
           <div class="world-share-id">
@@ -321,17 +342,22 @@ export function render(host, ctx) {
             <span class="world-code" id="w-share-code">${esc(sid || t('Enter a Server ID below'))}</span>
           </div>
           <div class="acts">
-            ${button(t('Copy ID'), { variant: 'sm', icon: 'copy', disabled: !sid, reason: sid ? '' : t('Enter a Server ID below'), attrs: { 'data-w-act': 'copy-sid' } })}
-            ${button(t('Copy details'), { variant: 'sm', icon: 'copy', disabled: !sid, reason: sid ? '' : t('Enter a Server ID below'), attrs: { 'data-w-act': 'copy-share' } })}
+            ${button(t('Copy invite'), { variant: 'sm', icon: 'copy', disabled: !sid, reason: sid ? '' : t('Enter a Server ID below'), attrs: { 'data-w-act': 'copy-invite' } })}
+            ${button(t('Copy ID'), { variant: 'quiet sm', icon: 'copy', disabled: !sid, reason: sid ? '' : t('Enter a Server ID below'), attrs: { 'data-w-act': 'copy-sid' } })}
           </div>
         </div>
-        <p class="world-lead">${esc(t('Friends open Co-op, choose Join a world, pick Relay, and enter this Server ID (plus your password if you set one).'))}</p>`
+        ${invitePasswordOptionHtml('w-invite-pw', includePassword, hasPw)}
+        <p class="world-lead">${esc(t('Send the invite to friends. They paste it into Co-op, Join a world. A bare Server ID still works too.'))}</p>`
       : `<div class="prob prob-warn" role="status">
           ${icon('triangle-alert')}
           <h2>${esc(t('Direct connect (UDP port {port})', { port: coop.host.port }))}</h2>
           <p>${esc(t('Forward UDP port {port} on your router so friends can reach your PC, or switch back to Relay for zero setup.', { port: coop.host.port }))}</p>
-          <div class="acts">${button(t('Copy port'), { variant: 'sm', icon: 'copy', attrs: { 'data-w-act': 'copy-share' } })}</div>
-        </div>`;
+          <div class="acts">
+            ${button(t('Copy invite'), { variant: 'sm', icon: 'copy', disabled: !publicIp, reason: directInviteReason, attrs: { 'data-w-act': 'copy-invite' } })}
+            ${button(publicIp ? t('Copy address') : t('Copy port'), { variant: 'quiet sm', icon: 'copy', attrs: { 'data-w-act': 'copy-share' } })}
+          </div>
+        </div>
+        ${invitePasswordOptionHtml('w-invite-pw', includePassword, hasPw)}`;
     patchHtml(shareEl, shareHtml);
 
     // Main actions row (one main action per screen: omit page Play/Join when the bar already starts this world)
@@ -584,6 +610,27 @@ export function render(host, ctx) {
         if (runDir) ctx?.openSubpage?.('world', { path: runDir, name: folderName(runDir) });
         return;
       }
+      case 'copy-invite': {
+        const h = readHostInputs();
+        const world = resolveWorld(coopStore.state);
+        const enc = encodeWorldInvite({
+          name: world?.name || worldName,
+          mode: h.mode,
+          server_id: h.server_id,
+          address: publicIp || '',
+          port: h.port,
+          relay: h.relay,
+          game: world?.game || coopStore.state.game || '',
+          password: h.password,
+          includePassword,
+        });
+        if (!enc.ok) {
+          toast(t('Could not create invite. Check the Server ID and settings below.'), 'error');
+          return;
+        }
+        await copyWithFeedback(actBtn, enc.text, enc.includesPassword ? t('Invite copied (includes password)') : t('Invite copied'));
+        return;
+      }
       case 'copy-sid': {
         const h = readHostInputs();
         await copyWithFeedback(actBtn, h.server_id, t('Server ID copied'));
@@ -591,14 +638,10 @@ export function render(host, ctx) {
       }
       case 'copy-share': {
         const h = readHostInputs();
-        const lines = h.mode === 'direct'
-          ? [`Port: ${h.port}`, ...(h.password ? [`Password: ${h.password}`] : [])]
-          : [
-              `Server ID: ${h.server_id}`,
-              ...(h.relay && h.relay !== PUBLIC_WORLD_RELAY ? [`Relay: ${h.relay}`] : []),
-              ...(h.password ? [`Password: ${h.password}`] : []),
-            ];
-        await copyWithFeedback(actBtn, lines.join('\n'), t('Connection details copied'));
+        const text = h.mode === 'direct'
+          ? (publicIp ? `${publicIp}:${h.port}` : `Port: ${h.port}`)
+          : h.server_id;
+        await copyWithFeedback(actBtn, text, t('Connection details copied'));
         return;
       }
       case 'regen-sid': {
@@ -650,10 +693,18 @@ export function render(host, ctx) {
       const codeEl = host.querySelector('#w-share-code');
       if (codeEl) codeEl.textContent = sid || t('Enter a Server ID below');
     }
+    if (e.target.id === 'ws-password') {
+      coopStore.setHostFields({ password: e.target.value });
+    }
   };
 
   const onChange = async (e) => {
     const id = e.target.id;
+    if (id === 'w-invite-pw') {
+      includePassword = Boolean(e.target.checked);
+      draw(ctx.state);
+      return;
+    }
     if (id === 'w-join-profile') {
       coopStore.setJoinProfile(e.target.value);
       loadLanguage(coopStore.state.profiles.length > 1 ? e.target.value : '');

@@ -172,6 +172,8 @@ class FakeElement extends FakeNode {
   set hidden(v) { if (v) this.setAttribute('hidden', ''); else this.removeAttribute('hidden'); }
   get disabled() { return this.hasAttribute('disabled'); }
   set disabled(v) { if (v) this.setAttribute('disabled', ''); else this.removeAttribute('disabled'); }
+  get checked() { return this.hasAttribute('checked'); }
+  set checked(v) { if (v) this.setAttribute('checked', ''); else this.removeAttribute('checked'); }
   get value() {
     if (this._value !== undefined) return this._value;
     if (this.tagName === 'SELECT') { const o = this.querySelector('option[selected]') || this.querySelector('option'); return o ? (o.getAttribute('value') ?? o.textContent) : ''; }
@@ -224,11 +226,21 @@ const fakeDocument = Object.assign(new FakeNode(9), {
 });
 docEl.parentNode = fakeDocument;
 fakeDocument.childNodes.push(docEl);
+let clipWritten = '';
+let clipToRead = '';
+let clipReadCount = 0;
 const fakeWindow = {
   document: fakeDocument,
   location: { href: 'http://localhost:5315/', search: '', pathname: '/', hash: '', origin: 'http://localhost:5315' },
   localStorage: fakeStorage, sessionStorage: fakeStorage,
-  navigator: { language: 'en-US', languages: ['en-US'], clipboard: { writeText: async () => {} } },
+  navigator: {
+    language: 'en-US',
+    languages: ['en-US'],
+    clipboard: {
+      writeText: async (text) => { clipWritten = String(text ?? ''); },
+      readText: async () => { clipReadCount += 1; return clipToRead; },
+    },
+  },
   crypto: webcrypto,
   matchMedia: () => ({ matches: false, addEventListener() {} }),
   HTMLElement: FakeElement, Node: FakeNode, Event: FakeEvent,
@@ -248,6 +260,7 @@ const friendMod = await import('../src/pages/world-friend.js');
 const newMod = await import('../src/pages/world-new.js');
 const joinMod = await import('../src/pages/world-join.js');
 const shared = await import('../src/pages/world-shared.js');
+const { encodeLinkPlayInvite, encodeWorldInvite, parseInviteText } = await import('../src/invite-model.js');
 const { formatWhen } = await import('../src/saves-model.js');
 
 await store.start();
@@ -351,7 +364,32 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   check(host.textContent.includes('World backups') && host.textContent.includes('2'), 'World page shows backups count');
   check(host.textContent.includes(expectedStamp) && !host.textContent.includes('2026-11-08 14:30:00'), 'World page formats backup date with shared formatter (V24)');
   check(host.querySelector('#w-settings-sec')?.textContent.includes('For all your worlds'), 'World page labels Server settings block "For all your worlds" (E5)');
-  check(Boolean(host.querySelector('.world-share .acts [data-w-act="copy-sid"]')) && Boolean(host.querySelector('.world-share .acts [data-w-act="copy-share"]')), 'World page groups Copy ID and Copy details inside one .acts (V12)');
+  check(Boolean(host.querySelector('.world-share .acts [data-w-act="copy-invite"]')) && Boolean(host.querySelector('.world-share .acts [data-w-act="copy-sid"]')), 'World page groups Copy invite and quiet Copy ID inside one .acts');
+
+  // Copy invite: includes world name, mode, server ID, game version, and omits password unless ticked
+  const pwInput = host.querySelector('#ws-password');
+  pwInput.value = 'hidden-pass';
+  pwInput.dispatchEvent(new FakeEvent('input', { bubbles: true }));
+  await tick(20);
+  check(Boolean(host.querySelector('#w-invite-pw')) && !host.querySelector('#w-invite-pw').checked, 'Include the password checkbox appears unchecked when password is set');
+  clipWritten = '';
+  host.querySelector('[data-w-act="copy-invite"]')?.click();
+  await tick(20);
+  const parsedNoPw = parseInviteText(clipWritten, { expect: 'world' });
+  check(parsedNoPw.ok && parsedNoPw.invite.name === 'Demo World' && parsedNoPw.invite.server_id === store.state.coop.host.server_id && parsedNoPw.invite.game === '3.0.0' && !parsedNoPw.invite.hasPassword, 'Own world Copy invite carries world details without password by default');
+  const pwCb = host.querySelector('#w-invite-pw');
+  pwCb.checked = true;
+  pwCb.dispatchEvent(new FakeEvent('change', { bubbles: true }));
+  await tick(20);
+  check(host.textContent.includes('Anyone with this invite text can join'), 'Ticking Include the password warns plainly that anyone with the text can join');
+  clipWritten = '';
+  host.querySelector('[data-w-act="copy-invite"]')?.click();
+  await tick(20);
+  const parsedWithPw = parseInviteText(clipWritten, { expect: 'world' });
+  check(parsedWithPw.ok && parsedWithPw.invite.password === 'hidden-pass', 'Own world Copy invite includes password when explicitly ticked');
+  pwInput.value = '';
+  pwInput.dispatchEvent(new FakeEvent('input', { bubbles: true }));
+  await tick(20);
 
   // E6: New ID confirms before changing Server ID (cancel keeps old ID, confirm generates new ID)
   const oldSid = store.state.coop.host.server_id;
@@ -501,6 +539,14 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   check(host.querySelector('#wf-relay').value === 'relay.example:47621', 'Pasting Copy details fills Relay');
   check(host.querySelector('#wf-pass').value === 'birch', 'Pasting Copy details fills Password');
 
+  // Friend world Copy invite omits password unless Include the password is ticked
+  check(Boolean(host.querySelector('[data-wf-act="copy-invite"]')) && Boolean(host.querySelector('#wf-invite-pw-cb')), 'Friend page offers Copy invite and opt-in password checkbox');
+  clipWritten = '';
+  host.querySelector('[data-wf-act="copy-invite"]')?.click();
+  await tick(20);
+  const friendInv = parseInviteText(clipWritten, { expect: 'world' });
+  check(friendInv.ok && friendInv.invite.server_id === 'pine-cove-99' && !friendInv.invite.hasPassword, 'Friend world Copy invite omits password by default');
+
   // U14: leaving while dirty asks before discarding edits
   const guardP1 = helper.leaveGuard();
   await tick(10);
@@ -551,13 +597,78 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   host.remove();
 }
 
-// 7. Join a world: validation, draft kept across Escape/unmount (E22), mode switch, add saved world
+// 7. Join a world: invites (Paste invite, paste anywhere, version warning, errors, no auto-join, no unprompted clipboard read),
+// validation, draft kept across Escape/unmount (E22), mode switch, add saved world
 {
   const host = fakeDocument.createElement('div');
   bodyEl.appendChild(host);
   const { ctx, nav, cleanup } = makeCtx({ subpage: 'world-join' });
+  const readsBefore = clipReadCount;
+  const origJoinApi = api.worldServerJoin;
+  let joinApiCalls = 0;
+  api.worldServerJoin = async (...args) => { joinApiCalls += 1; return origJoinApi(...args); };
   let dispose = joinMod.render(host, ctx);
   await tick();
+
+  // Nothing reads the clipboard without a press or paste
+  check(clipReadCount === readsBefore, 'Join page never reads clipboard on mount');
+
+  // Paste invite button fills fields from chat-wrapped invite, shows summary + version mismatch warning, never auto-joins
+  const oldVerEnc = encodeWorldInvite({
+    name: '<Coral> Cove',
+    mode: 'relay',
+    server_id: 'coral-cove-88',
+    relay: 'relay.coral.example:47621',
+    game: '2.0.1a',
+    password: 'shell',
+    includePassword: true,
+  });
+  clipToRead = `Alex: join us!\n"${oldVerEnc.text}"\nsee ya`;
+  host.querySelector('[data-wj-act="paste-invite"]')?.click();
+  await tick(20);
+  check(clipReadCount === readsBefore + 1, 'Paste invite reads clipboard on button press');
+  check(host.querySelector('#wj-name').value === '<Coral> Cove', 'Paste invite fills world name');
+  check(host.querySelector('#wj-sid').value === 'coral-cove-88', 'Paste invite fills Server ID');
+  check(host.querySelector('#wj-relay').value === 'relay.coral.example:47621', 'Paste invite fills custom relay');
+  check(host.querySelector('#wj-pass').value === 'shell', 'Paste invite fills included password');
+  check(host.querySelector('#wj-invite-status').textContent.includes('Invite filled in') && host.querySelector('#wj-invite-status').textContent.includes('<Coral> Cove') && !host.querySelector('#wj-invite-status coral'), 'Paste invite shows escaped summary of what was understood');
+  check(host.querySelector('#wj-ver-warn').textContent.includes('Different game version') && host.querySelector('#wj-ver-warn').textContent.includes('2.0.1a'), 'Join page warns before joining when invite needs another game version');
+  check(joinApiCalls === 0, 'Pasting an invite never joins by itself');
+
+  // Pasting anywhere in the form (e.g. while focused on World name) switches to Direct mode and fills fields
+  const directEnc = encodeWorldInvite({
+    name: 'Direct Reef',
+    mode: 'direct',
+    address: '198.51.100.77',
+    port: 47710,
+    game: '3.0.0',
+  });
+  host.querySelector('#wj-name').dispatchEvent(new FakeEvent('paste', {
+    bubbles: true,
+    clipboardData: { getData: () => `here is the direct invite: ${directEnc.token}` },
+  }));
+  await tick(20);
+  check(host.querySelector('#wj-addr')?.value === '198.51.100.77' && host.querySelector('#wj-port')?.value === '47710', 'Pasting Direct invite anywhere in form switches mode and fills address & port');
+  check(!host.querySelector('#wj-ver-warn').textContent.includes('Different game version'), 'Matching game version clears mismatch warning');
+
+  // Newer version & Link Play invites give clear errors without overwriting form values
+  clipToRead = 'DITTO2:eyJraW5kIjoid29ybGQifQ';
+  host.querySelector('[data-wj-act="paste-invite"]')?.click();
+  await tick(20);
+  check(host.querySelector('#wj-invite-status').textContent.includes('newer launcher'), 'Newer invite version shows clear error');
+  check(host.querySelector('#wj-addr')?.value === '198.51.100.77', 'Failed invite does not clobber existing fields');
+
+  clipToRead = encodeLinkPlayInvite({ mode: 'relay', address: '198.51.100.23:47610' }).text;
+  host.querySelector('[data-wj-act="paste-invite"]')?.click();
+  await tick(20);
+  check(host.querySelector('#wj-invite-status').textContent.includes('Link Play'), 'Link Play invite in Join a world directs player to Link Play');
+
+  // Reset form to test empty validation & E22 draft behavior
+  dispose?.();
+  joinMod.resetJoinDraft();
+  dispose = joinMod.render(host, ctx);
+  await tick();
+  api.worldServerJoin = origJoinApi;
 
   // Empty Server ID -> inline error
   host.querySelector('[data-wj-act="save"]')?.click();

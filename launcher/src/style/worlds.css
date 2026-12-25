@@ -142,6 +142,93 @@
   margin-top: 2px;
 }
 
+/* Invite paste bar, opt-in password checkbox, and parsed-invite summary */
+.world-invite-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+
+.world-invite-hint {
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.world-invite-pw {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  max-width: 520px;
+}
+
+.world-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--target-min);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  cursor: pointer;
+  width: fit-content;
+}
+
+.world-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--acc);
+  cursor: pointer;
+}
+
+.world-check span {
+  font-size: var(--text-body);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.world-invite-pw-note {
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.4;
+}
+
+.world-invite-pw-note.warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.world-invite-status {
+  margin-top: 12px;
+  max-width: 560px;
+}
+
+.world-invite-dl {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.world-invite-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+
+.world-invite-row dt {
+  color: var(--dim);
+  min-width: 128px;
+}
+
+.world-invite-row dd {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 /* Stacked form fields (matches .fld / .inp in Marquee design) */
 .world-form {
   display: grid;

@@ -7,7 +7,8 @@ import { saveLogs } from '../log-bundle.js';
 import { REPORT_URL } from '../settings-schema.js';
 import { formatWhen } from '../saves-model.js';
 import { store } from '../store.js';
-import { button, confirm, errText, esc, icon, progress, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, problem, progress, toast } from '../ui/index.js';
+import { inviteSummaryItems, inviteVersionMismatch } from '../invite-model.js';
 import { EXIT_STUCK, MAX_PLAYERS, isDisplayFailure } from '../world-server-model.js';
 
 export function formatBytes(b) {
@@ -143,6 +144,67 @@ export async function copyWithFeedback(btn, text, okMsg) {
   } catch {
     toast(t('Could not copy to clipboard'), 'error');
   }
+}
+
+/** Reads plain text from the clipboard. Only call directly from a user button press. */
+export async function readClipboardText() {
+  if (!navigator.clipboard?.readText) {
+    return { ok: false, error: t('Could not read the clipboard. Paste with Ctrl+V into the form instead.') };
+  }
+  try {
+    const text = await navigator.clipboard.readText();
+    return { ok: true, text: String(text ?? '') };
+  } catch {
+    return { ok: false, error: t('Could not read the clipboard. Paste with Ctrl+V into the form instead.') };
+  }
+}
+
+/** Opt-in checkbox to include a world password in a copied invite, with a plain warning. */
+export function invitePasswordOptionHtml(id, checked, hasPassword) {
+  if (!hasPassword) return '';
+  const note = checked
+    ? t('Anyone with this invite text can join without typing the password.')
+    : t('The password is not included in the invite.');
+  return `<div class="world-invite-pw">
+    <label class="world-check">
+      <input type="checkbox" id="${esc(id)}"${checked ? ' checked' : ''} />
+      <span>${esc(t('Include the password'))}</span>
+    </label>
+    <small class="world-invite-pw-note${checked ? ' warn' : ''}">${esc(note)}</small>
+  </div>`;
+}
+
+/** Summary of what was understood from a pasted invite, or a clear error block when reading failed. */
+export function inviteFeedbackHtml(state) {
+  if (!state) return '';
+  if (!state.ok) {
+    return problem({
+      tone: 'danger',
+      title: t('Could not read invite'),
+      body: state.error,
+      cls: 'world-invite-status',
+    });
+  }
+  const items = inviteSummaryItems(state.invite);
+  const list = items.map((item) => `<div class="world-invite-row"><dt>${esc(item.label)}</dt><dd${item.mono ? ' class="mono"' : ''}>${esc(item.value)}</dd></div>`).join('');
+  return problem({
+    tone: 'ok',
+    title: t('Invite filled in'),
+    bodyHtml: `<dl class="world-invite-dl">${list}</dl>`,
+    cls: 'world-invite-status',
+  });
+}
+
+/** Warning shown before joining when an invite names a different game version than this PC's co-op programs. */
+export function inviteVersionBannerHtml(inviteGame, localGame) {
+  const mm = inviteVersionMismatch(inviteGame, localGame);
+  if (!mm) return '';
+  return problem({
+    tone: 'warn',
+    title: t('Different game version'),
+    body: t('The world plays game version {world}, yours is {own}. All players need the same game version.', { world: mm.world, own: mm.own }),
+    cls: 'world-invite-status',
+  });
 }
 
 /** Impossible-to-miss warning whenever the running server cannot save its world. */

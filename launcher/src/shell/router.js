@@ -6,7 +6,7 @@ import { store } from '../store.js';
 const scrollMemory = new Map();   // routeKey -> scrollTop
 const focusMemory = new Map();    // routeKey -> CSS selector to restore focus
 
-export function routeKey(r) {
+function routeKey(r) {
   if (r.view === 'library') return 'library';
   if (r.view === 'launcher') return 'launcher';
   const sub = r.subpage ? `:${r.subpage.id}` : '';

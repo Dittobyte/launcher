@@ -103,7 +103,7 @@ export const SETTINGS_PLACES = {
 };
 
 /** Map of every schema row id -> schema row object from SECTIONS. */
-export function schemaRowMap() {
+function schemaRowMap() {
   const map = new Map();
   for (const sec of SECTIONS) {
     for (const grp of sec.groups) {
@@ -136,7 +136,7 @@ export function recompiaGroups() {
 const RESOLVED_GROUPS = recompiaGroups();
 
 /** Built-in extras (Mods > Built in) paired with their descriptive notes for Settings search. */
-export function builtInExtraRows() {
+function builtInExtraRows() {
   const rows = NATIVE_MODS.groups.flatMap((g) => g.rows);
   const out = [];
   for (let i = 0; i < rows.length; i++) {

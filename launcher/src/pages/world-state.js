@@ -138,13 +138,13 @@ export function isStopping(coop = current()) {
   return Boolean(coop.status?.running && (coop.stopPending || coop.status?.stopping));
 }
 
-export function worldNeedsInit(worldDir, coop = current()) {
+function worldNeedsInit(worldDir, coop = current()) {
   if (!worldDir) return false;
   const match = (coop.worlds ?? []).find((w) => w.path === worldDir);
   return Boolean(match && !match.has_save);
 }
 
-export function worldFitFor(worldDir, coop = current()) {
+function worldFitFor(worldDir, coop = current()) {
   const match = (coop.worlds ?? []).find((w) => w.path === worldDir);
   return worldFit(match?.game, coop.game);
 }

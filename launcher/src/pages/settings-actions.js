@@ -12,7 +12,7 @@ const SLIDER_WAIT_MS = 250;
 const TEXT_WAIT_MS = 600;
 const OPEN_DIR = { save: () => api.openSaveDir(), game: () => api.openGameDir() };
 
-export function fieldOfTarget(el) {
+function fieldOfTarget(el) {
   const raw = el.dataset?.toggle || el.dataset?.seg || el.id || '';
   const [id, part] = raw.split('--');
   return { f: FIELDS[id], part };

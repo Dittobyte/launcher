@@ -149,7 +149,7 @@ export function preflightBlockBannerHtml(pre, flow, { canOpenSettings = true } =
             <strong>${esc(fromBackend(c.title))}</strong>
             ${c.detail ? `<span class="selectable">${esc(fromBackend(c.detail))}</span>` : ''}
           </div>
-          ${fix ? button(fix.label, { variant: 'sm', icon: fix.icon, attrs: { 'data-setup-act': fix.action } }) : ''}
+          ${fix ? button(fix.label, { variant: 'primary sm', icon: fix.icon, attrs: { 'data-setup-act': fix.action } }) : ''}
         </li>`;
       }).join('')}</ul>`
     : '';

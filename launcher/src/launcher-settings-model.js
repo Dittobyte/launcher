@@ -116,7 +116,7 @@ export function steamModel(st, { busy = false, error = '' } = {}) {
 
 /**
  * Picture credits for every game registered in `src/games/*.js`.
- * Resolves the artist from `game.art.heroArtist` or by matching `game.art.heroUrl` against `LOOKS`.
+ * Resolves the artist from `game.art.heroArtist` or by matching `game.art.hero` against `LOOKS`.
  */
 export function pictureCredits(games, looks = {}) {
   const byUrl = new Map();
@@ -128,17 +128,17 @@ export function pictureCredits(games, looks = {}) {
   const credits = [];
   for (const g of games ?? []) {
     if (!g || String(g.id ?? '').startsWith('demo-')) continue;
-    const url = g.art?.heroUrl ?? null;
-    if (url) {
-      const artist = g.art?.heroArtist || byUrl.get(url) || '?';
+    const url = g.art?.hero ?? g.art?.heroUrl ?? null;
+    const artist = g.art?.heroArtist || byUrl.get(url) || '';
+    if (artist || /^https?:/.test(url ?? '')) {
       credits.push({
         id: g.id,
         name: g.name,
-        artist,
+        artist: artist || '?',
         source: 'SteamGridDB',
-        line: t('Hero art: {artist} on SteamGridDB', { artist }),
+        line: t('Hero art: {artist} on SteamGridDB', { artist: artist || '?' }),
       });
-    } else if (g.logo || g.icon) {
+    } else if (url || g.logo || g.icon) {
       credits.push({
         id: g.id,
         name: g.name,

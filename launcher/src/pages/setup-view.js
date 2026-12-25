@@ -6,6 +6,8 @@ import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
 import { needsFinish, setupStepOf, setupStepText } from '../action.js';
 import { store } from '../store.js';
+import { isPlayWhenDone, playWhenDoneSwitchHtml, setPlayWhenDone } from '../play-when-done.js';
+import { createStuckTracker } from '../stuck-model.js';
 import { button, esc, icon, patchHtml, problem, progress, steps, toast } from '../ui/index.js';
 import {
   SETUP_KINDS,
@@ -36,6 +38,7 @@ import {
   pickDlc,
   pickFolder,
   pickPackage,
+  pollSetupActivity,
   refreshCoopMeta,
   refreshOverviewMeta,
   refreshPreflight,
@@ -44,6 +47,7 @@ import {
   runOpenGameDir,
   runOpenSetupLog,
   runPauseSetup,
+  runRestartSetupStep,
   runStartSetup,
   saveGentle,
   saveOption,
@@ -66,6 +70,8 @@ export function mountSetupView(host, ctx, opts = {}) {
   host.innerHTML = `<div class="setup-view" id="setup-view-root"></div>`;
   const root = host.querySelector('#setup-view-root');
   const eta = createEtaTracker();
+  const stuck = createStuckTracker();
+  let stuckTimer = null;
   let shownView = '';
   let shownKey = '';
   let alive = true;
@@ -204,11 +210,13 @@ export function mountSetupView(host, ctx, opts = {}) {
         });
 
       case 'running':
-        return `<section class="setup-progress">
+        return `<div id="setup-stuck-slot"></div>
+        <section class="setup-progress">
           <h2>${esc(t('Setting up'))}</h2>
           <div class="setup-pc-row">
             <p class="setup-pc num" id="setup-pct"></p>
             <div class="acts">
+              ${playWhenDoneSwitchHtml('recompia:setup', 'setup-pwd-sw')}
               ${button(t('Pause'), { icon: 'pause', id: 'setup-pause-btn', attrs: { 'data-setup-act': 'pause', 'data-focus': '' } })}
               ${button(t('Open setup log'), { icon: 'file-text', attrs: { 'data-setup-act': 'log' } })}
             </div>
@@ -464,9 +472,40 @@ export function mountSetupView(host, ctx, opts = {}) {
 
       const pauseBtn = root.querySelector('#setup-pause-btn');
       if (pauseBtn) {
-        pauseBtn.disabled = !!flow.pausing;
+        pauseBtn.disabled = !!flow.pausing || !!flow.restartingStep;
         const sp = pauseBtn.querySelector('span');
         if (sp) sp.textContent = flow.pausing ? t('Pausing') : t('Pause');
+      }
+
+      const pwdSw = root.querySelector('#setup-pwd-sw');
+      if (pwdSw) {
+        pwdSw.setAttribute('aria-checked', isPlayWhenDone('recompia:setup') ? 'true' : 'false');
+      }
+
+      const stuckSlot = root.querySelector('#setup-stuck-slot');
+      if (stuckSlot) {
+        const verdict = stuck.evaluate(p, {
+          lastChangeMs: s.setup?.last_change_ms ?? null,
+          cpuActive: s.setup?.cpu_active ?? null,
+          gentle: flow.gentle,
+        });
+        const stuckHtml = verdict.stuck
+          ? problem({
+            tone: 'warn',
+            icon: 'clock',
+            title: verdict.title,
+            body: verdict.body,
+            actions: button(flow.restartingStep ? t('Restarting step…') : t('Start this step again'), {
+              variant: 'sm',
+              icon: 'rotate-ccw',
+              busy: !!flow.restartingStep,
+              disabled: !!flow.restartingStep,
+              reason: flow.restartingStep ? t('One moment') : '',
+              attrs: { 'data-setup-act': 'restart-step', 'data-focus-key': 'setup-restart-step' },
+            }),
+          })
+          : '';
+        patchHtml(stuckSlot, stuckHtml);
       }
     }
 
@@ -504,9 +543,21 @@ export function mountSetupView(host, ctx, opts = {}) {
 
     if (view === 'running') {
       if (flow.again) setFlowFlags({ again: false });
+      if (!stuckTimer) {
+        stuckTimer = setInterval(() => {
+          if (!alive) return;
+          pollSetupActivity();
+          draw();
+        }, 10_000);
+      }
     } else {
       if (flow.pausing) flow.pausing = false;
+      if (stuckTimer) {
+        clearInterval(stuckTimer);
+        stuckTimer = null;
+      }
       eta.reset();
+      stuck.reset();
     }
 
     if (view === 'setup' || view === 'paused' || view === 'choose') {
@@ -544,6 +595,14 @@ export function mountSetupView(host, ctx, opts = {}) {
   };
 
   const onClick = (e) => {
+    const pwdBtn = e.target.closest('[data-pwd-job]');
+    if (pwdBtn && !pwdBtn.disabled) {
+      e.stopPropagation();
+      const next = pwdBtn.getAttribute('aria-checked') !== 'true';
+      setPlayWhenDone(pwdBtn.dataset.pwdJob, next);
+      return;
+    }
+
     const optBtn = e.target.closest('[data-setup-opt]');
     if (optBtn && !optBtn.disabled) {
       const next = optBtn.getAttribute('aria-checked') !== 'true';
@@ -611,6 +670,9 @@ export function mountSetupView(host, ctx, opts = {}) {
       case 'pause':
         runPauseSetup();
         return;
+      case 'restart-step':
+        runRestartSetupStep();
+        return;
       case 'log':
         runOpenSetupLog();
         return;
@@ -643,6 +705,10 @@ export function mountSetupView(host, ctx, opts = {}) {
 
   return () => {
     alive = false;
+    if (stuckTimer) {
+      clearInterval(stuckTimer);
+      stuckTimer = null;
+    }
     root.removeEventListener('submit', onSubmit);
     root.removeEventListener('click', onClick);
     offFlow();

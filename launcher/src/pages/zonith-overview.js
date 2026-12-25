@@ -3,6 +3,8 @@
 // and checks again when the launcher window regains focus (matching old src/pages/zonith.js).
 import { api } from '../api.js';
 import { t } from '../i18n.js';
+import { planRecovery } from '../recover-model.js';
+import { getRecoveryEntry, reportProblem } from '../recover.js';
 import { store } from '../store.js';
 import { errText, toast } from '../ui/index.js';
 import { busy, heroAction, notesOf, playable, versionOf } from '../zonith-model.js';
@@ -42,6 +44,7 @@ function taskInfo(z) {
     heading,
     pct,
     message,
+    pwdJobKey: playable(z) ? 'zonith:download' : '',
     steps: {
       items: [t('Download'), t('Unpack'), playable(z) ? t('Finish update') : t('Set up')],
       current: unpacking ? 1 : 0,
@@ -59,14 +62,43 @@ function alertOf(z, starting, s) {
       detail: t('Zonith runs on Windows and Linux.'),
     };
   }
+  if (s?.zonithCrash) {
+    const ver = z.game?.release || z.installed?.tag || '';
+    const plan = planRecovery({ gameId: 'zonith', entry: getRecoveryEntry('zonith', ver) });
+    const codeText = s.zonithCrash.code != null ? `Exit code: ${s.zonithCrash.code}` : '';
+    const detail = [
+      t('The game closed on its own. Your saves stay as they were.'),
+      plan.streakNote,
+    ].filter(Boolean).join(' ');
+    return {
+      tone: 'danger',
+      title: t('The game stopped unexpectedly'),
+      detail,
+      details: codeText,
+      dismissible: true,
+      actions: [
+        { label: plan.main?.label || t('Start again'), variant: 'sm', icon: 'play', act: 'play', disabled: starting || !playable(z), focusKey: 'recover-main' },
+        { label: t('Report this problem'), variant: 'sm', icon: 'external-link', act: 'report-problem', focusKey: 'recover-report' },
+      ],
+      otherWays: [
+        { label: t('Open folder'), variant: 'sm', icon: 'folder-open', act: 'open-dir' },
+      ],
+    };
+  }
   if (s?.zonithPlayError) {
+    const ver = z.game?.release || z.installed?.tag || '';
+    const plan = planRecovery({ gameId: 'zonith', entry: getRecoveryEntry('zonith', ver) });
     return {
       tone: 'danger',
       title: t('Could not start the game'),
-      detail: s.zonithPlayError,
+      detail: [s.zonithPlayError, plan.streakNote].filter(Boolean).join(' '),
       dismissible: true,
       actions: [
-        { label: t('Try again'), variant: 'sm', icon: 'play', act: 'play', disabled: starting || !playable(z) },
+        { label: plan.main?.label || t('Start again'), variant: 'sm', icon: 'play', act: 'play', disabled: starting || !playable(z), focusKey: 'recover-main' },
+        { label: t('Report this problem'), variant: 'sm', icon: 'external-link', act: 'report-problem', focusKey: 'recover-report' },
+      ],
+      otherWays: [
+        { label: t('Open folder'), variant: 'sm', icon: 'folder-open', act: 'open-dir' },
       ],
     };
   }
@@ -201,10 +233,13 @@ function factsOf(z, s, ctx) {
 
 export function render(host, ctx) {
   return renderGameOverview(host, ctx, {
+    gameId: 'zonith',
+    gameName: 'Zonith',
     status: (s) => s.zonith,
     starting: (s) => s.zonithStarting,
     busy,
     playable,
+    canUpdateAndPlay: (z) => !!(z?.installed && z.update && z.latest && !busy(z) && !z.running),
     taskInfo,
     alert: alertOf,
     setupCard,
@@ -214,14 +249,23 @@ export function render(host, ctx) {
       switch (act) {
         case 'dismiss-error':
           lastJobError = null;
-          if (store.state.zonithPlayError) store.patch({ zonithPlayError: null }, 'zonith');
+          if (store.state.zonithPlayError || store.state.zonithCrash) {
+            store.patch({ zonithPlayError: null, zonithCrash: null }, 'zonith');
+          }
           if (store.state.zonith?.job?.state === 'error') {
             store.patch({ zonith: { ...store.state.zonith, job: null } }, 'zonith');
           }
           redraw();
           return;
+        case 'report-problem':
+          reportProblem('zonith');
+          return;
         case 'play':
           store.zonithPlay();
+          return;
+        case 'update-and-play':
+          lastJobError = null;
+          store.zonithDownload({ playAfter: true });
           return;
         case 'download':
           lastJobError = null;

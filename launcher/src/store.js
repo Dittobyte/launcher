@@ -12,6 +12,8 @@ import { offer300 } from './update-300.js';
 import { feedNativePad } from './gamepad-nav.js';
 import { productOf } from './games.js';
 import { fromReply, playable, updateAction } from './zonith-model.js';
+import { bindAutoPlayStore, clearPlayWhenDone, onJobDone, setPlayWhenDone, startPlayCountdown } from './play-when-done.js';
+import { notePlayExit, notePlayFailure, notePlayStart } from './recover.js';
 
 const subs = new Set();
 let autoFinishDone = false;   // `updated` is acted on once
@@ -86,6 +88,13 @@ async function onSetupEvent(p) {
   await store.refresh();
   if (was === 'running' && p.state === 'done') toast(recompiaSays(t('Setup finished')), 'ok');
   if (was === 'running' && p.state === 'error') toast(recompiaSays(t('Setup stopped with an error')), 'error');
+  onJobDone({
+    gameId: 'recompia',
+    jobKey: 'recompia:setup',
+    failed: p.state !== 'done',
+    playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
+    launch: () => store.play(),
+  });
 }
 
 async function onZonithProgress(p) {
@@ -97,6 +106,13 @@ async function onZonithProgress(p) {
   await store.refreshZonith(false);
   // a first download leaves the game to set up, and an update leaves the setup to run on it (Finish update beside Play): the buttons say so
   if (p.state === 'done' && playable(store.state.zonith) && !updateAction(store.state.zonith)) toast(t('Zonith is ready to play'), 'ok');
+  onJobDone({
+    gameId: 'zonith',
+    jobKey: 'zonith:download',
+    failed: p.state !== 'done',
+    playableCheck: () => playable(store.state.zonith) && !updateAction(store.state.zonith) && !store.state.zonithStarting,
+    launch: () => store.zonithPlay(),
+  });
 }
 
 export const store = {
@@ -126,6 +142,8 @@ export const store = {
     zonithStarting: false,   // a Zonith Play or Install click is on its way to Rust
     zonithPlayError: null,   // last Play failure for Zonith (kept on Overview until next Play or dismissed)
     activityEvent: null,     // last discrete store event (backup made, mod update, shader repack outcome) for Activity
+    zonithCrash: null,       // { code } when Zonith exited abnormally (cleared on next Play or dismiss)
+    autoPlay: null,          // play-when-done state (in-memory only, never persisted)
   },
 
   /** ctx.on(fn) wraps this for pages. fn(state, why). */
@@ -157,6 +175,9 @@ export const store = {
           patch.backupErrorDismissed = false;
           toast(recompiaSays(fromBackend(p.backup_error)), 'error');
         }
+        if (p?.state === 'exited') {
+          notePlayExit('recompia', store.state.app?.version, { crashed: !!p.crashed });
+        }
         set(patch, 'game');
       }),
       on('setup-status', onSetupEvent),
@@ -168,10 +189,26 @@ export const store = {
       on('zonith-progress', onZonithProgress),
       // before the first status: a fresh one carries `running` (the flag is set before the event)
       on('zonith-game', (p) => {
-        const clearErr = p?.state === 'running' && store.state.zonithPlayError ? { zonithPlayError: null } : {};
-        return store.state.zonith
-          ? set({ ...clearErr, zonith: { ...store.state.zonith, running: p.state === 'running' } }, 'zonith')
-          : store.refreshZonith(false);
+        const isRunning = p?.state === 'running';
+        const isExited = p?.state === 'exited';
+        const crashed = isExited && p.code !== 0;
+        if (isExited) {
+          const ver = store.state.zonith?.game?.release || store.state.zonith?.installed?.tag || '';
+          notePlayExit('zonith', ver, { crashed });
+        }
+        const extra = {};
+        if (isRunning) {
+          if (store.state.zonithPlayError) extra.zonithPlayError = null;
+          if (store.state.zonithCrash) extra.zonithCrash = null;
+        } else if (isExited) {
+          extra.zonithCrash = crashed ? { code: p.code ?? null, crashed: true } : null;
+        }
+        if (store.state.zonith) {
+          set({ ...extra, zonith: { ...store.state.zonith, running: isRunning } }, 'zonith');
+          return;
+        }
+        if (Object.keys(extra).length) set(extra, 'zonith');
+        return store.refreshZonith(false);
       }),
       on('zonith-setup', () => store.refreshZonith(false)),   // the setup window closed (Linux): the game may be built now
       on('pad-state', feedNativePad),   // the launcher's own pad reader, for a webview with no Gamepad API (gamepad-nav.js)
@@ -249,9 +286,11 @@ export const store = {
   async compactShaders() {
     if (store.state.repack) return;
     const before = store.state.storage;
+    let finished = false;
     set({ repack: { kind: 'compact', done: 0, total: before?.loose_files ?? 0 } }, 'task');
     try {
       const r = await api.compactShaders();
+      finished = !!r.finished;
       await store.refreshStorage();
       const freed = Math.max(0, (before?.loose_bytes ?? 0) + (before?.archive_bytes ?? 0) - (store.state.storage?.loose_bytes ?? 0) - (store.state.storage?.archive_bytes ?? 0));
       if (r.finished) {
@@ -270,15 +309,24 @@ export const store = {
     } finally {
       set({ repack: null }, 'task');
       store.refreshStorage();
+      onJobDone({
+        gameId: 'recompia',
+        jobKey: 'recompia:repack',
+        failed: !finished,
+        playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
+        launch: () => store.play(),
+      });
     }
   },
 
   /** The undo: writes the shader archive back out as loose files. */
   async expandShaders() {
     if (store.state.repack) return;
+    let finished = false;
     set({ repack: { kind: 'expand', done: 0, total: store.state.storage?.archive_shaders ?? 0 } }, 'task');
     try {
-      if (await api.expandShaders()) {
+      finished = !!(await api.expandShaders());
+      if (finished) {
         const msg = t('Shader files unpacked');
         toast(msg, 'ok');
         store.notifyActivity({ kind: 'repack', expand: true, tone: 'ok', title: msg });
@@ -294,6 +342,13 @@ export const store = {
     } finally {
       set({ repack: null }, 'task');
       store.refreshStorage();
+      onJobDone({
+        gameId: 'recompia',
+        jobKey: 'recompia:repack',
+        failed: !finished,
+        playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
+        launch: () => store.play(),
+      });
     }
   },
 
@@ -334,12 +389,14 @@ export const store = {
   },
 
   /** Fetches Zonith's newest release (its first install, or an update). Progress comes as zonith-progress. */
-  async zonithDownload() {
+  async zonithDownload({ playAfter = false } = {}) {
     if (store.state.zonithStarting) return;
+    if (playAfter) setPlayWhenDone('zonith:download', true);
     set({ zonithStarting: true }, 'zonith');
     try {
       await api.zonithDownload();
     } catch (e) {
+      clearPlayWhenDone('zonith:download');
       toast(errText(e), 'error');
     } finally {
       set({ zonithStarting: false }, 'zonith');
@@ -347,6 +404,7 @@ export const store = {
   },
 
   async zonithCancel() {
+    clearPlayWhenDone('zonith:download');
     try {
       await api.zonithCancel();
     } catch (e) {
@@ -357,10 +415,13 @@ export const store = {
   /** Starts the game Zonith's setup built. Running and exited come as zonith-game. */
   async zonithPlay() {
     if (store.state.zonithStarting) return;
-    set({ zonithStarting: true, zonithPlayError: null }, 'zonith');
+    const ver = store.state.zonith?.game?.release || store.state.zonith?.installed?.tag || '';
+    notePlayStart('zonith', ver, 'retry');
+    set({ zonithStarting: true, zonithPlayError: null, zonithCrash: null }, 'zonith');
     try {
       await api.zonithPlay();
     } catch (e) {
+      notePlayFailure('zonith', ver, 'retry');
       const msg = errText(e);
       set({ zonithPlayError: msg }, 'zonith');
       toast(msg, 'error');
@@ -415,14 +476,20 @@ export const store = {
     }
   },
 
-  /** `withoutMods`: this one start runs without mods (the player's way out when a mod keeps the game from starting). */
-  async play({ withoutMods = false } = {}) {
+  /** `withoutMods`: this one start runs without mods. `safeGraphics`: this one start runs with conservative graphics env overrides. */
+  async play({ withoutMods = false, safeGraphics = false } = {}) {
     if (store.state.starting) return;
     await askOnlineOnce();   // once per install, before the first Play: online presence is off unless the player says yes
+    const step = safeGraphics ? 'safe-graphics' : withoutMods ? 'without-mods' : 'retry';
+    notePlayStart('recompia', store.state.app?.version, step);
     set({ starting: true, playError: null }, 'task');
     try {
-      await api.play(withoutMods ? { withoutMods } : undefined);
+      const args = {};
+      if (withoutMods) args.withoutMods = true;
+      if (safeGraphics) args.safeGraphics = true;
+      await api.play(Object.keys(args).length ? args : undefined);
     } catch (e) {
+      notePlayFailure('recompia', store.state.app?.version, step);
       const msg = errText(e);
       set({ playError: msg }, 'game');
       toast(msg, 'error');
@@ -433,12 +500,14 @@ export const store = {
   },
 
   /** Downloads and applies the update; on success Rust restarts the launcher, so this only returns on failure. */
-  async installUpdate() {
+  async installUpdate({ playAfter = false } = {}) {
     if (!canUpdate(store.state)) return;
+    if (playAfter) setPlayWhenDone('recompia:update', true);
     set({ update: { phase: 'download', done: 0, total: 0 }, updateError: null }, 'update');
     try {
-      await api.installUpdate();
+      await api.installUpdate(playAfter ? { playAfter: true } : undefined);
     } catch (e) {
+      clearPlayWhenDone('recompia:update');
       const updateError = errCode(e) === UPDATE_CANCELLED ? null : errText(e);
       set({ update: null, updateError }, 'update');
       if (updateError) toast(updateError, 'error');
@@ -571,5 +640,17 @@ async function afterUpdate() {
   autoFinishDone = true;
   toast(t('Updated to {version}', { version: app.version }), 'ok');
   await questionsFree();
-  if (needsFinish(store.state.app?.readiness?.kind)) store.startSetup();
+  if (needsFinish(store.state.app?.readiness?.kind)) {
+    if (app.play_after_update) setPlayWhenDone('recompia:setup', true);
+    store.startSetup();
+  } else if (app.play_after_update && store.state.app?.readiness?.kind === 'ready') {
+    startPlayCountdown({
+      gameId: 'recompia',
+      jobKey: 'recompia:update',
+      playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
+      launch: () => store.play(),
+    });
+  }
 }
+
+bindAutoPlayStore(store);

@@ -55,6 +55,10 @@ export const zonith = {
     return !!s.zonith?.running;
   },
 
+  hasCrash(s) {
+    return !!s.zonithCrash;
+  },
+
   task(s) {
     const z = s.zonith;
     if (!busy(z)) return null;
@@ -99,6 +103,7 @@ export const zonith = {
       return { text: `${what}${pct}`, tone: 'busy' };
     }
     if (z.running) return { text: t('Running'), tone: 'running' };
+    if (this.hasCrash(s)) return { text: t('Stopped unexpectedly'), tone: 'error' };
     if (this.hasUpdate(s)) {
       if (z.update && z.latest?.tag) return { text: `${t('Update')} ${versionOf(z.latest.tag)}`, tone: 'update' };
       if (z.game?.ready && z.game.stale) return { text: t('Finish update'), tone: 'update' };

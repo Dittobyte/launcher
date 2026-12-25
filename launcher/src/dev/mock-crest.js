@@ -31,7 +31,7 @@ const host = (st, message) => ({
 });
 
 const UNINSTALLED = new Set(['new', 'soon', 'offline', 'unsupported', 'no-release', 'downloading', 'unpacking', 'download-error']);
-const READY_SCENARIOS = new Set(['ready', 'update', 'updating', 'running', 'offline-ready', 'native', 'settings-custom']);
+const READY_SCENARIOS = new Set(['ready', 'crash', 'crash-cpu', 'update', 'updating', 'running', 'offline-ready', 'native', 'settings-custom']);
 const OLD_TAG_SCENARIOS = new Set(['update', 'updating', 'setup-update']);
 
 let installed = UNINSTALLED.has(scenario) ? null : { tag: OLD_TAG_SCENARIOS.has(scenario) ? 'v0.1.1' : 'v0.2.0' };
@@ -56,6 +56,7 @@ let prepare = scenario === 'preparing'
       : null;
 let running = scenario === 'running';
 let stop = false;
+let crashSent = false;
 const values = {
   game: scenario === 'settings-custom'
     ? { 'fefw.output': '1080p', 'fefw.render_ratio': '0.8', 'fefw.shadow_size': '2048', 'fefw.fps60': '1', 'fefw.fps120': '1', 'upscale.mode': 'taau' }
@@ -180,7 +181,15 @@ async function runPrepare(from = 0) {
 /** Crest's command `cmd`, or undefined when it is none of Crest's. */
 export function crestMock(cmd, args) {
   switch (cmd) {
-    case 'crest_status': return structuredClone(status());
+    case 'crest_status': {
+      if ((scenario === 'crash' || scenario === 'crash-cpu') && !crashSent) {
+        crashSent = true;
+        sleep(30).then(() => emit('crest-game', scenario === 'crash-cpu'
+          ? { state: 'exited', code: 4, message: 'This build uses AVX2 instructions that this processor does not support.', setup: true }
+          : { state: 'exited', code: -1073741819, message: 'Graphics device was lost during battle map draw.', setup: false }));
+      }
+      return structuredClone(status());
+    }
     case 'crest_download': return download();
     case 'crest_cancel': stop = true; return null;
     case 'crest_set_dump': dump = args.path; hostError = null; state = /bad/i.test(args.path) ? 'no_game' : 'setup'; return null;

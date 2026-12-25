@@ -17,7 +17,8 @@ export const api = {
   // Updates and builds
   getReleases: (args) => invoke('get_releases', args),   // { refresh }
   listBuilds: (args) => invoke('list_builds', args),   // { channel, refresh }
-  installUpdate: () => invoke('install_update'),
+  installUpdate: (args) => invoke('install_update', args),   // { playAfter } (optional: start play countdown after restart)
+  setUpdatePlayAfter: (args) => invoke('set_update_play_after', args),   // { playAfter }
   installVersion: (args) => invoke('install_version', args),   // { tag, channel, accepted }
   cancelUpdate: () => invoke('cancel_update'),
 
@@ -50,7 +51,7 @@ export const api = {
   cancelUnpack: () => invoke('cancel_unpack'),
 
   // Play and setup
-  play: (args) => invoke('play', args),   // { withoutMods } (optional: this one start runs without mods)
+  play: (args) => invoke('play', args),   // { withoutMods, safeGraphics } (optional: one-time start overrides)
   gameStatus: () => invoke('game_status'),
   setupStatus: () => invoke('setup_status'),
   startSetup: (args) => invoke('start_setup', args),   // { gentle, coop }: coop: the player asks for the co-op programs too

@@ -3,6 +3,13 @@
 import '../style/games.css';
 import { t } from '../i18n.js';
 import { formatDate, highlights } from '../markdown.js';
+import {
+  cancelPlayCountdown,
+  countdownBannerHtml,
+  isPlayWhenDone,
+  playWhenDoneSwitchHtml,
+  setPlayWhenDone,
+} from '../play-when-done.js';
 import { notesOf, versionOf } from '../release-model.js';
 import { store } from '../store.js';
 import { button, esc, icon, patchHtml, problem, progress, steps } from '../ui/index.js';
@@ -10,25 +17,40 @@ import { button, esc, icon, patchHtml, problem, progress, steps } from '../ui/in
 function renderAlert(alert) {
   if (!alert) return '';
   const tone = alert.tone === 'warn' ? 'warn' : alert.tone === 'info' ? 'info' : 'danger';
-  const bodyHtml = [
-    alert.detail ? `<p class="problem-body selectable">${esc(alert.detail)}</p>` : '',
-    alert.path ? `<p class="game-path" title="${esc(alert.path)}">${esc(alert.path)}</p>` : '',
-  ].join('');
-  const actions = alert.actions?.length
-    ? alert.actions.map((a) => button(a.label, {
+  const otherHtml = alert.otherWays?.length
+    ? `<details class="recover-other">
+        <summary>${icon('chevron-right')}<span>${esc(t('Other ways'))}</span></summary>
+        <div class="recover-other-list">${alert.otherWays.map((a) => button(a.label, {
+          variant: a.variant ?? 'sm',
+          icon: a.icon ?? '',
+          disabled: !!a.disabled,
+          reason: a.reason ?? '',
+          attrs: { 'data-game-act': a.act, ...(a.focusKey ? { 'data-focus-key': a.focusKey } : {}) },
+        })).join('')}</div>
+      </details>`
+    : '';
+  const actionsBlock = alert.actions?.length
+    ? `<div class="acts recover-acts">${alert.actions.map((a) => button(a.label, {
       variant: a.variant ?? '',
       icon: a.icon ?? '',
       disabled: !!a.disabled,
       reason: a.reason ?? '',
       attrs: { 'data-game-act': a.act, ...(a.focusKey ? { 'data-focus-key': a.focusKey } : {}) },
-    })).join('')
+    })).join('')}</div>`
     : '';
+  const bodyHtml = [
+    alert.detail ? `<p class="problem-body selectable">${esc(alert.detail)}</p>` : '',
+    alert.hint ? `<p class="recover-hint">${esc(alert.hint)}</p>` : '',
+    alert.path ? `<p class="game-path" title="${esc(alert.path)}">${esc(alert.path)}</p>` : '',
+    actionsBlock,
+    otherHtml,
+  ].join('');
   return problem({
     tone,
     icon: alert.icon || '',
     title: alert.title,
     bodyHtml,
-    actions,
+    details: alert.details || '',
     dismiss: alert.dismissible ? { label: t('Dismiss'), attrs: { 'data-game-act': 'dismiss-error' } } : null,
   });
 }
@@ -79,6 +101,7 @@ function renderReleaseSection(g, spec) {
     : t('What changed');
   const lines = highlights(target.body, 5);
   const metaParts = [g.update ? '' : ver, dateStr].filter(Boolean);
+  const showUpdateOffer = !!spec.canUpdateAndPlay?.(g);
 
   return `<section>
     <h2>${esc(heading)}</h2>
@@ -87,6 +110,8 @@ function renderReleaseSection(g, spec) {
       ? `<ul class="news-list">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
       : `<p class="dim">${esc(target.name || ver)}</p>`}
     <div class="acts">
+      ${showUpdateOffer ? button(t('Update and play'), { variant: 'sm', icon: 'play', attrs: { 'data-game-act': 'update-and-play', 'data-focus-key': 'ov-update-and-play' } }) : ''}
+      ${showUpdateOffer ? button(t('Update'), { variant: 'sm', icon: 'download', attrs: { 'data-game-act': 'download', 'data-focus-key': 'ov-update-only' } }) : ''}
       ${button(t('Releases'), { variant: 'sm quiet', attrs: { 'data-subpage': spec.notesSubpage || 'notes', 'data-focus-key': 'ov-notes' } })}
     </div>
   </section>`;
@@ -110,6 +135,7 @@ function renderFacts(rows) {
 export function renderGameOverview(host, ctx, spec) {
   host.innerHTML = `<div class="two">
     <div id="ov-main">
+      <div id="ov-countdown"></div>
       <div id="ov-alerts"></div>
       <div id="ov-live" hidden></div>
       <div id="ov-body"></div>
@@ -117,6 +143,7 @@ export function renderGameOverview(host, ctx, spec) {
     <aside class="facts" id="ov-facts" aria-label="${esc(t('At a glance'))}"></aside>
   </div>`;
 
+  const countdownEl = host.querySelector('#ov-countdown');
   const alertsEl = host.querySelector('#ov-alerts');
   const liveEl = host.querySelector('#ov-live');
   const bodyEl = host.querySelector('#ov-body');
@@ -136,7 +163,10 @@ export function renderGameOverview(host, ctx, spec) {
       liveKind = tk.kind;
       liveEl.innerHTML = `<section class="task-block">
         <h2 id="ov-task-head">${esc(tk.heading)}</h2>
-        <p class="task-pc num" id="ov-task-pc"></p>
+        <div class="task-pc-row">
+          <p class="task-pc num" id="ov-task-pc"></p>
+          <div class="acts" id="ov-task-acts"></div>
+        </div>
         ${progress(null, { label: tk.heading, id: 'ov-task-bar' })}
         <p class="task-msg num" id="ov-task-msg"></p>
         <div id="ov-task-steps"></div>
@@ -149,6 +179,19 @@ export function renderGameOverview(host, ctx, spec) {
 
     const pcEl = liveEl.querySelector('#ov-task-pc');
     if (pcEl) pcEl.textContent = tk.pct == null ? '…' : `${tk.pct}%`;
+
+    const actsEl = liveEl.querySelector('#ov-task-acts');
+    if (actsEl) {
+      const jobKey = tk.pwdJobKey || '';
+      const swId = jobKey ? `ov-pwd-${jobKey.replace(/[^a-z0-9]/gi, '-')}` : '';
+      const existingSw = swId ? actsEl.querySelector(`#${swId}`) : null;
+      if (actsEl.dataset.actKey !== jobKey) {
+        actsEl.dataset.actKey = jobKey;
+        patchHtml(actsEl, jobKey ? playWhenDoneSwitchHtml(jobKey, swId) : '');
+      } else if (existingSw) {
+        existingSw.setAttribute('aria-checked', isPlayWhenDone(jobKey) ? 'true' : 'false');
+      }
+    }
 
     const barEl = liveEl.querySelector('#ov-task-bar');
     if (barEl) {
@@ -188,6 +231,8 @@ export function renderGameOverview(host, ctx, spec) {
     const g = spec.status(s);
     const starting = !!spec.starting(s);
     const alert = spec.alert(g, starting, s);
+    const cdHtml = spec.gameId ? countdownBannerHtml(spec.gameId, spec.gameName || ctx?.game?.name || spec.gameId) : '';
+    patchHtml(countdownEl, cdHtml);
     patchHtml(alertsEl, renderAlert(alert));
     drawLive(g, starting);
 
@@ -199,6 +244,16 @@ export function renderGameOverview(host, ctx, spec) {
   }
 
   const onClick = (e) => {
+    const pwdBtn = e.target.closest('[data-pwd-job]');
+    if (pwdBtn && !pwdBtn.disabled) {
+      const next = pwdBtn.getAttribute('aria-checked') !== 'true';
+      setPlayWhenDone(pwdBtn.dataset.pwdJob, next);
+      return;
+    }
+    if (e.target.closest('[data-pwd-cancel]')) {
+      cancelPlayCountdown();
+      return;
+    }
     const sub = e.target.closest('[data-subpage]');
     if (sub) {
       ctx?.openSubpage?.(sub.dataset.subpage);

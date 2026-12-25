@@ -69,6 +69,77 @@
   color: var(--dim);
 }
 
+/* "Play when it's done" inline switch beside progress */
+.pwd-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--target-min);
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+.pwd-label {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Recovery "Other ways" disclosure inside a problem block */
+.recover-hint {
+  font-size: var(--text-detail);
+  color: var(--dim);
+  margin: 0;
+  max-width: 66ch;
+}
+
+.recover-acts {
+  margin-top: 4px;
+}
+
+.recover-other {
+  margin-top: 4px;
+}
+
+.recover-other > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 2px;
+  color: var(--dim);
+  font-size: var(--text-detail);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.recover-other > summary::-webkit-details-marker {
+  display: none;
+}
+
+.recover-other > summary:hover {
+  color: var(--ink);
+}
+
+.recover-other > summary svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.14s;
+}
+
+.recover-other[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.recover-other-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
 /* Release highlights ("What changed" / "New in X.Y.Z") */
 .news-list {
   display: grid;

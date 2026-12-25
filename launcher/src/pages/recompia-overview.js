@@ -8,10 +8,21 @@ import { formatDate, highlights, parseReleaseName } from '../markdown.js';
 import { onlineOn, setOnline } from '../online.js';
 import { playTimeText } from '../play-time-model.js';
 import { backupsEnabled, overviewBackupLabel } from '../saves-model.js';
+import {
+  cancelPlayCountdown,
+  countdownBannerHtml,
+  isPlayWhenDone,
+  playWhenDoneSwitchHtml,
+  setPlayWhenDone,
+} from '../play-when-done.js';
+import { planRecovery, previousBuildOf } from '../recover-model.js';
+import { getRecoveryEntry, reportProblem } from '../recover.js';
 import { isNotReadyOverview, isSetupRunning } from '../setup-model.js';
 import { store } from '../store.js';
+import { STABLE, channelOf, pickedOf } from '../version-model.js';
 import { dismissNotice, getNotices, onNoticesChange, renderNoticesHtml } from '../shell/notices.js';
 import { button, errText, esc, icon, patchHtml, problem, progress, select, toast } from '../ui/index.js';
+import { confirmVersionInstall } from './recompia-versions-dialogs.js';
 import { mountSetupView } from './setup-view.js';
 import { mountCoopOverview } from './world-overview.js';
 
@@ -28,6 +39,36 @@ function repackLine(r) {
   return r.total ? t('{what}: {done} of {total}', { what, done: num(r.done), total: num(r.total) }) : `${what}...`;
 }
 
+function recoveryStepButton(step, { canPlay, isMain = false }) {
+  const isRollback = step.id === 'previous-version';
+  const disabled = !isRollback && !canPlay;
+  const reason = disabled ? t('Not ready') : step.detail;
+  return button(step.label, {
+    variant: 'sm',
+    icon: step.icon,
+    disabled,
+    reason,
+    attrs: {
+      'data-recover-step': step.id,
+      ...(isMain ? { 'data-focus-key': 'recover-main' } : { 'data-focus-key': `recover-${step.id}` }),
+    },
+  });
+}
+
+function otherWaysHtml(steps, files, { canPlay }) {
+  if (!steps.length && !files.length) return '';
+  const stepBtns = steps.map((st) => recoveryStepButton(st, { canPlay })).join('');
+  const fileBtns = files.map((f) => button(REPORT_LABEL[f.name]?.() ?? f.name, {
+    variant: 'sm',
+    icon: 'file-text',
+    attrs: { 'data-open-file': f.name, title: f.name },
+  })).join('');
+  return `<details class="recover-other">
+    <summary>${icon('chevron-right')}<span>${esc(t('Other ways'))}</span></summary>
+    <div class="recover-other-list">${stepBtns}${fileBtns}</div>
+  </details>`;
+}
+
 function crashBlock(game, s, meta) {
   const files = (game.files ?? []).filter((f) => f.fresh || f.name === 'pkp.log');
   const canPlay = s.app?.readiness?.kind === 'ready' && !s.starting;
@@ -39,27 +80,40 @@ function crashBlock(game, s, meta) {
           ? t('A copy is made automatically when the game closes.')
           : t('Automatic backups are off. You can turn them on under Saves.'))
       : '';
-  const bodyHtml = `<p class="problem-body">${esc(t('The game closed on its own. Your save stays as it was at your last in-game save.'))}${backupLine ? ` ${esc(backupLine)}` : ''}</p>`;
-  const actions = [
-    ...files.map((f) => button(REPORT_LABEL[f.name]?.() ?? f.name, { variant: 'sm', icon: 'file-text', attrs: { 'data-open-file': f.name, title: f.name } })),
-    button(t('Start without mods'), {
+  const hasMods = !!(meta?.mods?.mods?.some((m) => m.enabled));
+  const prevBuild = previousBuildOf(meta?.builds);
+  const entry = getRecoveryEntry('recompia', s.app?.version);
+  const plan = planRecovery({
+    gameId: 'recompia',
+    entry,
+    hasMods,
+    canSafeGraphics: true,
+    prevBuild,
+  });
+
+  const lead = t('The game closed on its own. Your save stays as it was at your last in-game save.');
+  const extra = [backupLine, plan.streakNote].filter(Boolean).join(' ');
+  const hintHtml = plan.main?.detail ? `<p class="recover-hint">${esc(plan.main.detail)}</p>` : '';
+  const actionsHtml = `<div class="acts recover-acts">${[
+    plan.main ? recoveryStepButton(plan.main, { canPlay, isMain: true }) : '',
+    button(t('Report this problem'), {
       variant: 'sm',
-      icon: 'play',
-      disabled: !canPlay,
-      reason: canPlay ? t('Starts the game once without mods. Your mods and their settings stay as they are.') : t('Not ready'),
-      attrs: { 'data-ov': 'play-without-mods' },
+      icon: 'file-archive',
+      attrs: { 'data-ov': 'report-problem', 'data-focus-key': 'recover-report' },
     }),
     meta?.backups && !lastBackup
       ? button(t('Open Saves'), { variant: 'quiet sm', attrs: { 'data-open-tab': 'saves' } })
       : '',
-  ].join('');
+  ].join('')}</div>`;
+  const othersHtml = otherWaysHtml(plan.others, files, { canPlay });
+  const bodyHtml = `<p class="problem-body">${esc(lead)}${extra ? ` ${esc(extra)}` : ''}</p>${hintHtml}${actionsHtml}${othersHtml}`;
+
   return problem({
     tone: 'danger',
     title: t('The game stopped unexpectedly'),
     bodyHtml,
     details: fromBackend(game.message),
     dismiss: { label: t('Dismiss'), attrs: { 'data-ov': 'dismiss-crash' } },
-    actions,
   });
 }
 
@@ -76,15 +130,35 @@ function backupErrorBlock(s, meta) {
   });
 }
 
-function playErrorBlock(s) {
+function playErrorBlock(s, meta) {
   if (!s.playError) return '';
   const canPlay = s.app?.readiness?.kind === 'ready' && !s.starting;
+  const hasMods = !!(meta?.mods?.mods?.some((m) => m.enabled));
+  const prevBuild = previousBuildOf(meta?.builds);
+  const entry = getRecoveryEntry('recompia', s.app?.version);
+  const plan = planRecovery({
+    gameId: 'recompia',
+    entry,
+    hasMods,
+    canSafeGraphics: true,
+    prevBuild,
+  });
+  const hintHtml = plan.main?.detail ? `<p class="recover-hint">${esc(plan.main.detail)}</p>` : '';
+  const actionsHtml = `<div class="acts recover-acts">${[
+    plan.main ? recoveryStepButton(plan.main, { canPlay, isMain: true }) : '',
+    button(t('Report this problem'), {
+      variant: 'sm',
+      icon: 'file-archive',
+      attrs: { 'data-ov': 'report-problem', 'data-focus-key': 'recover-report' },
+    }),
+  ].join('')}</div>`;
+  const othersHtml = otherWaysHtml(plan.others, [], { canPlay });
+  const bodyHtml = `<p class="problem-body">${esc(s.playError)}${plan.streakNote ? ` ${esc(plan.streakNote)}` : ''}</p>${hintHtml}${actionsHtml}${othersHtml}`;
   return problem({
     tone: 'danger',
     title: t('Could not start the game'),
-    body: s.playError,
+    bodyHtml,
     dismiss: { label: t('Dismiss'), attrs: { 'data-ov': 'dismiss-play-error' } },
-    actions: button(t('Try again'), { variant: 'sm', icon: 'play', disabled: !canPlay, reason: canPlay ? '' : t('Not ready'), attrs: { 'data-ov': 'retry-play' } }),
   });
 }
 
@@ -122,6 +196,7 @@ function releaseSection(s) {
   const heading = upd ? t('New in {version}', { version: version || upd.tag }) : t('What changed');
   const lines = highlights(target.body, 3);
   const metaParts = [version && !upd ? version : '', build, dateStr].filter(Boolean);
+  const showUpdateOffer = !!upd && canUpdate(s);
 
   return `<section>
     <h2>${esc(heading)}</h2>
@@ -130,6 +205,8 @@ function releaseSection(s) {
       ? `<ul class="news-list">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
       : `<p class="dim">${esc(target.name || version)}</p>`}
     <div class="acts">
+      ${showUpdateOffer ? button(t('Update and play'), { variant: 'sm', icon: 'play', attrs: { 'data-ov': 'update-and-play', 'data-focus-key': 'ov-update-and-play' } }) : ''}
+      ${showUpdateOffer ? button(t('Update'), { variant: 'sm', icon: 'download', attrs: { 'data-ov': 'install-update', 'data-focus-key': 'ov-install-update' } }) : ''}
       ${button(t('Versions'), { variant: 'sm quiet', attrs: { 'data-subpage': 'versions' } })}
     </div>
   </section>`;
@@ -158,6 +235,8 @@ const cachedMeta = {
   backups: null,
   achievements: null,
   online: null,
+  builds: null,
+  channel: STABLE,
   coop: { worlds: null, status: null, setup: null },
 };
 
@@ -166,6 +245,7 @@ export function render(host, ctx) {
 
   host.innerHTML = `<div class="two" id="ov-layout">
     <div id="ov-main">
+      <div id="ov-countdown"></div>
       <div id="ov-alerts"></div>
       <div id="ov-live" hidden></div>
       <div id="ov-setup" hidden></div>
@@ -176,6 +256,7 @@ export function render(host, ctx) {
   </div>`;
 
   const layoutEl = host.querySelector('#ov-layout');
+  const countdownEl = host.querySelector('#ov-countdown');
   const alertsEl = host.querySelector('#ov-alerts');
   const liveEl = host.querySelector('#ov-live');
   const setupEl = host.querySelector('#ov-setup');
@@ -213,8 +294,22 @@ export function render(host, ctx) {
     api.modsList({ active: true }).then((m) => {
       if (!alive) return;
       meta.mods = cachedMeta.mods = m;
+      drawAlerts(store.state);
       drawFacts(store.state);
     }).catch(() => {});
+
+    api.getConfig()
+      .then((cfg) => {
+        const ch = channelOf(cfg);
+        meta.channel = cachedMeta.channel = ch;
+        return api.listBuilds({ channel: ch, refresh: false });
+      })
+      .then((list) => {
+        if (!alive) return;
+        meta.builds = cachedMeta.builds = list;
+        drawAlerts(store.state);
+      })
+      .catch(() => {});
 
     api.backupStatus().then((b) => {
       if (!alive) return;
@@ -301,21 +396,32 @@ export function render(host, ctx) {
 
     const actsEl = liveEl.querySelector('#ov-task-acts');
     if (actsEl) {
-      let actsHtml = '';
-      if (isUpdate && canCancelUpdate(s)) {
-        actsHtml = button(t('Cancel'), { variant: 'sm', icon: 'x', attrs: { 'data-ov': 'cancel-update' } });
-      } else if (isRepack) {
-        actsHtml = button(t('Stop'), { variant: 'sm', icon: 'square', attrs: { 'data-ov': 'stop-repack' } });
+      const jobKey = isUpdate ? 'recompia:update' : isRepack ? 'recompia:repack' : '';
+      const swId = isUpdate ? 'ov-pwd-update' : isRepack ? 'ov-pwd-repack' : '';
+      const existingSw = swId ? actsEl.querySelector(`#${swId}`) : null;
+      const showCancel = isUpdate && canCancelUpdate(s);
+      const actionKey = `${jobKey}:${showCancel ? 'cancel' : isRepack ? 'stop' : 'none'}`;
+      if (actsEl.dataset.actKey !== actionKey) {
+        actsEl.dataset.actKey = actionKey;
+        let actsHtml = jobKey ? playWhenDoneSwitchHtml(jobKey, swId) : '';
+        if (showCancel) {
+          actsHtml += button(t('Cancel'), { variant: 'sm', icon: 'x', attrs: { 'data-ov': 'cancel-update' } });
+        } else if (isRepack) {
+          actsHtml += button(t('Stop'), { variant: 'sm', icon: 'square', attrs: { 'data-ov': 'stop-repack' } });
+        }
+        patchHtml(actsEl, actsHtml);
+      } else if (existingSw) {
+        existingSw.setAttribute('aria-checked', isPlayWhenDone(jobKey) ? 'true' : 'false');
       }
-      patchHtml(actsEl, actsHtml);
     }
   }
 
   function drawAlerts(s) {
+    patchHtml(countdownEl, countdownBannerHtml('recompia', 'Recompia'));
     const crashed = s.game?.state === 'exited' && s.game.crashed && !s.crashDismissed;
     const html = (crashed ? crashBlock(s.game, s, meta) : '')
       + backupErrorBlock(s, meta)
-      + (s.playError ? playErrorBlock(s) : '')
+      + (s.playError ? playErrorBlock(s, meta) : '')
       + (s.updateError ? updateErrorBlock(s) : '');
     patchHtml(alertsEl, html);
   }
@@ -461,6 +567,51 @@ export function render(host, ctx) {
       return;
     }
 
+    const pwdBtn = e.target.closest('[data-pwd-job]');
+    if (pwdBtn && !pwdBtn.disabled) {
+      const next = pwdBtn.getAttribute('aria-checked') !== 'true';
+      setPlayWhenDone(pwdBtn.dataset.pwdJob, next);
+      return;
+    }
+
+    if (e.target.closest('[data-pwd-cancel]')) {
+      cancelPlayCountdown();
+      return;
+    }
+
+    const recBtn = e.target.closest('[data-recover-step]');
+    if (recBtn && !recBtn.disabled) {
+      const step = recBtn.dataset.recoverStep;
+      if (step === 'retry' || step === 'without-mods' || step === 'safe-graphics') {
+        if ((await ctx?.runBeforePlay?.()) === false) return;
+        store.play({
+          withoutMods: step === 'without-mods',
+          safeGraphics: step === 'safe-graphics',
+        });
+        return;
+      }
+      if (step === 'previous-version') {
+        const prev = previousBuildOf(meta.builds);
+        if (!prev) {
+          ctx?.openSubpage?.('versions');
+          return;
+        }
+        const decision = await confirmVersionInstall(prev);
+        if (!alive || !decision) return;
+        const cfg = await api.getConfig().catch(() => null);
+        const ch = meta.channel || channelOf(cfg);
+        const beforePicked = pickedOf(cfg, store.state.app?.version);
+        try {
+          if (cfg) await api.saveConfig({ config: { ...cfg, channel: ch, picked_version: prev.tag } });
+          await store.installVersion(prev.tag, ch, decision.accepted);
+          if (cfg) await api.saveConfig({ config: { ...cfg, channel: channelOf(cfg), picked_version: beforePicked } }).catch(() => {});
+        } catch (err) {
+          toast(errText(err), 'error');
+        }
+        return;
+      }
+    }
+
     const actBtn = e.target.closest('[data-ov]');
     if (!actBtn || actBtn.disabled) return;
     switch (actBtn.dataset.ov) {
@@ -473,6 +624,9 @@ export function render(host, ctx) {
       case 'dismiss-play-error':
         store.patch({ playError: null }, 'game');
         return;
+      case 'report-problem':
+        reportProblem('recompia');
+        return;
       case 'retry-play':
         if ((await ctx?.runBeforePlay?.()) === false) return;
         store.play();
@@ -480,6 +634,9 @@ export function render(host, ctx) {
       case 'play-without-mods':
         if ((await ctx?.runBeforePlay?.()) === false) return;
         store.play({ withoutMods: true });
+        return;
+      case 'update-and-play':
+        store.installUpdate({ playAfter: true });
         return;
       case 'install-update':
         store.installUpdate();

@@ -22,6 +22,10 @@
   margin-bottom: 10px;
 }
 
+.setup-lead + .setup-path-line {
+  margin-top: 8px;
+}
+
 /* Filled problem block (matches design/src/more.css .prob) */
 .prob {
   background: #48203a;

@@ -179,7 +179,7 @@ function preflightBlockBannerHtml(pre, flow) {
   return `<div class="prob" role="alert">
     ${icon('triangle-alert')}
     <h2>${esc(t('Set up cannot start yet'))}</h2>
-    <p>${esc(t('Check these before you start'))} ${esc(t('The launcher only reads this folder and never writes to it (a .nup or .nx is unpacked into its own copy).'))}</p>
+    <p>${esc(t('The game cannot start until the items marked below are fixed. Your saves and game files were not changed.'))}</p>
     <div class="acts">
       ${button(t('Check again'), { icon: 'refresh-cw', busy: flow.checkingPreflight, disabled: flow.checkingPreflight, attrs: { 'data-setup-act': 'recheck-preflight' } })}
     </div>
@@ -669,7 +669,7 @@ export function mountSetupView(host, ctx, opts = {}) {
     }
 
     const key = structureKey(s, view, flow);
-    const moved = shownView !== '' && shownView !== view;
+    const moved = shownView !== '' && shownView !== 'loading' && shownView !== view;
     if (key !== shownKey) {
       shownKey = key;
       const html = renderViewMarkup(s, view, flow);

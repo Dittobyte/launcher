@@ -142,6 +142,7 @@ export async function loadSaved() {
     flow.optimize = !!cfg.optimized_build;
     flow.tune = !!cfg.tune_cpu;
     flow.small = !cfg.loose_shaders;
+    refreshPreflight(false);
     await Promise.all([refreshOverviewMeta(), refreshCoopMeta()]);
     notify();
     if (flow.saved && !/\.nup$/i.test(flow.saved) && !flow.checking && !store.state.unpack) {

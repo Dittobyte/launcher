@@ -5,13 +5,15 @@ import { activeTasks, getGames } from '../games/index.js';
 import { dittoMark, esc, icon } from '../ui/index.js';
 import { renderTopbarIcon } from './art.js';
 
-export function mountTopbar(host, router) {
+export function mountTopbar(host, router, { onOpenFind, onOpenActivity } = {}) {
   host.innerHTML = `
     <div class="brand" data-tauri-drag-region>${dittoMark()}</div>
     <nav class="sws" id="topbar-sws" aria-label="${esc(t('Games'))}"></nav>
     <div class="sp topbar-drag" data-tauri-drag-region></div>
     <div class="topbar-tools">
       <button class="btn topbar-task num" id="topbar-task" type="button" hidden></button>
+      <button class="btn quiet topbar-tool-btn" id="topbar-find" type="button" data-focus-key="topbar-find" aria-label="${esc(t('Find'))}" title="${esc(t('Find'))} (Ctrl+K)">${icon('search')}</button>
+      <button class="btn quiet topbar-tool-btn" id="topbar-activity" type="button" data-focus-key="topbar-activity" aria-label="${esc(t('Activity'))}" title="${esc(t('Activity'))}" aria-expanded="false">${icon('activity')}<i class="topbar-act-dot" id="topbar-act-dot" hidden aria-hidden="true"></i></button>
       <button class="btn quiet topbar-settings" id="topbar-settings" type="button" data-focus-key="topbar-settings" aria-label="${esc(t('Launcher settings'))}" title="${esc(t('Launcher settings'))}">${icon('settings')}</button>
     </div>
     <div class="win" id="winbtns" role="group" aria-label="${esc(t('Window'))}">
@@ -22,6 +24,8 @@ export function mountTopbar(host, router) {
 
   const sws = host.querySelector('#topbar-sws');
   const taskPill = host.querySelector('#topbar-task');
+  const activityBtn = host.querySelector('#topbar-activity');
+  const activityDot = host.querySelector('#topbar-act-dot');
   const settingsBtn = host.querySelector('#topbar-settings');
 
   let renderedIds = '';
@@ -105,6 +109,14 @@ export function mountTopbar(host, router) {
       router.openGame(gBtn.dataset.topGame, { tab: 'overview', remember: true });
       return;
     }
+    if (e.target.closest('#topbar-find')) {
+      onOpenFind?.();
+      return;
+    }
+    if (e.target.closest('#topbar-activity')) {
+      onOpenActivity?.();
+      return;
+    }
     if (e.target.closest('#topbar-settings')) {
       router.openLauncher();
       return;
@@ -149,5 +161,20 @@ export function mountTopbar(host, router) {
     }
   }
 
-  return { update, refreshArt };
+  function setActivityBadge(badge = {}, { open = false } = {}) {
+    if (!activityBtn || !activityDot) return;
+    activityBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    activityDot.hidden = !badge.active;
+    activityDot.classList.toggle('err', badge.tone === 'error');
+    activityDot.classList.toggle('run', badge.tone === 'running');
+    const detail = badge.runningCount > 0
+      ? t('Activity ({count} running)', { count: badge.runningCount })
+      : badge.unseenCount > 0
+        ? t('Activity ({count} new)', { count: badge.unseenCount })
+        : t('Activity');
+    activityBtn.setAttribute('aria-label', detail);
+    activityBtn.title = detail;
+  }
+
+  return { update, refreshArt, setActivityBadge };
 }

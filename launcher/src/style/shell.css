@@ -557,6 +557,15 @@ body.pad-nav .hints {
     gap: 7px;
   }
 
+  .sws.many button {
+    padding: 0 8px;
+  }
+
+  .topbar-settings {
+    width: 38px;
+    height: 38px;
+  }
+
   .ctl {
     gap: 8px;
     padding-right: var(--pad-x);

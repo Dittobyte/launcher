@@ -6,6 +6,8 @@ import { crestStore } from '../crest-store.js';
 import { startCloseGuard } from '../close-guard.js';
 import { startGamepadNav } from '../gamepad-nav.js';
 import { loadPictures, onArtLoaded } from './art.js';
+import { mountActivity } from './activity.js';
+import { mountFind } from './find.js';
 import { mountGameView } from './game-view.js';
 import { mountHints } from './hints.js';
 import { mountLibrary } from './library.js';
@@ -18,7 +20,19 @@ export async function startShell() {
   const hintsHost = document.getElementById('padbar');
 
   const router = createRouter();
-  const topbar = mountTopbar(topbarHost, router);
+  let find = null;
+  let activity = null;
+  const topbar = mountTopbar(topbarHost, router, {
+    onOpenFind: () => find?.toggle(),
+    onOpenActivity: () => activity?.toggle(),
+  });
+  activity = mountActivity(router, {
+    onBeforeOpen: () => find?.close(),
+    onBadge: (b) => topbar.setActivityBadge(b, { open: activity?.isOpen?.() ?? false }),
+  });
+  find = mountFind(router, {
+    onBeforeOpen: () => activity?.close(),
+  });
   const hints = mountHints(hintsHost);
 
   let activeScreen = null;   // 'library' | 'game'
@@ -80,8 +94,16 @@ export async function startShell() {
     if (!MODIFIER_KEYS.has(e.key)) document.body.classList.remove('pointer-nav');
   }, true);
 
-  // Global keyboard shortcuts (Escape goes back; arrow keys move across tab/segment/library rows)
+  // Global keyboard shortcuts (Ctrl+K / Cmd+K opens Find; Escape goes back; arrow keys move across tab/segment/library rows)
   document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+      const openDlg = document.querySelector('dialog[open]');
+      if (openDlg && openDlg.id !== 'find-dialog' && openDlg.id !== 'activity-dialog') return;
+      e.preventDefault();
+      find?.toggle();
+      return;
+    }
+
     if (document.querySelector('dialog[open]')) return;
     const active = document.activeElement;
     const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
@@ -103,7 +125,7 @@ export async function startShell() {
 
     // Horizontal arrow navigation inside top bar, tab bar, segmented pickers and library cards
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      const group = active?.closest?.('.sws, .nav, .seg, .lib-filters');
+      const group = active?.closest?.('.sws, .topbar-tools, .nav, .seg, .lib-filters');
       if (group) {
         const items = [...group.querySelectorAll('button:not(:disabled)')].filter((b) => b.offsetParent !== null);
         const idx = items.indexOf(active);
@@ -122,6 +144,7 @@ export async function startShell() {
     switchPage: (step) => router.stepTab(step),
     back: () => router.back(),
     play: () => document.querySelector('[data-hero-play="play"]:not(:disabled)')?.click(),
+    find: () => find?.toggle(),
   });
 
   // Confirm closing the window while setup, packing, downloads/updates, or a hosted world runs
@@ -167,4 +190,15 @@ export async function startShell() {
   // Start stores (no startup popups!)
   store.start().catch((e) => console.error(e));
   crestStore.start().catch((e) => console.error(e));
+
+  // Dev URL query helpers for screenshots (?find=1, ?find=<query>, ?activity=1)
+  if (import.meta.env.DEV) {
+    const q = new URLSearchParams(location.search);
+    const findQ = q.get('find');
+    if (findQ !== null) {
+      setTimeout(() => find?.open(findQ === '1' ? '' : findQ), 450);
+    } else if (q.get('activity') === '1') {
+      setTimeout(() => activity?.open(), 450);
+    }
+  }
 }

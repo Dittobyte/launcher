@@ -274,8 +274,10 @@ export function render(host, ctx) {
 
     const subEl = liveEl.querySelector('#ov-task-sub');
     if (subEl) {
-      const subText = isUpdate && updatePlayable(s)
-        ? t('You can play while the update is prepared. It is installed once the game is closed.')
+      const subText = isUpdate
+        ? updatePlayable(s)
+          ? `${t('You can play while the update is prepared. It is installed once the game is closed.')} ${t('The launcher then restarts by itself.')}`
+          : t('The launcher then restarts by itself.')
         : '';
       subEl.textContent = subText;
       subEl.hidden = !subText;

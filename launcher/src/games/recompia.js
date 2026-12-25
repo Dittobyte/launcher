@@ -393,7 +393,7 @@ export const recompia = {
       icon: 'download',
       kind: 'update',
       disabled: false,
-      title: ver ? t('Update to {version}', { version: ver }) : t('Update'),
+      title: `${ver ? t('Update to {version}', { version: ver }) : t('Update')}. ${t('The launcher then restarts by itself.')}`,
       action: () => store.installUpdate(),
     };
   },

@@ -139,7 +139,9 @@ export function render(host, ctx) {
         <p class="task-pc num">${esc(pct == null ? '…' : `${pct}%`)}</p>
         ${progress(pct, { label })}
         <p class="task-msg num">${esc(label)}</p>
-        ${updatePlayable(s) ? `<p class="task-sub">${esc(t('You can play while the update is prepared. It is installed once the game is closed.'))}</p>` : ''}
+        <p class="task-sub">${esc(updatePlayable(s)
+          ? `${t('You can play while the update is prepared. It is installed once the game is closed.')} ${t('The launcher then restarts by itself.')}`
+          : t('The launcher then restarts by itself.'))}</p>
         ${canCancel ? `<div class="acts">${button(t('Cancel'), { variant: 'sm', icon: 'x', attrs: { 'data-ver': 'cancel-update' } })}</div>` : ''}
       </section>`;
       patchHtml(liveEl, html);

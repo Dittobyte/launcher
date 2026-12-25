@@ -1,7 +1,418 @@
-// Recompia Save Editor sub-page (from Saves).
+// Recompia Save Editor sub-page: embeds PokoHex (GPL-3.0, github.com/berichan/PokoHex) in a Marquee-styled iframe.
+// Handles "built without the editor", first-time game data preparation, unsaved changes indicator, Discard,
+// Write to the game (with before-edit backup first via Rust saveedit.rs), and leaving with unsaved changes.
+import '../style/saves.css';
+import { convertFileSrc } from '@tauri-apps/api/core';
+import frameCss from '../style/saves-editor-frame.css?inline';
+import fontCss from '@fontsource-variable/instrument-sans/wdth.css?url';
+import { api } from '../api.js';
 import { t } from '../i18n.js';
-import { mountStub } from './_stub.js';
+import { store } from '../store.js';
+import {
+  activeProfileName, isGameBusy, isPokoHexHtml, parseEditorFrameState, preparePercent,
+} from '../saves-model.js';
+import { button, confirm, errText, esc, icon, progress, toast } from '../ui/index.js';
 
-export function render(host, ctx) {
-  return mountStub(host, ctx, { title: t('Save Editor') });
+const FRAME = 'pokohex/index.html';
+const TOKENS = [...new Set([...frameCss.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))];
+
+/** Injects Instrument Sans and the Marquee stylesheet into PokoHex's iframe and copies launcher tokens. */
+function dress(frame) {
+  let doc;
+  try { doc = frame.contentDocument; } catch { return; }
+  if (!doc?.head) return;
+  if (!doc.getElementById('launcher-look')) {
+    const font = doc.createElement('link');
+    font.rel = 'stylesheet';
+    font.href = new URL(fontCss, location.href).href;
+    const style = doc.createElement('style');
+    style.id = 'launcher-look';
+    style.textContent = frameCss;
+    doc.head.append(font, style);
+  }
+  const from = getComputedStyle(document.documentElement);
+  for (const name of TOKENS) {
+    const val = from.getPropertyValue(name);
+    if (val) doc.documentElement.style.setProperty(name, val);
+  }
+}
+
+/** Rejections shown in PokoHex's error bar use the launcher's translated message. */
+const asError = (e) => new Error(errText(e));
+
+/** Where PokoHex fetches extracted game data (names, tables, sprites). */
+function gameDataUrl() {
+  try {
+    return convertFileSrc('', 'pokohex-data');
+  } catch {
+    return 'pokohex-data://localhost/';
+  }
+}
+
+async function isEditorBundled() {
+  try {
+    const r = await fetch(FRAME);
+    if (!r.ok) return false;
+    return isPokoHexHtml(await r.text());
+  } catch {
+    return false;
+  }
+}
+
+export async function render(el, ctx) {
+  let gone = false;
+  let themeObserver = null;
+  let frameObserver = null;
+  let dirtyFlag = null;   // explicit boolean from pokohex.setDirty when hooked, else null (DOM-inferred)
+  let editorState = { loaded: false, dirty: false, busy: false };
+  let gameBusy = isGameBusy(ctx?.state ?? store.state);
+  let profileName = '';
+  let activeHost = null;
+
+  const onBeforeUnload = (e) => {
+    if (!editorState.dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  };
+
+  const leaveGuard = async () => {
+    if (!editorState.dirty) return true;
+    return confirm({
+      title: t('Leave without saving?'),
+      body: t('You have unsaved changes in the save editor. Leaving now will discard them. Your save on disk has not been changed.'),
+      ok: t('Leave'),
+      cancel: t('Cancel'),
+      danger: true,
+      focusCancel: true,
+    });
+  };
+
+  const cleanup = () => {
+    gone = true;
+    themeObserver?.disconnect();
+    frameObserver?.disconnect();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      if (activeHost && window.pokohexHost === activeHost) delete window.pokohexHost;
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('beforeunload', onBeforeUnload);
+  }
+  ctx?.beforeLeave?.(leaveGuard);
+
+  // Load active profile name in parallel so the heading names whose save is being edited
+  api.profilesList().then((p) => {
+    if (gone) return;
+    profileName = activeProfileName(p);
+    updateTitle();
+  }).catch(() => {});
+
+  function updateTitle() {
+    const titleEl = el.querySelector('#ed-title');
+    if (titleEl) {
+      titleEl.textContent = profileName ? t('Edit save: {name}', { name: profileName }) : t('Save Editor');
+    }
+  }
+
+  function syncToolbar() {
+    const warnEl = el.querySelector('#ed-busy-warn');
+    if (warnEl) {
+      warnEl.hidden = !gameBusy;
+    }
+    const statusEl = el.querySelector('#ed-status');
+    if (statusEl) {
+      const text = editorState.dirty
+        ? t('Unsaved changes')
+        : editorState.loaded
+          ? t('No pending changes')
+          : '';
+      if (statusEl.textContent !== text) statusEl.textContent = text;
+      statusEl.classList.toggle('dirty', editorState.dirty);
+    }
+    const discardBtn = el.querySelector('#ed-discard');
+    if (discardBtn) {
+      const off = !editorState.dirty || editorState.busy || !editorState.loaded;
+      const why = !editorState.loaded
+        ? t('Load a save in the editor first.')
+        : editorState.busy
+          ? t('One moment')
+          : !editorState.dirty
+            ? t('No pending changes')
+            : '';
+      discardBtn.disabled = off;
+      discardBtn.title = off ? why : '';
+    }
+    const writeBtn = el.querySelector('#ed-write');
+    if (writeBtn) {
+      const off = !editorState.loaded || editorState.busy || gameBusy;
+      const why = gameBusy
+        ? t('The game must be closed.')
+        : editorState.busy
+          ? t('One moment')
+          : !editorState.loaded
+            ? t('Load a save in the editor first.')
+            : '';
+      writeBtn.disabled = off;
+      writeBtn.title = off ? why : '';
+    }
+  }
+
+  function readFrameState(frame) {
+    let doc;
+    try { doc = frame?.contentDocument; } catch { return; }
+    if (!doc?.body) return;
+    const statusText = doc.querySelector('.statusbar span:last-child')?.textContent ?? '';
+    const hostButtons = doc.querySelectorAll('.menubar .host-button');
+    const writeBtn = hostButtons[1] ?? null;
+    const writeDisabled = writeBtn ? writeBtn.disabled : true;
+    const main = doc.querySelector('main.application');
+    const busy = main?.getAttribute('aria-busy') === 'true';
+    editorState = parseEditorFrameState({ dirtyFlag, statusText, writeDisabled, busy });
+    syncToolbar();
+  }
+
+  function hookDirtyApi(frame) {
+    let win;
+    try { win = frame?.contentWindow; } catch { return; }
+    const pk = win?.pokohex;
+    if (!pk || pk.__launcherHooked) return;
+    pk.__launcherHooked = true;
+    const orig = typeof pk.setDirty === 'function' ? pk.setDirty.bind(pk) : null;
+    pk.setDirty = (dirty) => {
+      dirtyFlag = Boolean(dirty);
+      readFrameState(frame);
+      return orig ? orig(dirty) : undefined;
+    };
+  }
+
+  function triggerHostButton(frame, index, { bypassConfirm = false } = {}) {
+    let doc;
+    let win;
+    try {
+      doc = frame?.contentDocument;
+      win = frame?.contentWindow;
+    } catch { return false; }
+    const btns = doc?.querySelectorAll('.menubar .host-button') ?? [];
+    const target = btns[index];
+    if (!target || target.disabled) return false;
+    if (bypassConfirm && win && typeof win.confirm === 'function') {
+      const origConfirm = win.confirm;
+      win.confirm = () => {
+        win.confirm = origConfirm;
+        return true;
+      };
+      try {
+        target.click();
+      } finally {
+        setTimeout(() => { if (win.confirm !== origConfirm) win.confirm = origConfirm; }, 250);
+      }
+      return true;
+    }
+    target.click();
+    return true;
+  }
+
+  const bundled = await isEditorBundled();
+  if (gone) return cleanup;
+  if (!bundled) {
+    el.innerHTML = `<div class="one">
+      <div class="alert-block info saves-banner" role="status">
+        <div class="alert-head">${icon('info')}<h2>${esc(t('Save Editor'))}</h2></div>
+        <p class="alert-detail">${esc(t('This launcher was built without the save editor. Build it with scripts/build-pokohex.sh, then build the launcher again.'))}</p>
+      </div>
+    </div>`;
+    return cleanup;
+  }
+
+  const hostBridge = {
+    name: 'Game',
+    gameData: null,
+    opened: [],
+    bags() {
+      return hostBridge.opened;
+    },
+    async read() {
+      try {
+        const r = await api.saveEditRead();
+        hostBridge.opened = r.bags ?? [];
+        dirtyFlag = false;
+        editorState = { loaded: true, dirty: false, busy: false };
+        syncToolbar();
+        return r.files;
+      } catch (e) {
+        throw asError(e);
+      }
+    },
+    async write(files) {
+      try {
+        await api.saveEditWrite({ files });
+      } catch (e) {
+        throw asError(e);
+      }
+      dirtyFlag = false;
+      editorState = { loaded: true, dirty: false, busy: false };
+      syncToolbar();
+      toast(t('The edited save is written. The save as it was is kept in Settings > Saves > Backups.'), 'ok');
+      return t('Written to the game. A backup was made first.');
+    },
+  };
+
+  function showEditor() {
+    if (gone) return;
+    hostBridge.gameData = gameDataUrl();
+    hostBridge.opened = [];
+    activeHost = hostBridge;
+    window.pokohexHost = hostBridge;
+
+    el.innerHTML = `<div class="ed-root">
+      <div class="alert-block warn" id="ed-busy-warn" role="alert"${gameBusy ? '' : ' hidden'}>
+        <div class="alert-head">${icon('triangle-alert')}<h2>${esc(t('The game must be closed.'))}</h2></div>
+        <p class="alert-detail">${esc(t('The game is running. Close it first, then edit the save.'))}</p>
+      </div>
+      <div class="ed-tools">
+        <span class="ed-title" id="ed-title">${esc(profileName ? t('Edit save: {name}', { name: profileName }) : t('Save Editor'))}</span>
+        <span class="sp"></span>
+        <span class="ed-status" id="ed-status" role="status"></span>
+        ${button(t('Discard'), { variant: 'sm', id: 'ed-discard', disabled: true, reason: t('Load a save in the editor first.') })}
+        ${button(t('Write to the game'), { variant: 'primary', icon: 'save', id: 'ed-write', disabled: true, reason: t('Load a save in the editor first.') })}
+      </div>
+      <div class="ed-frame-wrap">
+        <iframe class="ed-frame" data-pad-frame src="${FRAME}" title="${esc(t('Save Editor'))}"></iframe>
+      </div>
+      <p class="ed-foot">${esc(t('A backup is made first. The game must be closed.'))}</p>
+    </div>`;
+
+    const frame = el.querySelector('iframe');
+    const wireFrame = () => {
+      if (gone) return;
+      dress(frame);
+      hookDirtyApi(frame);
+      readFrameState(frame);
+      frameObserver?.disconnect();
+      try {
+        if (frame.contentDocument?.body) {
+          frameObserver = new MutationObserver(() => {
+            hookDirtyApi(frame);
+            readFrameState(frame);
+          });
+          frameObserver.observe(frame.contentDocument.body, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: ['disabled', 'aria-busy', 'class'],
+          });
+        }
+      } catch { /* cross-origin not possible for same-origin frame */ }
+    };
+    frame.addEventListener('load', wireFrame);
+
+    themeObserver?.disconnect();
+    themeObserver = new MutationObserver(() => dress(frame));
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style'] });
+
+    el.querySelector('#ed-discard')?.addEventListener('click', async () => {
+      if (!editorState.dirty || editorState.busy) return;
+      const yes = await confirm({
+        title: t('Discard changes to the opened save?'),
+        body: t('Your unsaved edits in the editor will be lost. Your save on disk has not been changed.'),
+        ok: t('Discard'),
+        danger: true,
+        focusCancel: true,
+      });
+      if (!yes || gone) return;
+      triggerHostButton(frame, 0, { bypassConfirm: true });
+    });
+
+    el.querySelector('#ed-write')?.addEventListener('click', async () => {
+      if (!editorState.loaded || editorState.busy || gameBusy) return;
+      const yes = await confirm({
+        title: t('Write to the game?'),
+        body: t('Your current save is backed up first as "Before a save edit", then replaced with your edited save. The game must be closed.'),
+        ok: t('Write to the game'),
+        focusCancel: true,
+      });
+      if (!yes || gone) return;
+      triggerHostButton(frame, 1);
+    });
+
+    syncToolbar();
+  }
+
+  function updatePrepProgress(data) {
+    const bar = el.querySelector('#saveedit-bar');
+    if (!bar) return;
+    const pct = preparePercent(data);
+    const fill = bar.querySelector('i');
+    if (pct == null) {
+      bar.setAttribute('data-indeterminate', '');
+      bar.removeAttribute('aria-valuenow');
+    } else {
+      bar.removeAttribute('data-indeterminate');
+      bar.setAttribute('aria-valuenow', String(pct));
+      if (fill) fill.style.width = `${pct}%`;
+    }
+    const pctEl = el.querySelector('#saveedit-pct');
+    if (pctEl) pctEl.textContent = pct == null ? '' : `${pct}%`;
+  }
+
+  ctx?.on?.((s, why) => {
+    const nextBusy = isGameBusy(s);
+    if (nextBusy !== gameBusy) {
+      gameBusy = nextBusy;
+      syncToolbar();
+    }
+    if (why === 'saveedit' && s.saveEditData) {
+      updatePrepProgress(s.saveEditData);
+    }
+  });
+
+  async function prepare() {
+    if (gone) return;
+    el.innerHTML = `<div class="one">
+      <div class="ed-prep">
+        <div class="alert-block info" role="status">
+          <div class="alert-head">${icon('info')}<h2>${esc(t('Save Editor'))}</h2></div>
+          <p class="alert-detail">${esc(t("Making the editor's names and pictures from your game files. This happens once."))}</p>
+        </div>
+        ${progress(null, { label: t('Save Editor'), id: 'saveedit-bar' })}
+        <span class="ed-prep-pct num" id="saveedit-pct"></span>
+      </div>
+    </div>`;
+    try {
+      await api.saveEditPrepare();
+    } catch (e) {
+      if (gone) return;
+      el.innerHTML = `<div class="one">
+        <div class="alert-block saves-banner" role="alert">
+          <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Save Editor'))}</h2></div>
+          <p class="alert-detail selectable">${esc(errText(e))}</p>
+          <div class="acts">
+            ${button(t('Try again'), { icon: 'refresh-cw', id: 'saveedit-retry' })}
+          </div>
+        </div>
+      </div>`;
+      el.querySelector('#saveedit-retry')?.addEventListener('click', prepare);
+      return;
+    }
+    if (!gone) showEditor();
+  }
+
+  try {
+    if (await api.saveEditDataReady()) showEditor();
+    else await prepare();
+  } catch (e) {
+    if (!gone) {
+      el.innerHTML = `<div class="one">
+        <div class="alert-block saves-banner" role="alert">
+          <div class="alert-head">${icon('circle-x')}<h2>${esc(t('Save Editor'))}</h2></div>
+          <p class="alert-detail selectable">${esc(errText(e))}</p>
+        </div>
+      </div>`;
+    }
+  }
+
+  return cleanup;
 }

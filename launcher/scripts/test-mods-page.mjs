@@ -353,14 +353,25 @@ function makeCtx(extra = {}) {
   const afterOrder = host.querySelectorAll('.mod-item').map((n) => n.dataset.modId);
   check(afterOrder[0] === 'bigger_stacks' && afterOrder[1] === 'field_of_view', `load order moves mod down (got ${afterOrder.join(',')})`);
 
-  // Locked mod: Community Achievements switch is disabled and Unlock is shown when expanded
+  // Locked mod: Community Achievements switch is disabled, neutral Locked tag with lock icon (V17), visible reason on row (U8)
   const caBefore = host.querySelector('[data-mod-id="community_achievements"]');
   check(caBefore.querySelector('[data-act="toggle-mod"]').disabled === true, 'locked mod switch is disabled while on');
+  const lockTag = caBefore.querySelector('.mod-tag');
+  check(!!lockTag && !lockTag.classList.contains('ok') && !!lockTag.querySelector('.i-lock'), 'locked mod tag is neutral with a lock icon (V17)');
+  check(!!caBefore.querySelector('.mod-row .disabled-why') && caBefore.querySelector('.mod-row .disabled-why').textContent.includes('Locked:'), 'locked mod shows visible lock reason on collapsed row (U8)');
   caBefore.querySelector('[data-act="fold"]').click();
   await tick(20);
   const caAfter = host.querySelector('[data-mod-id="community_achievements"]');
   check(!!caAfter.querySelector('[data-act="unlock"][data-id="mod"]'), 'locked mod offers Unlock');
   check(!!caAfter.querySelector('[data-act="unlock"][data-id="sharing"]'), 'locked sharing setting offers Unlock');
+  check(caAfter.querySelectorAll('.mod-settings .disabled-why').some((n) => n.textContent.includes('Sharing is locked on')), 'locked sharing setting shows visible disabled reason (U8)');
+
+  // Background task shows visible disabled reason banner on Installed mods (U8)
+  store.patch({ update: { phase: 'download', done: 50, total: 100 } }, 'update');
+  await tick(20);
+  check(host.querySelector('#mods-banners').textContent.includes(store.state.task.label), 'installed mods shows visible task banner when disabled by a task (U8)');
+  store.patch({ update: null }, 'update');
+  await tick(20);
 
   // Built-in extras: toggle camera_aim off hides camera_aim_reach and saves to pkp.ini
   check(!!host.querySelector('[data-row="camera_aim_reach"]'), 'camera_aim_reach shown while camera_aim is on');
@@ -410,6 +421,19 @@ function makeCtx(extra = {}) {
   check(host.textContent.includes('Works with your game version (2.0.1)'), 'Browse shows game version compatibility');
   check(host.querySelectorAll('.mg-card').length === 5, `Browse renders all 5 mock cards (got ${host.querySelectorAll('.mg-card').length})`);
   check(host.querySelectorAll('#browse-cats button').length >= 3, 'Browse renders category filter buttons');
+
+  // V20: "Runs code on your PC" is neutral, while "Changes gameplay" stays warn
+  const runsCodeTags = host.querySelectorAll('.mg-card .mod-tag').filter((n) => n.textContent.includes('Runs code on your PC'));
+  check(runsCodeTags.length > 0 && runsCodeTags.every((n) => !n.classList.contains('warn')), '"Runs code on your PC" tag is neutral, not yellow (V20)');
+  const gameplayTags = host.querySelectorAll('.mg-card .mod-tag').filter((n) => n.textContent.includes('Changes gameplay'));
+  check(gameplayTags.length > 0 && gameplayTags.every((n) => n.classList.contains('warn')), '"Changes gameplay" tag stays yellow warning (V20)');
+
+  // U8: background task shows visible banner on Browse mods
+  store.patch({ update: { phase: 'download', done: 50, total: 100 } }, 'update');
+  await tick(20);
+  check(host.querySelector('#browse-banners').textContent.includes(store.state.task.label), 'Browse mods shows visible banner when disabled by a task (U8)');
+  store.patch({ update: null }, 'update');
+  await tick(20);
 
   // Search filters cards and keeps search element intact
   const search = host.querySelector('#browse-search');

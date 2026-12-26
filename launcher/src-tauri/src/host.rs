@@ -267,6 +267,13 @@ pub fn native_needs_warm_up(game_dir: &Path) -> bool {
 /// the corpus the game dumped (`[nvn] dump_missing`, shaders::MISSING_REL), writing `<game>/shader_cache/spirv`.
 /// Returns the harness's last line, or None when there is nothing to translate or no harness to run.
 pub fn native_translate_shaders(game_dir: &Path, cancel: &AtomicBool, gentle: bool, log: Option<&crate::shaders::LogFn>) -> Result<Option<String>, String> {
+    let result = translate_dumped(game_dir, cancel, gentle, log)?;
+    // Also pick up loose files left by a stopped Quick Start session, even without a dump.
+    crate::shaders::native::pack_overlay(game_dir, cancel)?;
+    Ok(result)
+}
+
+fn translate_dumped(game_dir: &Path, cancel: &AtomicBool, gentle: bool, log: Option<&crate::shaders::LogFn>) -> Result<Option<String>, String> {
     // The game writes the blocks it has no translation for to [nvn] dump_missing, which Set up sets to shader_cache/missing
     // (shaders::MISSING_REL). This used to read shader_corpus, a folder only the development ini ever used, so the blocks the
     // game dumped were never translated and every one of them stayed an unlinked program (black geometry, missing prompts).
@@ -317,7 +324,7 @@ pub fn native_translate_shaders(game_dir: &Path, cancel: &AtomicBool, gentle: bo
             return Err(result.err().unwrap_or_else(|| "cancelled".into()));
         }
     }
-    let merged = merge_translation(&scratch, &cache);
+    let merged = merge_translation(&scratch, &cache)?;
     // The scratch's results.tsv says which blocks failed: keep the folder for the next run only if some did.
     let failed = std::fs::read_to_string(scratch.join("results.tsv"))
         .map(|t| t.lines().skip(1).filter(|l| l.split('\t').nth(4).is_some_and(|s| s != "ok")).count())
@@ -326,7 +333,7 @@ pub fn native_translate_shaders(game_dir: &Path, cancel: &AtomicBool, gentle: bo
     if failed == 0 {
         let _ = std::fs::remove_dir_all(&corpus);
     }
-    merged.map(|n| Some(if n > 0 { format!("{}: {} new shaders merged into the cache", last, n) } else { last }))
+    Ok(Some(if merged > 0 { format!("{}: {} new shaders merged into the cache", last, merged) } else { last }))
 }
 
 /// Moves what `scratch` translated into `cache` without losing the rows the cache already had: the .spv files are copied
@@ -354,7 +361,7 @@ fn merge_translation(scratch: &Path, cache: &Path) -> Result<usize, String> {
         }
         let src = scratch.join(format!("{}.spv", h));
         if src.is_file() {
-            let _ = std::fs::copy(&src, cache.join(format!("{}.spv", h)));
+            std::fs::copy(&src, cache.join(format!("{}.spv", h))).map_err(|e| format!("cannot save shader {h}: {e}"))?;
         }
         added_rows.push_str(line);
         added_rows.push('\n');
@@ -436,6 +443,7 @@ pub fn native_set_up_install(
     dir: &Path,
     options: crate::gamebuild::Options,
     quick: bool,
+    compact: bool,
     gentle: bool,
     save_dir: Option<PathBuf>,
     log: Option<&crate::shaders::LogFn>,
@@ -474,7 +482,7 @@ pub fn native_set_up_install(
             }
         }
     }
-    native_set_up(dir, quick, cancel, gentle, log, progress)
+    native_set_up(dir, quick, compact, cancel, gentle, log, progress)
 }
 
 /// Linux and macOS: the exefs the game build reads, `[fs] exefs` of the pkp.ini Set up wrote (relative to the game folder).
@@ -489,6 +497,7 @@ pub fn native_exefs(dir: &Path) -> PathBuf {
 pub fn native_set_up(
     game_dir: &Path,
     quick: bool,
+    compact: bool,
     cancel: &std::sync::atomic::AtomicBool,
     gentle: bool,
     log: Option<&crate::shaders::LogFn>,
@@ -539,72 +548,23 @@ pub fn native_set_up(
         return Err("the corpus extractor found no shader blocks".into());
     }
 
+    use crate::shaders::{self, native};
+    let marker = native::setup_marker(game_dir, &romfs, blocks, compact);
     let exe = t.harness.with_file_name("spirv_harness");
-    if quick && exe.is_file() && !crate::shaders::is_complete(game_dir) && !crate::shaders::needs_retranslation(game_dir) {
-        use crate::shaders::{quick, Marker};
-        std::fs::copy(corpus.join("unique.tsv"), corpus.join("unique_all.tsv")).map_err(|e| e.to_string())?;
-        let marker = Marker { romfs: romfs.to_string_lossy().into_owned(), blocks, extracted: true, storage: "loose".into(), ..Default::default() };
+    std::fs::copy(corpus.join("unique.tsv"), corpus.join("unique_all.tsv")).map_err(|e| e.to_string())?;
+    if quick && exe.is_file() && !shaders::is_complete(game_dir) && !shaders::needs_retranslation(game_dir) {
         let jobs = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, if gentle { 2 } else { 4 });
-        if !quick::seed(game_dir, &exe, marker, jobs, gentle, cancel, |p| progress(&p.phase, p.done, p.total, &p.message))? {
+        if !shaders::quick::seed(game_dir, &exe, marker, jobs, gentle, cancel, |p| progress(&p.phase, p.done, p.total, &p.message))? {
             return Err("cancelled".into());
         }
         warm_up_run(game_dir, cancel, gentle, log, progress);
-        return Ok(quick::progress(game_dir).map_or(blocks, |v| v.0));
+        return Ok(shaders::quick::progress(game_dir).map_or(blocks, |v| v.0));
     }
 
-    // A cache with translations already (a finished run, an earlier version's cache, one made before the marker was written) gets
-    // only the blocks it has no row for, never all of them again: the corpus grows under a finished cache (since #964 it holds the
-    // romfs root's link data, 239 blocks more for 2.0.1), and comparing counts here translated all 99,251 again. Through a scratch
-    // folder: a harness run writes results.tsv for the blocks it was given, so it never runs over the cache's own folder then.
-    if let Ok(table) = std::fs::read_to_string(spirv.join("results.tsv")) {
-        let have: std::collections::HashSet<&str> = table.lines().skip(1).filter_map(|l| l.split('\t').next()).collect();
-        let list = std::fs::read_to_string(corpus.join("unique.tsv")).map_err(|e| format!("cannot read the corpus list: {}", e))?;
-        let mut lines = list.lines();
-        let header = lines.next().unwrap_or("");
-        let todo: Vec<&str> = lines.filter(|l| !l.is_empty() && !have.contains(l.split('\t').next().unwrap_or(""))).collect();
-        if !todo.is_empty() {
-            if let Some(l) = log {
-                l(&format!("{} of {} shader blocks are not in the cache yet: translating those", todo.len(), blocks));
-            }
-            std::fs::write(corpus.join("unique.tsv"), format!("{}\n{}\n", header, todo.join("\n")))
-                .map_err(|e| format!("cannot write the corpus list: {}", e))?;
-            let scratch = crate::shaders::cache_dir(game_dir).join(".translate");
-            let _ = std::fs::remove_dir_all(&scratch);
-            std::fs::create_dir_all(&scratch).map_err(|e| format!("cannot create {}: {}", scratch.display(), e))?;
-            let n = todo.len() as u64;
-            progress("translate", 0, n, &format!("Translating {} shaders...", n));
-            let completed = crate::harness::run_native(&t.harness, &corpus, &scratch, cancel, gentle, log, |line| {
-                if let Some(done) = line.trim().split_once('/').and_then(|(d, _)| d.trim().parse::<u64>().ok()) {
-                    progress("translate", done.min(n), n, &format!("Translating shaders: {} of {}...", done.min(n), n));
-                }
-            })?;
-            if !completed {
-                let _ = std::fs::remove_dir_all(&scratch);
-                return Err("cancelled".into());
-            }
-            let merged = merge_translation(&scratch, &spirv);
-            let _ = std::fs::remove_dir_all(&scratch);
-            merged?;
-        } else {
-            progress("translate", blocks as u64, blocks as u64, "Every shader is translated already.");
-        }
-        warm_up_run(game_dir, cancel, gentle, log, progress);
-        crate::shaders::mark_complete(game_dir, &romfs.to_string_lossy(), blocks)?;
-        return Ok(blocks);
-    }
-
-    progress("translate", 0, blocks as u64, &format!("Translating {} shaders...", blocks));
-    let completed = crate::harness::run_native(&t.harness, &corpus, &spirv, cancel, gentle, log, |line| {
-        if let Some((n, _)) = line.trim().split_once('/') {
-            if let Ok(done) = n.trim().parse::<u64>() {
-                let done = done.min(blocks as u64);
-                progress("translate", done, blocks as u64, &format!("Translating shaders: {} of {}...", done, blocks));
-            }
-        }
+    native::full(game_dir, marker, cancel, progress, |stage, line| {
+        crate::harness::run_native(&t.harness, &corpus, stage, cancel, gentle, log, line)
     })?;
-    if !completed { return Err("cancelled".into()); }
     warm_up_run(game_dir, cancel, gentle, log, progress);
-    crate::shaders::mark_complete(game_dir, &romfs.to_string_lossy(), blocks)?;
     Ok(blocks)
 }
 

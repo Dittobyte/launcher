@@ -19,6 +19,8 @@
 //! player makes it smaller (main.rs compact_shaders).
 //! Its only crate-local imports are host.rs (with download.rs) and shader_archive.rs, so `examples/shader_setup.rs` can build them alone.
 
+#[path = "native_shaders.rs"]
+pub mod native;
 #[path = "quick_shaders.rs"]
 pub mod quick;
 
@@ -298,13 +300,6 @@ pub fn rows_missing(game_dir: &Path) -> Option<(usize, usize)> {
     let (_, rows) = read_tsv(&game_dir.join(SPIRV_REL).join("results.tsv")).ok()?;
     let have = rows.iter().map(|r| first_col(r)).collect::<HashSet<_>>().len();
     (have < blocks).then_some((have, blocks))
-}
-
-/// Records a finished cache (the macOS setup translates it itself, outside shaders::run): `is_complete` then says so and
-/// Set up does not run again until the RomFS or the translator changes.
-pub fn mark_complete(game_dir: &Path, romfs: &str, blocks: usize) -> Result<(), String> {
-    let m = Marker { romfs: romfs.to_string(), extracted: true, blocks, complete: true, quick: false, translator: translator_rev(), storage: "loose".into() };
-    write_marker(game_dir, &m)
 }
 
 /// True when the cache was finished by an older translator that a later fix changes: Set up has to run once more.

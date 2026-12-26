@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## Unreleased
+
+- Linux and macOS now pack shaders by default on new installs, both during full setup and with Quick Start. Existing loose caches can be packed in Settings without translating them again.
+
 ## 1.0.0
 
 ### The launcher updates itself

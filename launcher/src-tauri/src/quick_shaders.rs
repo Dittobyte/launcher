@@ -447,18 +447,15 @@ done
         )
         .unwrap();
         fs::write(dir.join("shader_order.txt"), hashes[1]).unwrap();
-        let marker = Marker {
-            blocks: 4,
-            extracted: true,
-            storage: "compact".into(),
-            ..Default::default()
-        };
+        let marker = native::setup_marker(&dir, Path::new("romfs"), 4, true);
+        assert_eq!(marker.storage, "compact");
         let cancel = AtomicBool::new(true);
         assert!(!seed(&dir, &exe, marker.clone(), 1, true, &cancel, |_| {}).unwrap());
         assert!(!ready(&dir, true));
         cancel.store(false, Ordering::Release);
         assert!(seed(&dir, &exe, marker, 1, true, &cancel, |_| {}).unwrap());
         assert_eq!(progress(&dir), Some((2, 4)));
+        assert_eq!(crate::shader_archive::storage(&dir).mode, "compact");
         assert!(ready(&dir, true) && !ready(&dir, false));
         let io = cache_dir(&dir).join("quick-live");
         let start =
@@ -492,7 +489,9 @@ done
             5
         );
         assert!(!corpus.exists());
+        assert!(crate::shader_archive::loose_files(&dir).is_empty());
         let archive = crate::shader_archive::Archive::open(&dir);
+        assert_eq!(archive.read("4000000000000004").unwrap(), b"blob");
         for h in hashes {
             assert_eq!(archive.read(h).unwrap(), b"blob");
         }

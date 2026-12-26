@@ -86,7 +86,7 @@ pub fn run(dir: &Path, cfg: &Config, gentle: bool, cancel: &AtomicBool, emit: &m
         settings::ensure_play_paths(dir, &chosen.exefs, &chosen.romfs, &chosen.romfs_base, &report_dump.aoc_dir)?;
         let save = Some(saveimport::locate(dir).0);
         if host::native_game() {
-            let count = host::native_set_up_install(dir, options, cfg.quick_shaders, gentle, save, Some(&log), cancel, &mut |phase, done, total, message| {
+            let count = host::native_set_up_install(dir, options, cfg.quick_shaders, !cfg.loose_shaders, gentle, save, Some(&log), cancel, &mut |phase, done, total, message| {
                 report(progress(phase, done, total, message));
             })?;
             finished_build(dir, cfg, &tools)?;

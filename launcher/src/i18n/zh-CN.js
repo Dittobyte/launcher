@@ -1183,7 +1183,7 @@ export default {
   'The last try failed: {error}': '上次尝试失败：{error}',
   'Update co-op': '更新合作模式',
   'Mods in co-op': '合作模式中的模组',
-  'Mods that only change your visuals, sound or interface can work. Shared gameplay mods like Bigger Stacks require a server build that supports them and matching mod versions and settings. Unsupported mods like weather mods stay off. Your Solo settings stay the same.': '只改变你本地画面、声音或界面的模组可能可以使用。影响共同玩法的模组（如 Bigger Stacks）需要服务器版本提供支持，且模组版本和设置必须一致。天气模组等不受支持的模组会保持禁用。单人模式的设置不会改变。',
+  'Co-op uses the active Solo profile’s mods. Local visual, sound and interface mods can work. Everyone needs Play as Pokémon 1.9.11 to use it, but each player can choose a different species. Bigger Stacks, Gathering Boost and Run Speed need server support and matching versions and settings for everyone. Weather mods stay off. Solo settings stay unchanged.': '合作模式使用当前单人档案的模组。仅改变本地画面、声音或界面的模组可能适用。使用 Play as Pokémon 时，所有人都需要 1.9.11 版，但可以各自选择不同的宝可梦种类。Bigger Stacks、Gathering Boost 和 Run Speed 需要服务器支持，且所有人的版本和设置必须一致。天气模组保持禁用。单人设置不变。',
   'Set up co-op': '设置合作模式',
   'Stop the world server first.': '请先停止世界服务器。',
   'Max players must be between 1 and {max}': '最大玩家数必须在 1 到 {max} 之间',

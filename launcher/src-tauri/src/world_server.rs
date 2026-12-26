@@ -950,6 +950,13 @@ fn missing_world(dir: &Path) -> String {
     "This copy has no complete world save. Keep the folder. Import the original save with G00/CMNDAT.BIN. For older co-op, use the complete group save from the last host.".into()
 }
 
+// Set up prepares hooks for the active Solo profile. Use its mod settings even when
+// the world or joining player has a different save account.
+fn apply_mod_profile(cmd: &mut std::process::Command, game_dir: &Path) {
+    let profiles = crate::profiles::load(game_dir);
+    cmd.env("NXRT_MODS_CONFIG_ACCOUNT", saveimport::account_key_of(&profiles.active_profile().uid));
+}
+
 pub fn build_server_env(world_dir: &Path) -> Vec<(&'static str, String)> {
     vec![
         ("NXRT_ALLOW_MULTIPLE", "1".into()),
@@ -1302,6 +1309,7 @@ pub fn start_server(state: &WorldServerState, game_dir: &Path, opts: &StartOptio
     for (k, v) in build_server_env(&world_dir) {
         cmd.env(k, v);
     }
+    apply_mod_profile(&mut cmd, game_dir);
     // The game opens the save of one account: the one this world was made from, whoever plays single player on this PC now.
     cmd.env("NXRT_ACCOUNT_UID", uid);
     if use_relay {
@@ -1569,6 +1577,7 @@ pub fn join_server(
     ) {
         cmd.env(k, v);
     }
+    apply_mod_profile(&mut cmd, game_dir);
     // The old co-op had one player on a PC, or more on a split screen: its character is the first profile's, never another one's.
     if !is_non_default {
         cmd.env("NXRT_PKP_WORLD_V2_SAVES", world_source::v2_characters(game_dir));
@@ -1644,6 +1653,22 @@ pub fn join_server(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mod_profile_follows_solo_without_changing_the_save_account() {
+        let dir = std::env::temp_dir().join(format!("pkp_ws_mod_profile_{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let store = crate::profiles::add(&dir, "Second").unwrap();
+        let second = store.profiles.iter().find(|p| p.name == "Second").unwrap();
+        crate::profiles::select(&dir, &second.id).unwrap();
+        let mut cmd = std::process::Command::new("unused");
+        cmd.env("NXRT_ACCOUNT_UID", "0123456789abcdef0123456789abcdef");
+        apply_mod_profile(&mut cmd, &dir);
+        let get = |key: &str| cmd.get_envs().find(|(k, _)| *k == key).and_then(|(_, v)| v?.to_str());
+        assert_eq!(get("NXRT_MODS_CONFIG_ACCOUNT"), Some(saveimport::account_key_of(&second.uid).as_str()));
+        assert_eq!(get("NXRT_ACCOUNT_UID"), Some("0123456789abcdef0123456789abcdef"));
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn client_exit_failure_rule() {

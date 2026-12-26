@@ -1181,7 +1181,7 @@ export default {
   'The last try failed: {error}': 'A última tentativa falhou: {error}',
   'Update co-op': 'Atualizar cooperativo',
   'Mods in co-op': 'Mods no cooperativo',
-  'Mods that only change your visuals, sound or interface can work. Shared gameplay mods like Bigger Stacks require a server build that supports them and matching mod versions and settings. Unsupported mods like weather mods stay off. Your Solo settings stay the same.': 'Mods que só alteram seus gráficos, som ou interface podem funcionar. Mods que mudam a partida compartilhada, como Bigger Stacks, exigem uma versão do servidor compatível e as mesmas versões e configurações dos mods. Mods sem suporte, como os de clima, ficam desativados. Suas configurações do modo Solo não mudam.',
+  'Co-op uses the active Solo profile’s mods. Local visual, sound and interface mods can work. Everyone needs Play as Pokémon 1.9.11 to use it, but each player can choose a different species. Bigger Stacks, Gathering Boost and Run Speed need server support and matching versions and settings for everyone. Weather mods stay off. Solo settings stay unchanged.': 'O cooperativo usa os mods do perfil Solo ativo. Mods locais de gráficos, som e interface podem funcionar. Para usar Play as Pokémon, todos precisam da versão 1.9.11, mas cada um pode escolher sua espécie. Bigger Stacks, Gathering Boost e Run Speed exigem um servidor compatível e as mesmas versões e configurações para todos. Mods de clima ficam desativados. As configurações do modo Solo não mudam.',
   'Set up co-op': 'Configurar cooperativo',
   'Stop the world server first.': 'Pare o servidor do mundo primeiro.',
   'Max players must be between 1 and {max}': 'O máximo de jogadores deve estar entre 1 e {max}',

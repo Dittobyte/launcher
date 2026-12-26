@@ -6,8 +6,8 @@ What players notice, newest first. A release's notes are its section here (`.git
 
 - Missed the Chansey Plant giveaway? Recompia has reopened `P0K0P1AGARDENS` indefinitely. At a PC, choose **Get Items > Mystery Gifts > Get with Code/Password** to claim one Chansey Plant per save.
 - Recompia Events now accepts free public codes under Mystery Gifts > Get with Code/Password and fixes a crash when loading saved gifts offline.
-- Co-op servers and players now use the active Solo profile for mod settings on supported builds. World and player save accounts stay the same.
-- Recompia setup now explains which mods can work in co-op and which stay off.
+- On supported Recompia builds, co-op uses your active Solo profile for mod selection and settings. Your world and player saves stay unchanged.
+- Recompia Setup explains which mods work in co-op and which stay off. For example, everyone must match the host's Bigger Stacks size, but each player can choose a different Pokémon in Play as Pokémon.
 
 ## 1.0.1
 

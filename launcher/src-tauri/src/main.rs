@@ -15,6 +15,11 @@ mod cli;
 mod cli_progress;
 mod components;
 mod config;
+mod ceus_saves;
+mod ceus_mods;
+mod ceus_settings;
+mod ceus_about;
+mod ceus_cmds;
 mod crest;
 mod crest_cmds;
 mod crest_host;
@@ -362,6 +367,22 @@ fn main() {
             zonith_cmds::zonith_setup,
             zonith_cmds::zonith_play,
             zonith_cmds::zonith_open_dir,
+            ceus_saves::ceus_saves,
+            ceus_mods::ceus_mods,
+            ceus_settings::ceus_settings,
+            ceus_settings::ceus_write_settings,
+            ceus_settings::ceus_fonts,
+            ceus_about::ceus_setup_log,
+            ceus_about::ceus_open_folder,
+            ceus_about::ceus_export_logs,
+            ceus_about::ceus_remove_game_files,
+            ceus_cmds::ceus_status,
+            ceus_cmds::ceus_download,
+            ceus_cmds::ceus_cancel,
+            ceus_cmds::ceus_set_dump,
+            ceus_cmds::ceus_prepare,
+            ceus_cmds::ceus_play,
+            ceus_cmds::ceus_open_dir,
             crest_cmds::crest_status,
             crest_cmds::crest_download,
             crest_cmds::crest_cancel,

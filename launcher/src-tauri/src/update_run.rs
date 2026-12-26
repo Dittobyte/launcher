@@ -42,6 +42,7 @@ pub fn run(app: &AppHandle, st: &update::UpdateState, plan: &dyn Fn() -> Result<
 fn other_work(app: &AppHandle) -> Option<String> {
     crate::zonith_cmds::busy_reason()
         .or_else(crate::crest_cmds::busy_reason)
+        .or_else(crate::ceus_cmds::busy_reason)
         .map(String::from)
         .or_else(|| crate::world_server::is_running(app.world_server().inner()).then(|| "A co-op world server is running. Stop it first, then update.".into()))
         .or_else(|| crate::window::editor_dirty().then(|| crate::window::EDITOR_UNSAVED.into()))

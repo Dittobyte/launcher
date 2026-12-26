@@ -35,7 +35,7 @@ fn load(cache: &Path, refresh: bool, fetch: impl FnOnce() -> Result<Vec<u8>, Str
             Some(text) => {
                 if text != kept {
                     if let Err(e) = crate::settings::write_atomic(cache, text) {
-                        eprintln!("notices not kept: {}", e);
+                        diagnostic!("notices not kept: {}", e);
                     }
                 }
                 text.to_owned()
@@ -43,7 +43,7 @@ fn load(cache: &Path, refresh: bool, fetch: impl FnOnce() -> Result<Vec<u8>, Str
             None => kept,
         },
         Err(e) => {
-            eprintln!("notices: {}", e);
+            diagnostic!("notices: {}", e);
             kept
         }
     }

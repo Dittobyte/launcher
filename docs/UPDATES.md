@@ -1,0 +1,36 @@
+# Versions, updates and releases
+
+An install holds two products, each with its own version, its own releases and its own update:
+
+| | Launcher | Recompia |
+|---|---|---|
+| Releases | `Dittobyte/launcher` | `Dittobyte/Recompia` |
+| Package | `Dittobyte-Launcher-<version>-<platform>` | `Recompia-<version>-<platform>` |
+| Version | in the program (`tauri.conf.json`, stamped by the release) | `tools/build/version.txt`, else the first entry of `CHANGELOG.txt` (`recompia_version.rs`) |
+| Looked for | at start, then every 5 minutes | at start, then every 30 minutes, with Zonith and Crest |
+| Offered | **Update launcher** at the top of every page, and Launcher settings | Recompia's **Update**, and its **Versions** page |
+| Channels | one | Stable and Experimental |
+| Its files | the launcher, its old-name starter, `tools/pokohex/`, `licenses/launcher/` | everything else |
+
+- **Neither touches the other's files.** Recompia's package carries the newest launcher so that one download is a whole install, but an
+  update of Recompia, or a step back to an older one, passes the launcher's files over (`release_names.rs is_launchers`,
+  `update_apply.rs`).
+- **One press, never by itself.** An update is offered and the player starts it. One update runs at a time, whichever product it is.
+- **The checks.** `schedule.rs` decides when (no clock, tested), `update_schedule.rs` runs them, `update_check.rs` asks GitHub with the ETag
+  of the last answer, so an unchanged answer costs nothing. A failed check waits longer each time; the last failure is shown with
+  **Try again**. After sleep or when the window comes back to the front, an old answer is asked for again.
+- **The install.** `update_run.rs` is the same for both: download, checksum (`SHA256SUMS.txt`), unpack, wait for the game to close, swap with
+  the old files kept, restart, and put the old files back if the new launcher does not start.
+- **The translator's revision** belongs to Recompia's package (`tools/build/translator_rev.txt`), so a newer launcher never asks for shader
+  work the installed translator cannot do (`shaders.rs translator_rev`).
+- An install kept by RecompLauncher, a build from a checkout (version 0.1.1 or 0.0.0) and the Nix package do not update themselves.
+
+## Releasing the launcher
+
+1. If Recompia's settings, command line page or Modtopia changed: `sh launcher/scripts/sync-recompia.sh`, run the checks, commit.
+2. Write `## <version>` at the top of `CHANGELOG.md`. It becomes the release's notes.
+3. Actions > **Release** > Run workflow, on `main`, with the version (`1.0.1`). Without a version it only builds.
+
+The release is a draft until every platform's package and the checksums are on it. It needs the repository secret `RATINGS_TOKEN`.
+
+Recompia needs no release for this, and nothing is changed there. Its next release takes the newest launcher release by itself.

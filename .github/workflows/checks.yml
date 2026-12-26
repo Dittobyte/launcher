@@ -1,5 +1,5 @@
-# Checks the launcher on every pull request and push: texts, commands, build, page tests, then the Rust side on Linux and for Windows.
-# Recompia checks the same code again with its own runtime when it takes a new commit (launcher.pin there).
+# Checks the launcher on every pull request and push: texts, commands, build, page tests, then the Rust side on Linux and for Windows, on main also on macOS.
+# Recompia checks its settings against this repository's main branch when they change there (launcher-checks.yml).
 name: Launcher checks
 
 on:
@@ -62,3 +62,19 @@ jobs:
       - run: mkdir -p ../dist && touch ../dist/index.html
       - run: cargo test
       - run: cargo check --target x86_64-pc-windows-gnu --all-targets
+
+  # pushes to main only: a macOS runner for every pull request is not worth it
+  macos:
+    if: github.event_name == 'push'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: launcher/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher/src-tauri
+      - run: mkdir -p ../dist && touch ../dist/index.html
+      - run: cargo check --all-targets

@@ -75,7 +75,8 @@ and returns to where the player came from.
 | Today | Commands (`api.js`) | New place |
 |---|---|---|
 | Home, Play, status, crash card | `getOverview launcherState play gameStatus openGameFile` | bar + Overview; a crash is a block at the top of Overview |
-| Update, channel, versions, builds, notes | `getReleases listBuilds installUpdate installVersion cancelUpdate` | Update in the bar; `What changed` on Overview; sub-page **Versions** (from At a glance > Version) |
+| The launcher's own update ([UPDATES.md](UPDATES.md)) | `launcherCheckStatus checkLauncherUpdate installLauncherUpdate` | **Update launcher** in the top bar of every page; Launcher settings > General |
+| Recompia's update, channel, versions, builds, notes | `getReleases listBuilds installUpdate installVersion cancelUpdate` | Update in the bar; `What changed` on Overview; sub-page **Versions** (from At a glance > Version) |
 | Set up, game files, DLC, preflight | `pickFolder pickPackage pickNsp validateDump saveDump savedGameBuild importPackage importDlc cancelUnpack startSetup setupStatus cancelSetup preflight` | Overview while the game is not ready; later Settings > Files |
 | Co-op worlds, server, backups | `worldServer* coopSetup` | Recompia in Co-op mode: Overview > Worlds, then a sub-page per world |
 | Link Play | `relay* lanReport publicIp` | Recompia in Co-op mode: Overview > Link Play, sub-page |
@@ -116,5 +117,5 @@ New functions, in this order of worth:
 5. **Backups from the start.** A copy of the save is made when the game closes unless the player switched backups off.
 6. **Find anything.** Ctrl+K, or the search button in the top bar: games, pages, settings and common actions by name, in the player's language and in English.
 7. **Activity.** Everything that runs or ended since the launcher started, with its result and the button that belongs to it, one press from the top bar.
-8. **Updates always arrive** (owner). The launcher looks for updates while it stays open, not only at start; a check that fails is visible and tried again; a new launcher never shows an old page; and there is always a way
+8. **Updates always arrive** (owner). The launcher looks for its own update every 5 minutes and for the games' every 30, not only at start; a check that fails is visible and tried again; a new launcher never shows an old page; and there is always a way
    to update, however old the version. Nothing restarts or installs by itself while a game, setup or server runs.

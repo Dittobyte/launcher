@@ -19,6 +19,8 @@ and what must not break.
 - Commit in small steps on the branch you were given. Never push. Never edit a test only to make it pass: if a test covers something that
   was removed on purpose, say so in your report.
 - Report what you did not check. Never claim a check you did not run.
-- **This is the only place the launcher is changed.** Recompia builds the commit in its `launcher.pin`; after a change is on `main` here, a PR there
-  raises it. `runtime/docs/*.json`, `runtime/third_party/modtopia` and `docs/command-line.md` are copies of Recompia's files, for this repository's checks.
+- **This is the only place the launcher is changed.** It has its own version and releases
+  ([docs/UPDATES.md](docs/UPDATES.md)); nothing in Recompia changes for them. `runtime/docs/*.json`, `runtime/third_party/modtopia` and `docs/command-line.md` are
+  copies of Recompia's files, built into the launcher: `launcher/scripts/sync-recompia.sh` renews them, never edit them here.
+- A change players notice gets a line in `CHANGELOG.md`.
 - News for players needs no release: edit `NOTICES.md`.

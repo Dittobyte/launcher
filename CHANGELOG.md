@@ -1,0 +1,24 @@
+# Changelog
+
+What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
+
+## 1.0.0
+
+### The launcher updates itself
+- **A version of its own.** The launcher no longer waits for a new Recompia. It looks for its own update at every start and every 5 minutes, and **Update launcher** appears at the top of every page. Games are still looked for every 30 minutes.
+- Updating the launcher takes seconds: no game is built again, and saves, settings and shaders are not touched.
+- Updating Recompia, or going back to an older version of it, leaves the launcher as it is. **Launcher settings** shows the launcher's version, Recompia's **Versions** page shows Recompia's.
+
+### Your launcher, your games
+- **Shown games:** pick which games you see in **Launcher settings**.
+- Small animations on hover and press, and the picture of the game in front drifts slowly. Switch them off under **Animations** if motion bothers you.
+
+### Quick Start (experimental)
+- Optional: play after a short set up, and let the remaining shaders finish while you play. Off unless you switch it on; the full set up stays the default.
+
+### Fixed
+- Damaged launcher settings are kept as a copy and the launcher says so, instead of starting over without a word.
+- Zonith and Crest show what is installed at once, also with a slow connection or none.
+- Starting Crest, copying a save and making a world backup no longer freeze the window.
+- Mods and extra parts that could not be loaded are tried again without a restart.
+- Choosing **the version before** no longer undoes a setting you changed meanwhile.

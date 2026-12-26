@@ -109,7 +109,7 @@ launcher's own.
 3. **Play** turns on once setup has finished. The launcher starts pkp.exe with no paths on the command line. A `pkp.ini`
    next to it makes its folder the working directory, and every path comes from the ini (relative paths start there).
 
-`release\Play.bat` starts the game the same way without the launcher (after setup).
+`Play.bat` in the release starts the game the same way without the launcher (after setup).
 
 Steam shortcuts added by the launcher still open its window. Use the launcher with no options when you want it to check for
 updates before you play.
@@ -149,6 +149,10 @@ update continues from the cache. Installs never set up, development trees and re
 skip the step. Headless check of the whole first run:
 `cargo run --release --example first_run -- <game dir> <exefs> <romfs> <tools dir> [shader limit] [jobs]`.
 
+## The launcher's own releases
+
+The launcher has its own version and updates itself, apart from every game: [docs/UPDATES.md](../docs/UPDATES.md).
+
 ## Release folder
 
 The launcher looks for its tools in `tools\` next to its own exe. A release folder must contain:
@@ -158,7 +162,7 @@ pkp.exe                     the game (game-build)
 Recompia.exe                this launcher (npm run tauri build)
 PokopiaLauncher.exe         the starter under the launcher's old file name (launcher/stub): starts Recompia.exe beside it,
                             so shortcuts made before the rename keep working
-Play.bat                    release\Play.bat (optional)
+Play.bat                    Recompia's game-build\release_b\Play.bat (optional)
 tools\
   spirv_harness\            self-contained publish of nx tools/shaders/harness:
                               dotnet publish tools\shaders\harness\SpirvHarness.csproj -c Release -r win-x64
@@ -214,7 +218,7 @@ The launcher also builds as a native Linux program (`npm run tauri build -- --no
 `--bundles appimage`). Tauri draws it with WebKitGTK there, so it needs no WebView2, which Proton lacks (the Windows launcher
 does not start under Proton). Releases ship it as `Recompia-<version>-linux-x86_64.tar.gz` (and `-linux-aarch64`): the Windows package with
 `Recompia.AppImage` in place of `Recompia.exe` and the starter script `PokopiaLauncher.AppImage` (launcher/stub/old-name.sh) in
-place of `PokopiaLauncher.exe` (built by the `linux` jobs of `.github/workflows/release.yml`). A
+place of `PokopiaLauncher.exe`. A
 build of your own goes in the release folder next to `tools/`. The game stays the Windows
 `pkp.exe`; what differs on Linux is in `src-tauri/src/host.rs`:
 

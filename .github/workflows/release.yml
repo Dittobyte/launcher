@@ -1,0 +1,287 @@
+# Builds the launcher for every platform and, when a version is given, publishes it as this repository's release. Every open launcher
+# looks here every five minutes (update_schedule.rs), and Recompia's release takes its launcher from the newest one.
+#
+# To release: write the version's section in CHANGELOG.md, then run this workflow on main with the version. Without a version it only
+# builds, and the packages are the run's artifacts.
+#
+# Each platform's package is Dittobyte-Launcher-<version>-<platform> (scripts/make-package.sh, release_names.rs in the launcher).
+# The mod ratings need the repository secret RATINGS_TOKEN (ratings_token.rs); a release is not published without it.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Publish as this version, for example 1.0.1 (from main). Empty: build only.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      pokohex_source: ${{ steps.v.outputs.pokohex_source }}
+    env:
+      ASKED: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        run: |
+          echo "pokohex_source=PokoHex-source-$(tr -d ' \r\n' < launcher/pokohex/PIN | cut -c1-12).tar.gz" >> "$GITHUB_OUTPUT"
+          if [ -z "$ASKED" ]; then echo "version=0.0.0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::a version is published from main only (this run: $GITHUB_REF)"; exit 1; }
+          printf '%s' "$ASKED" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' > /dev/null || { echo "::error::'$ASKED' is not <x.y.z>"; exit 1; }
+          # a launcher only takes a newer version, so an older or repeated number would reach nobody
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" -q '.[] | select(.draft == false) | .tag_name' | sed -n 's/^v//p' | sort -V | tail -1)
+          if [ -n "$last" ] && [ "$(printf '%s\n%s\n' "$ASKED" "$last" | sort -V | tail -1)" = "$last" ]; then
+            echo "::error::$ASKED is not newer than the last release, $last"; exit 1
+          fi
+          sh .github/scripts/release-notes.sh "$ASKED" > /dev/null
+          echo "version=$ASKED" >> "$GITHUB_OUTPUT"
+
+      - name: The mod ratings token
+        if: inputs.version != ''
+        env:
+          RATINGS_TOKEN: ${{ secrets.RATINGS_TOKEN }}
+        run: '[ -n "$RATINGS_TOKEN" ] || { echo "::error::the repository secret RATINGS_TOKEN is missing: players could not rate mods with this build"; exit 1; }'
+
+      # a launcher older than the newest Recompia still works with it, so this warns and does not stop a release
+      - name: The copies of Recompia's files
+        run: |
+          sh launcher/scripts/sync-recompia.sh --check \
+            || echo "::warning::these copies are not what Recompia's main branch has. Run launcher/scripts/sync-recompia.sh so the launcher shows its newest settings"
+
+  build:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: windows-x64, runner: windows-2025, rid: win-x64 }
+          - { platform: linux-x86_64, runner: ubuntu-22.04, rid: linux-x64 }
+          - { platform: linux-aarch64, runner: ubuntu-22.04-arm, rid: linux-arm64 }
+          - { platform: macos-aarch64, runner: macos-latest, rid: osx-arm64 }
+    name: build (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      # empty when the secret is missing: such a build has no mod ratings
+      RECOMPIA_RATINGS_TOKEN: ${{ secrets.RATINGS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher/src-tauri
+
+      - name: Packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libudev-dev \
+            file g++ pkg-config
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: launcher/package-lock.json
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # the editor goes into the launcher's pages, so before the launcher is built; its data tool goes into the package
+      - name: Save editor (PokoHex)
+        run: sh launcher/scripts/build-pokohex.sh --extractor ${{ matrix.rid }} out/pokohex
+
+      - name: Version in the files
+        if: inputs.version != ''
+        run: node launcher/scripts/set-version.mjs "${{ needs.version.outputs.version }}"
+
+      - name: Pages
+        working-directory: launcher
+        run: npm ci --no-audit --no-fund
+
+      - name: Launcher (Windows)
+        if: runner.os == 'Windows'
+        working-directory: launcher
+        run: |
+          npm run tauri build
+          cargo build --release --locked --manifest-path stub/Cargo.toml
+          cp src-tauri/target/release/recompia.exe stub/target/release/recompia-stub.exe ../out/
+
+      - name: Launcher (macOS)
+        if: runner.os == 'macOS'
+        working-directory: launcher
+        run: |
+          npm run tauri build -- --no-bundle   # a plain program in a folder, not a .app
+          file src-tauri/target/release/recompia | grep arm64
+          cp src-tauri/target/release/recompia ../out/Recompia
+
+      - name: Launcher (Linux, AppImage)
+        if: runner.os == 'Linux'
+        working-directory: launcher
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1     # linuxdeploy is an AppImage itself; no FUSE on the runner
+          NO_STRIP: true
+        run: |
+          # linuxdeploy and its plugins are downloaded from GitHub while bundling, and a failed download fails the build although nothing
+          # is wrong with the code. The compiled launcher is reused, so a retry only repeats the bundling.
+          for try in 1 2 3; do
+            if npm run tauri build -- --bundles appimage --config '{"bundle":{"active":true}}'; then break; fi
+            [ "$try" = 3 ] && { echo "::error::the AppImage could not be bundled after 3 tries"; exit 1; }
+            echo "::warning::AppImage bundling failed (try $try of 3), trying again in 30 s"
+            rm -rf src-tauri/target/release/bundle/appimage
+            sleep 30
+          done
+          cp src-tauri/target/release/bundle/appimage/*.AppImage ../out/Recompia.AppImage
+
+      - name: AppImage runtime without FUSE 2
+        # linuxdeploy's runtime needs libfuse2, which Ubuntu 24.04 and others no longer install; the static type2 runtime (pinned)
+        # needs none. The AppImage is that runtime followed by the same squashfs.
+        if: runner.os == 'Linux'
+        working-directory: out
+        run: |
+          case "${{ matrix.platform }}" in
+            linux-x86_64) arch=x86_64 sum=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
+            linux-aarch64) arch=aarch64 sum=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
+          esac
+          curl -fsSL --retry 3 -o runtime "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$arch"
+          echo "$sum  runtime" | sha256sum -c -
+          off=$(APPIMAGE_EXTRACT_AND_RUN=1 ./Recompia.AppImage --appimage-offset)
+          { cat runtime; tail -c +$((off + 1)) Recompia.AppImage; } > new
+          chmod 755 new && mv new Recompia.AppImage && rm runtime
+          ./Recompia.AppImage --appimage-offset
+
+      # only here do dpkg and /usr/share/doc know the libraries the AppImage took from this runner
+      - name: Library notices of the AppImage
+        if: runner.os == 'Linux'
+        run: sh launcher/scripts/appimage-notices.sh out/Recompia.AppImage out/appimage-notices
+
+      - name: The AppImage starts
+        if: runner.os == 'Linux'
+        run: |
+          # the AppImage leaves the graphics stack to the host (it must match the driver); a desktop has it, this runner does not
+          sudo apt-get install -y -q --no-install-recommends xvfb libegl1 libgl1 libgles1 libgles2 libgl1-mesa-dri libvulkan1
+          code=0
+          APPIMAGE_EXTRACT_AND_RUN=1 timeout 20 xvfb-run -a out/Recompia.AppImage > start.log 2>&1 || code=$?
+          cat start.log
+          [ "$code" = 124 ] || { echo "::error::the launcher did not keep running (exit $code)"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.platform }}
+          path: out
+          compression-level: 1
+          retention-days: 3
+
+  # What every package carries besides the build: the licence texts of the Rust crates, and beside the packages the source of the
+  # GPL save editor at the commit it was built from.
+  notices:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Crate notices
+        run: |
+          cargo install cargo-about --locked --version 0.9.3 --features cli
+          mkdir -p out
+          cargo about generate --locked -c launcher/about.toml --manifest-path launcher/src-tauri/Cargo.toml \
+              launcher/about.hbs -o out/THIRD_PARTY_CRATES.txt
+          test -s out/THIRD_PARTY_CRATES.txt
+
+      - name: Source of the save editor
+        env:
+          ARCHIVE: ${{ needs.version.outputs.pokohex_source }}
+        run: |
+          top="${ARCHIVE%.tar.gz}"
+          mkdir -p "stage/$top/PokoHex"
+          git -c core.autocrlf=false clone -q https://github.com/berichan/PokoHex src
+          git -C src archive --format=tar "$(tr -d ' \r\n' < launcher/pokohex/PIN)" | tar -x -C "stage/$top/PokoHex"
+          cp launcher/pokohex/PIN launcher/pokohex/launcher.patch launcher/scripts/build-pokohex.sh "stage/$top/"
+          tar -C stage -czf "out/$ARCHIVE" "$top"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notices
+          path: out
+          retention-days: 3
+
+  package:
+    needs: [version, build, notices]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: in
+
+      - name: Packages
+        run: |
+          for p in windows-x64 linux-x86_64 linux-aarch64 macos-aarch64; do
+            sh launcher/scripts/make-package.sh "$p" "$VERSION" "in/build-$p" in/notices/THIRD_PARTY_CRATES.txt rel
+          done
+          cp in/notices/PokoHex-source-*.tar.gz rel/
+          # "<hex> *<name>": the line format update.rs reads (sum_for)
+          (cd rel && sha256sum -b -- * > ../SHA256SUMS.txt) && mv SHA256SUMS.txt rel/
+          cat rel/SHA256SUMS.txt
+          ls -la rel
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dittobyte-Launcher-${{ env.VERSION }}
+          path: rel
+          compression-level: 0
+
+  # A draft until every file is on it: a launcher never sees a release with a platform or the checksums missing.
+  publish:
+    needs: [version, package]
+    if: inputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dittobyte-Launcher-${{ needs.version.outputs.version }}
+          path: rel
+      - name: Publish
+        run: |
+          set -euo pipefail
+          sh .github/scripts/release-notes.sh "$VERSION" > notes.md
+          tag="v$VERSION"
+          # a draft an earlier, failed run left behind is filled again
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            [ "$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft -q .isDraft)" = true ] || { echo "::error::$tag is already public"; exit 1; }
+            gh release edit "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Dittobyte launcher $VERSION" --notes-file notes.md
+          else
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Dittobyte launcher $VERSION" --notes-file notes.md
+          fi
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" rel/* --clobber
+          gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false --latest

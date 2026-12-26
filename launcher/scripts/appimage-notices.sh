@@ -8,7 +8,7 @@
 #
 # Writes into <out dir>: LIBRARIES.txt (every bundled ELF file, its package and version), SOURCES.txt (where the corresponding
 # source is, and the written offer) and copyright/<package>.copyright (that package's /usr/share/doc/<package>/copyright).
-# make-linux.sh puts the folder into the package as licenses/appimage/.
+# make-package.sh puts the folder into the package as licenses/launcher/appimage/.
 set -eu
 ai=${1:?usage: appimage-notices.sh <AppImage> <out dir>}
 out=${2:?usage: appimage-notices.sh <AppImage> <out dir>}
@@ -88,7 +88,7 @@ codename=$( . /etc/os-release && echo "${VERSION_CODENAME:-}")
 distro=$( . /etc/os-release && echo "${NAME:-Ubuntu} ${VERSION_ID:-}")
 arch=$(dpkg --print-architecture)
 {
-    echo "Libraries bundled in PokopiaLauncher.AppImage ($distro, $arch)"
+    echo "Libraries bundled in Recompia.AppImage ($distro, $arch)"
     echo
     echo "AppImage path<TAB>package<TAB>package version<TAB>source package<TAB>source version"
     echo
@@ -101,15 +101,15 @@ arch=$(dpkg --print-architecture)
 } > "$out/LIBRARIES.txt"
 
 {
-    echo "Source of the libraries bundled in PokopiaLauncher.AppImage"
-    echo "==========================================================="
+    echo "Source of the libraries bundled in Recompia.AppImage"
+    echo "===================================================="
     echo
-    echo "PokopiaLauncher.AppImage carries the shared libraries listed in LIBRARIES.txt. They are unchanged copies of the"
+    echo "Recompia.AppImage carries the shared libraries listed in LIBRARIES.txt. They are unchanged copies of the"
     echo "$distro packages (architecture $arch) the AppImage was built on. Many of them (GTK, WebKitGTK, GLib, libsoup and others)"
     echo "are free software under the GNU Lesser General Public License, version 2, 2.1 or 3, or the GNU General Public License."
     echo "Each package's copyright and licence terms are in copyright/<package>.copyright; the LGPL and GPL texts are in the"
     echo "licenses folder above this one (LICENSE.AppImage-libraries.*). The libraries are separate files inside the AppImage:"
-    echo "extract it with  ./PokopiaLauncher.AppImage --appimage-extract  and replace any of them with a version you built."
+    echo "extract it with  ./Recompia.AppImage --appimage-extract  and replace any of them with a version you built."
     echo
     echo "Corresponding source: the Ubuntu source packages below, at exactly these versions. Add the deb-src lines to your"
     echo "apt sources (or use https://packages.ubuntu.com and https://launchpad.net/ubuntu/+source/<name>), then run, for each:"
@@ -122,7 +122,7 @@ arch=$(dpkg --print-architecture)
     echo "request, a copy of the complete corresponding source of any of these libraries, at no more than the cost of"
     echo "physically providing it. Write to legal.recompia@gmail.com and name the release and the library."
     echo
-    echo "The source of Recompia itself (the launcher inside the AppImage) is the release tag in https://github.com/Dittobyte/Recompia."
+    echo "The source of the launcher itself, the program inside the AppImage, is the release tag in https://github.com/Dittobyte/launcher."
     if [ -n "$codename" ]; then echo "Built on: $distro ($codename)."; fi
 } > "$out/SOURCES.txt"
 echo "wrote $out: $(wc -l < "$work/rows.txt") bundled files from $(cut -f2 "$work/rows.txt" | sort -u | wc -l) packages"

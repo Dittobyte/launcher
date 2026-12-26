@@ -22,7 +22,7 @@ fn run() -> i32 {
         Ok(child) => child,
         Err(e) => {
             #[cfg(windows)]
-            console::tell(&format!("{} could not be started ({e}). Download the latest release from https://github.com/Dittobyte/Recompia/releases and unpack it over this folder.", target.display()));
+            console::tell(&format!("{} could not be started ({e}). Download the latest release from https://github.com/Dittobyte/launcher/releases and unpack it over this folder.", target.display()));
             #[cfg(not(windows))]
             eprintln!("{} could not be started: {e}", target.display());
             return 127;

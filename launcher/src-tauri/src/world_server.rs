@@ -1893,10 +1893,10 @@ mod tests {
         let base = std::env::temp_dir().join(format!("pkp_ws_toml_{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).unwrap();
-        write_server_toml(&base, 47630, "abc", 3, "relay.example:47621", "my-island").unwrap();
+        write_server_toml(&base, 47630, "abc", 4, "relay.example:47621", "my-island").unwrap();
         let first = fs::read_to_string(base.join("server.toml")).unwrap();
         assert!(first.contains("port = 47630"));
-        assert!(first.contains("max_players = 3"));
+        assert!(first.contains("max_players = 4"));
         assert!(first.contains("password = \"abc\""));
         assert!(first.contains("backup_every = 20"));
         assert!(first.contains("relay = \"relay.example:47621\""));
@@ -1913,7 +1913,7 @@ mod tests {
         assert!(second.contains("relay = \"\""));
         assert!(second.contains("server_id = \"\""));
 
-        write_server_toml(&base, 47640, "", 4, "", "").unwrap();
+        write_server_toml(&base, 47640, "", 5, "", "").unwrap();
         let capped = fs::read_to_string(base.join("server.toml")).unwrap();
         assert!(capped.contains(&format!("max_players = {WORLD_MAX_PLAYERS}")));
         let _ = fs::remove_dir_all(&base);

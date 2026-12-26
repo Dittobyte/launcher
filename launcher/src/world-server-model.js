@@ -56,7 +56,7 @@ export function copyName(worlds, name, program) {
 }
 
 export const MIN_PLAYERS = 1;
-export const MAX_PLAYERS = 3;
+export const MAX_PLAYERS = 4;
 export const READY_MARKER = 'bodies: stage up';
 // kExitStuck in pkp_server_feature.cpp: a scene was stuck, so the world could not be saved, and nobody was playing.
 export const EXIT_STUCK = 75;
@@ -106,7 +106,7 @@ export function parseMaxPlayers(value, fallback = MAX_PLAYERS) {
   return Number.isInteger(n) && n >= MIN_PLAYERS && n <= MAX_PLAYERS ? n : null;
 }
 
-/** Reads a saved max_players value, capping legacy settings above MAX_PLAYERS (e.g. 4 -> 3). */
+/** Reads a saved max_players value, capping values above MAX_PLAYERS. */
 export function normalizeMaxPlayers(value, fallback = MAX_PLAYERS) {
   const raw = String(value ?? '').trim();
   if (!raw || !/^\d+$/.test(raw)) return fallback;

@@ -295,7 +295,7 @@ let mockWorldHost = {
   world_dir: mockWorldFolders[0]?.path || '',
   port: 47620,
   password: params.get('ws') === 'pw' ? 'moss-pass' : '',
-  max_players: 3,
+  max_players: 4,
   mode: params.get('ws') === 'direct' ? 'direct' : 'relay',
   relay: '',
   server_id: 'demo-world-7f3k',

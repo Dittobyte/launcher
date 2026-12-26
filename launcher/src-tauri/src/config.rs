@@ -144,9 +144,9 @@ pub struct WorldServerEntry {
     pub server_id: String,
 }
 
-/// Player-count bounds for hosting a World Server (three for now: the game has four player places, and the server itself takes one).
+/// Player-count bounds for hosting a World Server.
 pub const WORLD_MIN_PLAYERS: u8 = 1;
-pub const WORLD_MAX_PLAYERS: u8 = 3;
+pub const WORLD_MAX_PLAYERS: u8 = 4;
 
 /// Host settings for running a World Server on this PC (launcher.json `world_host`).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -373,7 +373,7 @@ pub fn migrate(mut cfg: Config) -> Config {
         cfg.channel = "stable".into();   // releases.rs Channel::Stable (config.rs is also built into the examples, without releases.rs)
         cfg.picked_version.clear();
     }
-    if cfg.world_host.max_players > WORLD_MAX_PLAYERS {   // a launcher.json from before the server took a place of its own
+    if cfg.world_host.max_players > WORLD_MAX_PLAYERS {
         cfg.world_host.max_players = WORLD_MAX_PLAYERS;
     }
     cfg
@@ -629,14 +629,16 @@ mod tests {
     }
 
     #[test]
-    fn world_host_max_players_defaults_to_three_and_caps_legacy_four() {
+    fn world_host_max_players_defaults_to_four_and_preserves_lower_limits() {
         assert_eq!(WorldHostConfig::default().max_players, WORLD_MAX_PLAYERS);
-        assert_eq!(WORLD_MAX_PLAYERS, 3);
+        assert_eq!(WORLD_MAX_PLAYERS, 4);
         let mut legacy = Config::default();
-        legacy.world_host.max_players = 4;
+        legacy.world_host.max_players = 5;
         assert_eq!(migrate(legacy).world_host.max_players, WORLD_MAX_PLAYERS);
-        let mut two = Config::default();
-        two.world_host.max_players = 2;
-        assert_eq!(migrate(two).world_host.max_players, 2);
+        for limit in 1..=4 {
+            let mut saved = Config::default();
+            saved.world_host.max_players = limit;
+            assert_eq!(migrate(saved).world_host.max_players, limit);
+        }
     }
 }

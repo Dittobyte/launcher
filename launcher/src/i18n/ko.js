@@ -1864,4 +1864,10 @@ export default {
   'Toybox': '장난감 상자',
   'Sticker book': '스티커북',
   'Arcade': '아케이드',
+  'Animations': '애니메이션',
+  'On, but backgrounds stay still': '켬 (배경은 움직이지 않음)',
+  'Choose still backgrounds if moving pictures make you feel unwell. Nothing moves while your system has animations switched off.': '움직이는 그림 때문에 어지럽다면 움직이지 않는 배경을 선택하세요. 시스템에서 애니메이션이 꺼져 있으면 아무것도 움직이지 않습니다.',
+  'Shown games': '표시할 게임',
+  'Games you switch off are hidden in the launcher. They stay installed and keep their saves.': '끈 게임은 런처에서 숨겨집니다. 설치와 세이브는 그대로 유지됩니다.',
+  'At least one game has to stay shown.': '게임을 하나 이상 표시해야 합니다.',
 };

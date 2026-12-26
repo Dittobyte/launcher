@@ -6,6 +6,7 @@ import { t } from '../i18n.js';
 import { gamePhase } from '../action.js';
 import { joinProfile } from '../join-profile.js';
 import { nativeLine } from '../mods-model.js';
+import { motionOff } from '../motion-model.js';
 import {
   FIELDS, NATIVE_MODS, applyEdits, isEnabled, makeSource, optionsFor, readAll, rowsOf, schemaKey,
   shownChoice, splitEdits, writeField,
@@ -99,8 +100,7 @@ export function mountBuiltin(host, ctx, { coop = false, focusRowId = '' } = {}) 
       if (parent) target = bodyEl.querySelector(`[data-row="${CSS.escape(parent)}"]`);
     }
     if (!target) return false;
-    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'center' });
+    target.scrollIntoView({ behavior: motionOff() ? 'instant' : 'smooth', block: 'center' });
     const focusable = target.querySelector('button:not(:disabled), select:not(:disabled), input:not(:disabled)');
     if (focusable) {
       focusable.focus({ preventScroll: true });

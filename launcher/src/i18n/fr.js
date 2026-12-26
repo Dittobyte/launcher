@@ -1867,4 +1867,10 @@ export default {
   'Toybox': 'Coffre à jouets',
   'Sticker book': 'Album d\'autocollants',
   'Arcade': 'Arcade',
+  'Animations': 'Animations',
+  'On, but backgrounds stay still': 'Activées, mais arrière-plans fixes',
+  'Choose still backgrounds if moving pictures make you feel unwell. Nothing moves while your system has animations switched off.': 'Choisissez des arrière-plans fixes si les images en mouvement vous gênent. Rien ne bouge tant que les animations sont désactivées dans votre système.',
+  'Shown games': 'Jeux affichés',
+  'Games you switch off are hidden in the launcher. They stay installed and keep their saves.': 'Les jeux que vous désactivez sont masqués dans le launcher. Ils restent installés et gardent leurs sauvegardes.',
+  'At least one game has to stay shown.': 'Au moins un jeu doit rester affiché.',
 };

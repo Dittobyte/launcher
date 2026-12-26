@@ -1,6 +1,7 @@
 // Shell router: library, game tabs, sub-pages, launcher settings, back stack, focus and scroll memory.
 import { api } from '../api.js';
-import { defaultGame, getGame, getGames } from '../games/index.js';
+import { defaultGame, getGame, shownGames } from '../games/index.js';
+import { motionOff } from '../motion-model.js';
 import { store } from '../store.js';
 
 const scrollMemory = new Map();   // routeKey -> scrollTop
@@ -137,7 +138,7 @@ export function createRouter() {
     const canAnimate = animate
       && typeof document !== 'undefined'
       && typeof document.startViewTransition === 'function'
-      && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      && !motionOff();
     if (!canAnimate) {
       fn();
       return;
@@ -423,7 +424,7 @@ export function createRouter() {
     },
 
     stepGame(delta) {
-      const list = getGames();
+      const list = shownGames();
       if (!list.length) return;
       const i = list.findIndex((g) => g.id === route.gameId);
       const next = list[((i < 0 ? 0 : i) + delta + list.length) % list.length];

@@ -1,7 +1,7 @@
 // Games library view: tall growing cards up to 5 games, poster grid with filters and search from 6.
 // Patches statuses and buttons in place on state updates so focus, hover and typed search text never reset.
 import { t } from '../i18n.js';
-import { getGames, orderedGames } from '../games/index.js';
+import { getGames, orderedGames, shownGames } from '../games/index.js';
 import { button, esc, icon, iconButton, patchHtml, textField } from '../ui/index.js';
 import { renderCardTitle, renderCover } from './art.js';
 import { drawRemoteNotices } from './remote-notices.js';
@@ -309,7 +309,7 @@ export function mountLibrary(host, router, makeCtx) {
   }
 
   function update(state) {
-    if (getGames().length <= 5) renderCards(state);
+    if (shownGames().length <= 5) renderCards(state);
     else renderGrid(state);
     drawRemoteNotices(host.querySelector('.lib-main > .rn-slot'), { view: 'library' });
     ensureInitialFocus();

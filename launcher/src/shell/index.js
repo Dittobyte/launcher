@@ -5,6 +5,7 @@ import { store } from '../store.js';
 import { crestStore } from '../crest-store.js';
 import { emit } from '@tauri-apps/api/event';
 import { gamePhase } from '../action.js';
+import { onShownGames } from '../shown-games-model.js';
 import { startCloseGuard } from '../close-guard.js';
 import { startGamepadNav } from '../gamepad-nav.js';
 import { cancelPlayCountdown, getAutoPlayState, setAutoLaunchResolver, setBeforePlayCheck } from '../play-when-done.js';
@@ -16,6 +17,7 @@ import { mountFind } from './find.js';
 import { mountGameView } from './game-view.js';
 import { mountHints } from './hints.js';
 import { mountLibrary } from './library.js';
+import { mountMotion } from './motion.js';
 import { mountThemePicker } from './theme-picker.js';
 import { startRemoteNotices } from './remote-notices.js';
 import { createRouter, takeReopenRoute } from './router.js';
@@ -47,6 +49,7 @@ export async function startShell() {
     onBeforeOpen: () => activity?.close(),
   });
   const hints = mountHints(hintsHost);
+  const motion = mountMotion();
 
   let activeScreen = null;   // 'library' | 'game'
   let screenCtrl = null;
@@ -120,8 +123,10 @@ export async function startShell() {
   router.subscribe((_route, meta) => renderAll(meta));
   store.subscribe((s) => {
     trackLastUsed(s);
+    motion.setGameRuns(getGames().some((g) => g.running(s)));
     renderAll({});
   });
+  onShownGames(() => renderAll({}));
   startRemoteNotices(() => renderAll({}), router, { openThemes: () => themePicker.open() });
   onArtLoaded(() => {
     topbar.refreshArt();

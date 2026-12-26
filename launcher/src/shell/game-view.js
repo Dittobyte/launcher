@@ -3,7 +3,7 @@
 import { t } from '../i18n.js';
 import { getGame } from '../games/index.js';
 import * as launcherSettings from '../pages/launcher-settings.js';
-import { button, errText, esc, icon, metaJoin, patchHtml, problem, segmented } from '../ui/index.js';
+import { button, enter, errText, esc, icon, metaJoin, patchHtml, problem, segmented } from '../ui/index.js';
 import { heroObjectPosition, renderStageArt, renderStageTitle } from './art.js';
 import { dismissNotice, raiseNotice } from './notices.js';
 import { drawRemoteNotices } from './remote-notices.js';
@@ -296,6 +296,7 @@ export function mountGameView(host, router) {
     drawRemoteNotices(slot, route, ctx.mode);
     view.replaceChildren(slot, wrapper);
     view.scrollTop = 0;
+    enter(wrapper, { fade: !host.querySelector('.stage:not(.slim)') });
 
     if (mod?.render) {
       try {

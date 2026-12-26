@@ -1,0 +1,93 @@
+/* Small movements on hover, press and opening, and the slow drift of the games' pictures. Loaded last.
+   data-motion on <html> (motion-model.js): full, still (no drift), off. A page's entrance is ui/motion.js. */
+:root[data-motion="off"] :is(*, *::before, *::after),
+:root[data-motion="off"] ::backdrop {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Tabs, sections and games in the top bar give way a little when pressed. Buttons do so in themes.css. */
+:root:is([data-motion="full"], [data-motion="still"]) :is(.sws, .nav, .seg, .cats, .game-cats, .lib-filters, .ls-nav) button {
+  transition: background-color 0.14s, color 0.14s, border-color 0.14s, scale 0.12s ease-out;
+}
+
+:root:is([data-motion="full"], [data-motion="still"]) :is(.sws, .nav, .seg, .cats, .game-cats, .lib-filters, .ls-nav) button:active:not(:disabled) {
+  scale: 0.96;
+}
+
+:root[data-look="classic"]:is([data-motion="full"], [data-motion="still"]) :is(.btn, .ib) {
+  transition: background-color 0.14s, color 0.14s, border-color 0.14s, scale 0.12s ease-out;
+}
+
+:root[data-look="classic"]:is([data-motion="full"], [data-motion="still"]) :is(.btn, .ib):active:not(:disabled) {
+  scale: 0.97;
+}
+
+:root:is([data-motion="full"], [data-motion="still"]) .sws .q {
+  transition: background-color 0.14s, box-shadow 0.14s, scale 0.16s ease-out;
+}
+
+:root:is([data-motion="full"], [data-motion="still"]) .sws button:hover .q {
+  scale: 1.08;
+}
+
+/* A game's cover comes a little closer under the pointer or the focus, and gives way when pressed. */
+:root:is([data-motion="full"], [data-motion="still"]) .cbox .cv {
+  transition: scale 0.3s ease-out;
+}
+
+:root:is([data-motion="full"], [data-motion="still"]) :is(.card:hover, .card:focus-within, .lib-item-open:hover, .lib-item-open:focus-visible) .cv {
+  scale: 1.03;
+}
+
+:root:is([data-motion="full"], [data-motion="still"]) :is(.card-open, .lib-item-open):active .cv {
+  scale: 1.01;
+}
+
+/* Dialogs and messages settle into place. */
+@keyframes settle {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+:root:is([data-motion="full"], [data-motion="still"]) :is(dialog[open], .toast) {
+  animation: settle 0.18s ease-out;
+}
+
+:root:is([data-motion="full"], [data-motion="still"]) dialog[open]::backdrop {
+  animation: appear 0.18s ease-out;
+}
+
+/* The drift. It starts from the picture as it stands, and never moves further than the zoom covers (half of 8% on each side).
+   Not for the pictures of games that are not installed: those are drawn through a filter. */
+@keyframes drift {
+  to {
+    scale: 1.08;
+    translate: -2.5% -1.5%;
+  }
+}
+
+:root[data-motion="full"] .stage:not(.slim) .stage-art:not(.off) > img.stage-hero {
+  animation: drift 28s ease-in-out infinite alternate;
+}
+
+/* On Games only the card in front moves; the others hold where they are. */
+:root[data-motion="full"] .card .cv:not(.off) img.cv-art {
+  animation: drift 20s ease-in-out infinite alternate paused;
+}
+
+:root[data-motion="full"]:not([data-motion-hold]) :is(.card:hover, .card:focus-within, .cards:not(:hover, :focus-within) .card:first-child) .cv:not(.off) img.cv-art {
+  animation-play-state: running;
+}
+
+:root[data-motion="full"][data-motion-hold] .stage:not(.slim) .stage-art:not(.off) > img.stage-hero {
+  animation-play-state: paused;
+}

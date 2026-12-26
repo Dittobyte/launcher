@@ -3,7 +3,7 @@
 import '../style/settings.css';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
-import { button, esc, row, textField } from '../ui/index.js';
+import { button, enter, esc, row, textField } from '../ui/index.js';
 import { store } from '../store.js';
 import { SETTINGS_GROUPS } from '../settings-places.js';
 import {
@@ -144,6 +144,7 @@ export async function render(host, ctx) {
     }
     draw(true);
     host.closest('#view')?.scrollTo(0, 0);
+    enter(body);
   };
 
   const onSearchInput = () => {

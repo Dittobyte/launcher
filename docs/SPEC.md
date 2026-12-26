@@ -25,6 +25,8 @@ The interface is rebuilt from nothing in the **Marquee** design. The Rust back e
   runs), launcher settings, window buttons. With more than 5 games the entries show icons only and hold installed games.
 - **Games**: up to 5 games are tall cards that fill the window (name, status, Play). The last played comes first and is larger; the card in
   focus or under the pointer grows. From 6 games: a cover grid with search and filters (All games, Installed, Updates, Not installed).
+  Games the player switched off in Launcher settings > Shown games are left out here, in the top bar, in Find and in the controller's game
+  switch; a new game shows by itself.
 - **A game**: header with its art and name, then one bar with the tabs on the left and Solo / Co-op, Update and Play on the right. The bar is
   the same on every tab. The header is tall on Overview and slim elsewhere.
 - **Sub-pages** open inside a tab, with a back link to it (Versions, Achievements, Save editor, Repair).
@@ -56,7 +58,8 @@ The values are those of `design/marquee.html`: ground `#1f0e1b`, bar `#150912`, 
 `#2b1526` text, square corners, Instrument Sans (bundled, no web request), game names in its condensed bold capitals. Each game brings one
 colour. Orange means the main action, "needs you", a switch that is on, progress, or the
 current tab; nothing else is orange. Text is at least 13px and at least 4.5:1. Targets are at
-least 36px high. Motion is short, and off under `prefers-reduced-motion`. Without art (offline, or not fetched yet) a card and a header still
+least 36px high. Motion is short, and off under `prefers-reduced-motion`
+or Launcher settings > Animations; only the picture of the game in front drifts slowly, and it holds while the launcher is not in use. Without art (offline, or not fetched yet) a card and a header still
 look finished: the game's colour and its logo.
 
 Window: 1040x600 by default, 900x440 at least, up to 4K. No sideways scrolling, no text cut without a way to read it.

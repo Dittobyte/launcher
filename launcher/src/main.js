@@ -13,9 +13,12 @@ import './style/theme-sticker.css';
 import './style/theme-arcade.css';
 import './style/classic.css';
 import './style/classic-pages.css';
+import './style/motion.css';
 import { applyLook, setLook } from './look-model.js';
+import { applyMotion } from './motion-model.js';
 
 applyLook();
+applyMotion();
 
 // Dev in a plain browser only: load the mock before starting the shell so Vite strips it from production.
 if (import.meta.env.DEV && !window.__TAURI_INTERNALS__) {
@@ -34,6 +37,7 @@ if (new URLSearchParams(location.search).get('fresh') === '1') {
         try { localStorage.setItem(k, String(v)); } catch { /* ignore */ }
       }
       applyLook();
+      applyMotion();
     }
   } catch (e) {
     console.warn('take_preserved_storage', e);

@@ -1864,4 +1864,10 @@ export default {
   'Toybox': 'Caja de juguetes',
   'Sticker book': 'Álbum de pegatinas',
   'Arcade': 'Recreativa',
+  'Animations': 'Animaciones',
+  'On, but backgrounds stay still': 'Activadas, pero con fondos quietos',
+  'Choose still backgrounds if moving pictures make you feel unwell. Nothing moves while your system has animations switched off.': 'Elige fondos quietos si las imágenes en movimiento te marean. Nada se mueve mientras tu sistema tenga las animaciones desactivadas.',
+  'Shown games': 'Juegos visibles',
+  'Games you switch off are hidden in the launcher. They stay installed and keep their saves.': 'Los juegos que desactives se ocultan en el launcher. Siguen instalados y conservan sus partidas.',
+  'At least one game has to stay shown.': 'Al menos un juego debe seguir visible.',
 };

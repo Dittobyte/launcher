@@ -1861,4 +1861,10 @@ export default {
   'Toybox': 'Kotak mainan',
   'Sticker book': 'Buku stiker',
   'Arcade': 'Arkade',
+  'Animations': 'Animasi',
+  'On, but backgrounds stay still': 'Nyala, tetapi latar tetap diam',
+  'Choose still backgrounds if moving pictures make you feel unwell. Nothing moves while your system has animations switched off.': 'Pilih latar diam jika gambar bergerak membuatmu pusing. Tidak ada yang bergerak selama animasi dimatikan di sistemmu.',
+  'Shown games': 'Game yang ditampilkan',
+  'Games you switch off are hidden in the launcher. They stay installed and keep their saves.': 'Game yang kamu matikan disembunyikan di launcher. Game tetap terpasang dan save-nya tetap ada.',
+  'At least one game has to stay shown.': 'Setidaknya satu game harus tetap ditampilkan.',
 };

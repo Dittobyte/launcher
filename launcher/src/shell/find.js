@@ -2,7 +2,7 @@
 // Knows no game by name: asks every registered game for its entries via game.findEntries / game.loadFindData.
 import { api } from '../api.js';
 import { t } from '../i18n.js';
-import { getGames } from '../games/index.js';
+import { getGames, shownGames } from '../games/index.js';
 import { store } from '../store.js';
 import { BUG_CHOOSE_URL } from '../launcher-settings-model.js';
 import { saveLogs } from '../log-bundle.js';
@@ -102,7 +102,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
 
   const shellActions = {
     async checkUpdates() {
-      const games = getGames();
+      const games = shownGames();
       const results = await Promise.allSettled(games.map((g) => g.checkUpdates?.()));
       const failed = results.find((r) => r.status === 'rejected');
       const updates = games.filter((g) => g.hasUpdate?.(store.state)).map((g) => g.name);
@@ -137,7 +137,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
   };
 
   function rebuildEntries() {
-    entries = buildFindEntries(getGames(), store.state, {
+    entries = buildFindEntries(shownGames(), store.state, {
       extras: asyncExtras,
       shellActions,
       modeOf: (id) => router.modeOf(id),
@@ -232,7 +232,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
   }
 
   async function refreshAsyncData(seq) {
-    const games = getGames();
+    const games = shownGames();
     const tasks = games
       .filter((g) => typeof g.loadFindData === 'function')
       .map(async (g) => {

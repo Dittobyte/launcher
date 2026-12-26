@@ -6,7 +6,7 @@ import { mountGeneral } from './launcher-general.js';
 import { mountAccount } from './launcher-account.js';
 import { mountSteam } from './launcher-steam.js';
 import { mountAbout } from './launcher-about.js';
-import { esc } from '../ui/index.js';
+import { enter, esc } from '../ui/index.js';
 
 export function render(host, ctx) {
   let activeSection = resolveSection(ctx?.section);
@@ -72,6 +72,7 @@ export function render(host, ctx) {
     const btn = e.target.closest('[data-ls-sec]');
     if (!btn || btn.dataset.lsSec === activeSection) return;
     mountSection(btn.dataset.lsSec);
+    enter(panelEl);
   };
 
   const onNavKeydown = (e) => {

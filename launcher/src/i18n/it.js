@@ -1864,4 +1864,10 @@ export default {
   'Toybox': 'Scatola dei giochi',
   'Sticker book': 'Album di adesivi',
   'Arcade': 'Sala giochi',
+  'Animations': 'Animazioni',
+  'On, but backgrounds stay still': 'Attive, ma con sfondi fermi',
+  'Choose still backgrounds if moving pictures make you feel unwell. Nothing moves while your system has animations switched off.': 'Scegli gli sfondi fermi se le immagini in movimento ti danno fastidio. Nulla si muove finché le animazioni sono disattivate nel sistema.',
+  'Shown games': 'Giochi mostrati',
+  'Games you switch off are hidden in the launcher. They stay installed and keep their saves.': 'I giochi che disattivi vengono nascosti nel launcher. Restano installati e mantengono i loro salvataggi.',
+  'At least one game has to stay shown.': 'Almeno un gioco deve restare visibile.',
 };

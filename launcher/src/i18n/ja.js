@@ -1864,4 +1864,10 @@ export default {
   'Toybox': 'おもちゃ箱',
   'Sticker book': 'シール帳',
   'Arcade': 'アーケード',
+  'Animations': 'アニメーション',
+  'On, but backgrounds stay still': 'オン（背景は動かさない）',
+  'Choose still backgrounds if moving pictures make you feel unwell. Nothing moves while your system has animations switched off.': '動く画像で気分が悪くなる場合は、背景を動かさない設定を選んでください。システムでアニメーションがオフの間は何も動きません。',
+  'Shown games': '表示するゲーム',
+  'Games you switch off are hidden in the launcher. They stay installed and keep their saves.': 'オフにしたゲームはランチャーに表示されなくなります。インストールとセーブデータはそのまま残ります。',
+  'At least one game has to stay shown.': '少なくとも1つのゲームを表示しておく必要があります。',
 };

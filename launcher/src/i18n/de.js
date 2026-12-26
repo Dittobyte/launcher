@@ -1867,4 +1867,10 @@ export default {
   'Toybox': 'Spielzeugkiste',
   'Sticker book': 'Stickerheft',
   'Arcade': 'Spielhalle',
+  'Animations': 'Animationen',
+  'On, but backgrounds stay still': 'An, aber Hintergründe stehen still',
+  'Choose still backgrounds if moving pictures make you feel unwell. Nothing moves while your system has animations switched off.': 'Wähle stehende Hintergründe, wenn dir bei bewegten Bildern unwohl wird. Nichts bewegt sich, solange Animationen in deinem System ausgeschaltet sind.',
+  'Shown games': 'Angezeigte Spiele',
+  'Games you switch off are hidden in the launcher. They stay installed and keep their saves.': 'Spiele, die du ausschaltest, werden im Launcher ausgeblendet. Sie bleiben installiert und behalten ihre Spielstände.',
+  'At least one game has to stay shown.': 'Mindestens ein Spiel muss angezeigt bleiben.',
 };

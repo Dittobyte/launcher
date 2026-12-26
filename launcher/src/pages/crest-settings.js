@@ -8,7 +8,7 @@ import { language, t } from '../i18n.js';
 import { busy as crestBusy, editsFor, fieldsOf, optionsOf, shownValue, textOf, waitsForGame } from '../crest-model.js';
 import { crestStore } from '../crest-store.js';
 import { store } from '../store.js';
-import { button, errText, esc, icon, problem, row, select, slider, toast, toggleSwitch } from '../ui/index.js';
+import { button, enter, errText, esc, icon, problem, row, select, slider, toast, toggleSwitch } from '../ui/index.js';
 
 const ID = 'cs-';
 const FILES_TAB = '__files__';
@@ -440,6 +440,7 @@ export async function render(host, ctx) {
     if (ctab) {
       tab = ctab.dataset.ctab;
       draw();
+      enter(bodyEl);
       return;
     }
     const retry = e.target.closest('[data-cset-act="retry"]');

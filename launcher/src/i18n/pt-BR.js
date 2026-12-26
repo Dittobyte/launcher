@@ -1862,4 +1862,10 @@ export default {
   'Toybox': 'Caixa de brinquedos',
   'Sticker book': 'Álbum de figurinhas',
   'Arcade': 'Fliperama',
+  'Animations': 'Animações',
+  'On, but backgrounds stay still': 'Ligadas, mas com fundos parados',
+  'Choose still backgrounds if moving pictures make you feel unwell. Nothing moves while your system has animations switched off.': 'Escolha fundos parados se imagens em movimento causam enjoo. Nada se move enquanto as animações estiverem desligadas no seu sistema.',
+  'Shown games': 'Jogos exibidos',
+  'Games you switch off are hidden in the launcher. They stay installed and keep their saves.': 'Os jogos que você desligar ficam ocultos no launcher. Eles continuam instalados e mantêm seus saves.',
+  'At least one game has to stay shown.': 'Pelo menos um jogo precisa continuar visível.',
 };

@@ -482,6 +482,8 @@ export function launcherSettingsEntries(actions = {}) {
     },
     item('language', secGen, '#launcher-language', t('Language'), 'Language', 'locale translation deutsch japanese english'),
     item('theme', secGen, '#launcher-theme', t('Theme'), 'Theme', `classic old legacy previous launcher look design style interface colours colors dark light mode ${themes().map((x) => x.name).join(' ')}`, 'palette'),
+    item('motion', secGen, '#launcher-motion', t('Animations'), 'Animations', 'motion sickness moving background reduce movement effects'),
+    item('shown-games', secGen, '[data-show-game]', t('Shown games'), 'Shown games', 'hide show games library list remove', 'house'),
     item('minimize', secGen, '#launcher-minimize', t('Minimise while playing'), 'Minimise while playing', 'minimize hide window'),
     item('discord', secGen, '#launcher-discord', t('Show on Discord while playing'), 'Show on Discord while playing', `rich presence status ${synonymsFor('discord')}`),
     item('notify', secGen, '#launcher-notify', t('Notify when setup or an update finishes'), 'Notify when setup or an update finishes', 'notifications alert desktop background setup update'),

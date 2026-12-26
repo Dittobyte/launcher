@@ -2,6 +2,7 @@
 // Adding a game is adding one file in src/games/<id>.js and listing it in GAMES_LIST below.
 import { t } from '../i18n.js';
 import { esc } from '../ui/index.js';
+import { shownOf } from '../shown-games-model.js';
 import * as gamePictures from '../pages/game-pictures.js';
 import * as gamePicturesBrowse from '../pages/game-pictures-browse.js';
 import { recompia } from './recompia.js';
@@ -82,13 +83,16 @@ const GAMES_LIST = [...BASE_GAMES, ...devExtraGames()].map(withSharedPages);
 
 export const getGames = () => GAMES_LIST;
 
+/** The games the player wants to see: for the top bar, Games, Find and the controller's game switch. What runs is watched for all games. */
+export const shownGames = () => shownOf(GAMES_LIST);
+
 export const getGame = (id) => GAMES_LIST.find((g) => g.id === id) ?? null;
 
 export const defaultGame = () => GAMES_LIST[0];
 
-/** Orders games with the last-opened / installed ones first and not-installed ones last. */
+/** Orders the shown games with the last-opened / installed ones first and not-installed ones last. */
 export function orderedGames(state, lastGameId = '') {
-  return [...GAMES_LIST].sort((a, b) => {
+  return [...shownGames()].sort((a, b) => {
     const aLast = a.id === lastGameId && a.installed(state) ? 0 : 1;
     const bLast = b.id === lastGameId && b.installed(state) ? 0 : 1;
     if (aLast !== bLast) return aLast - bLast;

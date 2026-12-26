@@ -1864,4 +1864,10 @@ export default {
   'Toybox': '玩具箱',
   'Sticker book': '貼紙簿',
   'Arcade': '街機',
+  'Animations': '動畫',
+  'On, but backgrounds stay still': '開，但背景保持靜止',
+  'Choose still backgrounds if moving pictures make you feel unwell. Nothing moves while your system has animations switched off.': '如果移動的畫面讓你感到不適，請選擇靜止背景。系統關閉動畫時，所有內容都不會移動。',
+  'Shown games': '顯示的遊戲',
+  'Games you switch off are hidden in the launcher. They stay installed and keep their saves.': '關閉的遊戲會在啟動器中隱藏。它們仍保持安裝，存檔也會保留。',
+  'At least one game has to stay shown.': '至少要顯示一個遊戲。',
 };

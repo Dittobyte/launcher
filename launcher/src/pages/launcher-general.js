@@ -1,4 +1,4 @@
-// Launcher settings > General: language (applies at once), start behaviour, Discord, mod and launcher update options.
+// Launcher settings > General: language, theme and animations (apply at once), shown games, start behaviour, Discord, mod and launcher update options.
 import { api } from '../api.js';
 import { AUTO, LANGUAGES, savedLanguage, setLanguage, t } from '../i18n.js';
 import { store } from '../store.js';
@@ -10,6 +10,9 @@ import { pickerNote } from '../version-model.js';
 import { button, errText, esc, metaJoin, patchHtml, problem, row, select, toast, toggleSwitch } from '../ui/index.js';
 import { currentLook, onLook, setLook } from '../look-model.js';
 import { themes } from '../theme-list.js';
+import { currentMotion, setMotion } from '../motion-model.js';
+import { setGameShown } from '../shown-games-model.js';
+import { getGames, shownGames } from '../games/index.js';
 import { setReopenRoute } from '../shell/router.js';
 
 export function mountGeneral(host, ctx) {
@@ -34,6 +37,11 @@ export function mountGeneral(host, ctx) {
         select('launcher-theme', themes().map((x) => [x.id, x.name]), currentLook(), { label: t('Theme') }),
         { detail: t('Colours and style of the launcher. Everything works the same in each one.') },
       )}
+      ${row(
+        t('Animations'),
+        select('launcher-motion', [['full', t('On')], ['still', t('On, but backgrounds stay still')], ['off', t('Off')]], currentMotion(), { label: t('Animations') }),
+        { detail: t('Choose still backgrounds if moving pictures make you feel unwell. Nothing moves while your system has animations switched off.') },
+      )}
       ${row(t('Minimise while playing'), toggleSwitch('launcher-minimize', false, { label: t('Minimise while playing') }))}
       ${row(t('Show on Discord while playing'), toggleSwitch('launcher-discord', false, { label: t('Show on Discord while playing') }))}
       ${row(
@@ -49,6 +57,11 @@ export function mountGeneral(host, ctx) {
     </div>
   </section>
   <section>
+    <h2>${esc(t('Shown games'))}</h2>
+    <p class="ls-lead">${esc(t('Games you switch off are hidden in the launcher. They stay installed and keep their saves.'))}</p>
+    <div class="rows" id="lg-shown-games"></div>
+  </section>
+  <section>
     <h2>${esc(t('Updates'))}</h2>
     <div id="lg-updates-alerts"></div>
     <div class="rows" id="lg-updates-rows"></div>
@@ -58,6 +71,7 @@ export function mountGeneral(host, ctx) {
   const discordBtn = host.querySelector('#launcher-discord');
   const notifyBtn = host.querySelector('#launcher-notify');
   const modsAutoBtn = host.querySelector('#launcher-mods-auto');
+  const shownHost = host.querySelector('#lg-shown-games');
   const updatesAlertsHost = host.querySelector('#lg-updates-alerts');
   const updatesHost = host.querySelector('#lg-updates-rows');
 
@@ -78,6 +92,20 @@ export function mountGeneral(host, ctx) {
       modsAutoBtn.setAttribute('aria-checked', cfg.mods_auto_update ? 'true' : 'false');
       modsAutoBtn.disabled = saving.has('mods_auto_update');
     }
+  }
+
+  function drawShownGames() {
+    const shown = shownGames();
+    patchHtml(shownHost, getGames().map((g) => {
+      const on = shown.includes(g);
+      const last = on && shown.length === 1;
+      const reason = last ? t('At least one game has to stay shown.') : '';
+      return row(
+        g.name,
+        toggleSwitch(`launcher-show-${g.id}`, on, { label: g.name, disabled: last, reason, attrs: { 'data-show-game': g.id } }),
+        { reason },
+      );
+    }).join(''));
   }
 
   function drawUpdates() {
@@ -178,6 +206,10 @@ export function mountGeneral(host, ctx) {
       setLook(el.value);
       return;
     }
+    if (el.id === 'launcher-motion') {
+      setMotion(el.value);
+      return;
+    }
     onPickerChange(el);
   };
 
@@ -185,6 +217,11 @@ export function mountGeneral(host, ctx) {
     const sw = e.target.closest('button[role="switch"]');
     if (sw && !sw.disabled) {
       const next = sw.getAttribute('aria-checked') !== 'true';
+      if (sw.dataset.showGame) {
+        setGameShown(getGames(), sw.dataset.showGame, next);
+        drawShownGames();
+        return;
+      }
       if (sw.id === 'launcher-minimize') return void saveToggle('minimize_on_play', next);
       if (sw.id === 'launcher-discord') return void saveToggle('discord_presence', next);
       if (sw.id === 'launcher-notify') return void saveToggle('notify_on_done', next);
@@ -240,6 +277,7 @@ export function mountGeneral(host, ctx) {
     if (alive && store.state.updateCheck?.last_checked_at) drawUpdates();
   }, 30_000);
 
+  drawShownGames();
   drawUpdates();
   api.getConfig()
     .then((c) => {

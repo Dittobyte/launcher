@@ -1,7 +1,7 @@
 // Top bar: Dittobyte mark, Games, game switcher (with update dot and live task %), launcher settings, window controls.
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { t } from '../i18n.js';
-import { activeTasks, getGames } from '../games/index.js';
+import { activeTasks, getGames, shownGames } from '../games/index.js';
 import { dittoMark, esc, icon } from '../ui/index.js';
 import { renderTopbarIcon } from './art.js';
 
@@ -55,7 +55,7 @@ export function mountTopbar(host, router, { onOpenFind, onOpenActivity, onOpenTh
   }
 
   function update(state, route) {
-    const all = getGames();
+    const all = shownGames();
     const many = all.length > 5;
     // With >5 games, top bar holds installed games (icons only), up to 8, matching the spec & prototype.
     const visible = many ? all.filter((g) => g.installed(state)).slice(0, 8) : all;
@@ -96,7 +96,7 @@ export function mountTopbar(host, router, { onOpenFind, onOpenActivity, onOpenTh
       }
     }
 
-    // If a game not listed in the >5 top bar slice is running a task, surface it in the topbar task button.
+    // If a game not listed in the top bar (hidden, or beyond the >5 slice) is running a task, surface it in the topbar task button.
     const hiddenTask = activeTasks(state).find(({ game }) => !visibleIds.has(game.id));
     if (hiddenTask) {
       const { game, task } = hiddenTask;

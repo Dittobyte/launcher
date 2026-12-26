@@ -2,6 +2,7 @@
 import { api } from '../api.js';
 import { defaultGame, getGame, getGames } from '../games/index.js';
 import { store } from '../store.js';
+import { ceusStore } from '../ceus-store.js';
 import { crestStore } from '../crest-store.js';
 import { gamePhase } from '../action.js';
 import { onShownGames } from '../shown-games-model.js';
@@ -99,7 +100,7 @@ export async function startShell() {
 
   const activeRunState = (g, s) => {
     const tk = g.task(s);
-    const installing = !!tk && ['setup', 'unpack', 'zonith', 'crest'].includes(tk.kind);
+    const installing = !!tk && ['setup', 'unpack', 'zonith', 'crest', 'ceus'].includes(tk.kind);
     return g.running(s) || installing;
   };
   const prevActive = new Map();
@@ -268,6 +269,7 @@ export async function startShell() {
 
   // Start stores (no startup popups!)
   store.start().catch((e) => console.error(e));
+  ceusStore.start().catch((e) => console.error(e));
   crestStore.start().catch((e) => console.error(e));
 
   // Dev URL query helpers for screenshots (?find=1, ?find=<query>, ?activity=1)

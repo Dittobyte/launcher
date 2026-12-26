@@ -22,11 +22,13 @@ check(PRODUCTS.flatMap((p) => p.games).sort().join() === ids.slice().sort().join
 check(gamesOf('recompia').map((g) => g.id).join() === 'recompia,coop' && gamesOf('zonith').map((g) => g.id).join() === 'zonith' && gamesOf('crest').map((g) => g.id).join() === 'crest', 'Recompia holds Solo and Co-op, Zonith and Crest themselves');
 check(productOf(gameOf('coop')).id === 'recompia' && productOf('zonith').name === 'Zonith', 'productOf');
 check(GAMES.filter((g) => g.product === 'recompia').every((g) => hasPage(g, 'settings') && hasPage(g, 'news')), 'Recompia games have Settings and News');
-check(stepGame('recompia', 1).id === 'coop' && stepGame('coop', 1).id === 'zonith' && stepGame('zonith', 1).id === 'crest' && stepGame('crest', 1).id === 'recompia' && stepGame('recompia', -1).id === 'crest', 'LT and RT walk the rail and wrap');
+check(stepGame('recompia', 1).id === 'coop' && stepGame('coop', 1).id === 'zonith' && stepGame('zonith', 1).id === 'crest' && stepGame('crest', 1).id === 'ceus' && stepGame('ceus', 1).id === 'recompia' && stepGame('recompia', -1).id === 'ceus', 'LT and RT walk the rail and wrap');
 const zonith = gameOf('zonith');
 check(zonith.pages.join() === 'zonith,zonith-news' && zonith.mods === null, "Zonith: its Home and its What's New, nothing of Recompia's");
 check(GAMES.every((g) => hasPage(g, 'settings') && gameForPage(g, 'settings') === g), 'every game has a Settings page of its own: it never moves to another game');
 check(gameOf('zonith').id === 'zonith', 'a saved Zonith choice loads');
+const ceus = gameOf('ceus');
+check(ceus.product === 'ceus' && ceus.install && !productOf(ceus).signin && LOOKS.ceus.griddbGame === 5286404, 'Ceus has its own install and picture picker');
 const crest = gameOf('crest');
 check(crest.pages.join() === 'crest,crest-news,crest-settings' && crest.mods === null && crest.look === 'crest' && !crest.settings, "Crest: its Home, What's New and game settings page, its own look, no settings-schema rows");
 check(installGameOf(crest).id === 'crest' && !setsUp(crest) && !productOf(crest).signin, 'Crest looks after its own install, with no Recompia Set up or sign-in');
@@ -71,7 +73,7 @@ check(installGameOf(gameOf('coop')).id === 'recompia' && installGameOf(gameOf('z
 check(setsUp(gameOf('recompia')) && setsUp(gameOf('coop')) && !setsUp(gameOf('zonith')), "only Recompia's product is set up (and asked about at start) by the launcher");
 check(PRODUCTS.filter((p) => p.signin).map((p) => p.id).join() === 'recompia', 'the online account belongs to Recompia only');
 check(GAMES.filter((g) => g.feature).every((g) => !g.install && g.feature.title && g.feature.text), "a featured game is one its install game's Home leads to");
-check(Object.values(LOOKS).every((l) => l.name && l.arts.length >= 1 && l.arts.length <= 4 && l.arts.every((a) => a.artist && /^https:\/\/cdn2\.steamgriddb\.com\/hero\/[0-9a-f]{32}\.(png|jpg)$/.test(a.url))), 'every fixed look links one to four SteamGridDB heroes, each with its artist');
+check(Object.values(LOOKS).every((l) => l.name && (l.ownColours || l.arts.length >= 1) && l.arts.length <= 4 && l.arts.every((a) => a.artist && /^https:\/\/cdn2\.steamgriddb\.com\/hero\/[0-9a-f]{32}\.(png|jpg)$/.test(a.url))), 'fixed looks have a colour or art, with credit for every SteamGridDB hero');
 check(GAMES.filter((g) => g.look).every((g) => LOOKS[g.look]), 'every fixed look a game uses is known');
 
 // Settings in each game: launcher-wide sections everywhere, game sections only where the game has game settings
@@ -84,7 +86,7 @@ for (const g of GAMES) {
   check(LAUNCHER_ROWS.every((id) => has.has(id)), `${g.id}: every launcher-wide row`);
   check(has.has('theme_pick') === themed(g) && has.has('theme_add') === themed(g), `${g.id}: the theme picker only where the player's colours apply`);
   check(has.has('meadow-credit') === themed(g), `${g.id}: Meadow's credit only with the themes`);
-  check(!g.look || has.has(`${g.look}_art_credit`), `${g.id}: the credit of its own art`);
+  check(!g.look || Boolean(LOOKS[g.look].arts.length) === has.has(`${g.look}_art_credit`), `${g.id}: the credit of its own art`);
   if (!g.settings) {
     check(sectionsIn(g.id).every((s) => s.launcher), `${g.id}: no game settings, so only the launcher's sections`);
     // a row that reads or writes the game's files is a game setting: a game without game settings never shows one

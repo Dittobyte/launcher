@@ -40,6 +40,7 @@ import { MAX_PLAYERS } from './world-server-model.js';
 export const PRODUCTS = [
   { id: 'recompia', name: 'Recompia', games: ['recompia', 'coop'], signin: true },
   { id: 'zonith', name: 'Zonith', games: ['zonith'], signin: false },
+  { id: 'ceus', name: 'Ceus', games: ['ceus'], signin: false },
   { id: 'crest', name: 'Crest', games: ['crest'], signin: false },
 ];
 
@@ -62,6 +63,8 @@ export const LOOKS = {
     // the tall card in Games: SteamGridDB grid 754983 (1024 x 1024), the same scene with more sky and land
     card: { url: 'https://cdn2.steamgriddb.com/grid/3c408c1adcb3ac8680cd97e5d38b9db7.jpg', artist: 'CluckenDip' },
   },
+  // Ceus uses its supplied wordmark and colour until the player chooses a picture.
+  ceus: { name: 'Ceus', ownColours: true, griddbGame: 5286404, arts: [] },
   crest: {
     name: 'Crest', griddbGame: 5501959,
     arts: [
@@ -100,6 +103,10 @@ export const GAMES = [
     id: 'crest', product: 'crest', name: 'Crest', tab: 'Crest', icon: 'gamepad-2', home: 'crest', mods: null, install: true,
     look: 'crest', settings: false,
     pages: ['crest', 'crest-news', 'crest-settings'],
+  },
+  {
+    id: 'ceus', product: 'ceus', name: 'Ceus', tab: 'Ceus', icon: 'gamepad-2', home: 'ceus', mods: null, install: true,
+    look: 'ceus', settings: false, pages: ['ceus', 'ceus-news', 'ceus-settings'],
   },
 ];
 

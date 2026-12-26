@@ -2,6 +2,9 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## Unreleased
+- Install, set up, update and play Ceus on Windows and Linux. Manage game files, settings, mods and saves from its tabs.
+
 ## 1.1.0
 
 ### New save editor

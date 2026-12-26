@@ -27,12 +27,13 @@ export function clearArmed(st, jobKey) {
   return setArmed(st, jobKey, false);
 }
 
-/** True when Recompia, Zonith, or Crest is currently starting, running, or finishing. */
+/** True when a game is currently starting, running, or finishing. */
 export function anyGameRunning(appState) {
   if (!appState) return false;
   if (['starting', 'running', 'finishing'].includes(gamePhase(appState.game))) return true;
   if (appState.zonith?.running) return true;
   if (appState.crest?.running) return true;
+  if (appState.ceus?.running) return true;
   return false;
 }
 

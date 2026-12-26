@@ -56,6 +56,7 @@ assert.equal(canAutoStart({ appState: idleState, failed: true }).reason, 'failed
 assert.equal(canAutoStart({ appState: idleState, dialogOpen: true }).reason, 'dialog');
 assert.equal(canAutoStart({ appState: idleState, playable: false }).reason, 'not_ready');
 assert.equal(canAutoStart({ appState: { ...idleState, zonith: { running: true } } }).reason, 'other_game');
+assert.equal(canAutoStart({ appState: { ...idleState, ceus: { running: true } } }).reason, 'other_game');
 assert.equal(canAutoStart({ appState: { ...idleState, crest: { running: true } } }).reason, 'other_game');
 assert.equal(canAutoStart({ appState: { ...idleState, game: { state: 'running', message: 'pkp.exe started (process 1)' } } }).reason, 'other_game');
 

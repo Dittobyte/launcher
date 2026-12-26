@@ -273,16 +273,19 @@ pub fn active_close_reasons(window: &tauri::Window) -> Vec<&'static str> {
     collect_close_reasons(CloseFlags {
         setup: window.setup().running()
             || window.setup().unpack_running.load(Ordering::SeqCst)
-            || crate::crest_cmds::preparing(),
+            || crate::crest_cmds::preparing()
+            || crate::ceus_cmds::preparing(),
         world: crate::world_server::is_running(window.world_server().inner()),
         storage: window.storage().running.load(Ordering::SeqCst),
         update: window.updates().busy() && !window.updates().applying(),
         download: window.dlss().running()
             || crate::zonith_cmds::job_running()
-            || crate::crest_cmds::downloading(),
+            || crate::crest_cmds::downloading()
+            || crate::ceus_cmds::downloading(),
         game: recompia_running
             || crate::zonith_cmds::game_running()
-            || crate::crest_cmds::game_running(),
+            || crate::crest_cmds::game_running()
+            || crate::ceus_cmds::game_running(),
         editor: crate::editor_cmds::is_dirty(),
     })
 }
@@ -331,6 +334,7 @@ fn perform_close(window: tauri::Window) {
     window.updates().cancel();
     crate::zonith_cmds::zonith_cancel();
     crate::crest_cmds::crest_cancel();
+    crate::ceus_cmds::ceus_cancel();
     let _ = window.set_progress_bar(ProgressBarState { status: Some(ProgressBarStatus::None), progress: None });
 
     let ws = window.world_server().inner().clone();

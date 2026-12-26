@@ -3,6 +3,7 @@
 //   ?s=<scenario>    one of SCENARIOS below; the corner switcher flips them. &clean hides the switcher for screenshots.
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { emit } from '@tauri-apps/api/event';
+import { ceusMock } from './mock-ceus.js';
 import { crestMock } from './mock-crest.js';
 import { closeMockEditor, openMockEditor } from './mock-editor.js';
 
@@ -1079,6 +1080,11 @@ function handle(cmd, args) {
       mockWorldBackups.set(args?.worldDir, list);
       return { restored: structuredClone(found), safety: structuredClone(safety) };
     }
+    case 'ceus_status': case 'ceus_set_dump': case 'ceus_download': case 'ceus_prepare':
+    case 'ceus_play': case 'ceus_cancel': case 'ceus_open_dir': case 'ceus_saves':
+    case 'ceus_mods': case 'ceus_settings': case 'ceus_write_settings': case 'ceus_fonts':
+    case 'ceus_setup_log': case 'ceus_open_folder': case 'ceus_export_logs': case 'ceus_remove_game_files':
+      return ceusMock(cmd, args);
     case 'crest_status': case 'crest_download': case 'crest_cancel': case 'crest_set_dump':
     case 'crest_prepare': case 'crest_play': case 'crest_open_dir':
     case 'crest_settings': case 'crest_write_settings':

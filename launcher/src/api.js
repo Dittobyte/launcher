@@ -158,6 +158,23 @@ export const api = {
   zonithSetup: () => invoke('zonith_setup'),   // opens Zonith's setup window; "zonith-setup" when its process ends
   zonithPlay: () => invoke('zonith_play'),   // "zonith-game" { state: 'running' | 'exited', code }
   zonithOpenDir: () => invoke('zonith_open_dir'),
+  // Ceus: managed release, setup and game process.
+  ceusSaves: (action, backup = null) => invoke('ceus_saves', { action, backup }),
+  ceusMods: (action = 'list', name = '', path = null) => invoke('ceus_mods', { action, name, path }),
+  ceusSettings: () => invoke('ceus_settings'),
+  ceusWriteSettings: (args) => invoke('ceus_write_settings', args),
+  ceusFonts: (args) => invoke('ceus_fonts', args),
+  ceusSetupLog: (args) => invoke('ceus_setup_log', args),
+  ceusOpenFolder: (args) => invoke('ceus_open_folder', args),
+  ceusExportLogs: () => invoke('ceus_export_logs'),
+  ceusRemoveGameFiles: () => invoke('ceus_remove_game_files'),
+  ceusStatus: (args) => invoke('ceus_status', args),
+  ceusDownload: () => invoke('ceus_download'),
+  ceusCancel: () => invoke('ceus_cancel'),
+  ceusSetDump: (args) => invoke('ceus_set_dump', args),
+  ceusPrepare: (args) => invoke('ceus_prepare', args),
+  ceusPlay: () => invoke('ceus_play'),
+  ceusOpenDir: () => invoke('ceus_open_dir'),
   // Crest (crest*.rs): the launcher installs its release package and drives its own launcher without its window
   crestStatus: (args) => invoke('crest_status', args),   // { refresh, check }
   crestDownload: () => invoke('crest_download'),   // progress: "crest-progress"

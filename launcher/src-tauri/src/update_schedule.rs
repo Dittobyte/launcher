@@ -51,6 +51,9 @@ fn check_games(app: &AppHandle, trigger: Trigger) -> Result<CheckOutcome, CheckF
         if crate::zonith_cmds::check_background(app) {
             let _ = app.emit("zonith-update", ());
         }
+        if crate::ceus_cmds::check_background(app) {
+            let _ = app.emit("ceus-update", ());
+        }
         if crate::crest_cmds::check_background(app) {
             let _ = app.emit("crest-update", ());
         }

@@ -7,7 +7,7 @@ An install holds two products, each with its own version, its own releases and i
 | Releases | `Dittobyte/launcher` | `Dittobyte/Recompia` |
 | Package | `Dittobyte-Launcher-<version>-<platform>` | `Recompia-<version>-<platform>` |
 | Version | in the program (`tauri.conf.json`, stamped by the release) | `tools/build/version.txt`, else the first entry of `CHANGELOG.txt` (`recompia_version.rs`) |
-| Looked for | at start, then every 5 minutes | at start, then every 30 minutes, with Zonith and Crest |
+| Looked for | at start, then every 5 minutes | at start, then every 30 minutes, with Zonith, Crest and Ceus |
 | Offered | A pip on the update icon at the top of every page; it opens Launcher settings, with **Update** | Recompia's **Update**, and its **Versions** page |
 | Channels | one | Stable and Experimental |
 | Its files | the launcher, its old-name starter, the save editor in `tools/pokohex/`, `licenses/launcher/` | everything else |
@@ -24,6 +24,19 @@ An install holds two products, each with its own version, its own releases and i
 - **The translator's revision** belongs to Recompia's package (`tools/build/translator_rev.txt`), so a newer launcher never asks for shader
   work the installed translator cannot do (`shaders.rs translator_rev`).
 - An install kept by RecompLauncher, a build from a checkout (version 0.1.1 or 0.0.0) and the Nix package do not update themselves.
+
+## Ceus
+
+Dittobyte checks [Ceus releases](https://github.com/Dittobyte/Ceus/releases) at startup and every 30 minutes. The player chooses **Install** or **Update**. Only stable releases after v0.27.3 with a GitHub SHA-256 digest qualify.
+
+| System | Archive | File inside the single top-level folder |
+|---|---|---|
+| Windows x64 | `Ceus-<version>-win64.zip` | `Ceus.exe` |
+| Linux x86_64 | `Ceus-<version>-linux-x86_64.tar.gz` | `Ceus.AppImage` |
+
+The version in the filename omits the tag's leading `v`. Dittobyte verifies the download and runs the staged program with `--status` before switching `ceus/current.json` to the new version. A failed check leaves the installed version in place. The game and setup each hold a lock that keeps the launcher from replacing the package while it is in use.
+
+Under the launcher's local data folder, `ceus/versions/<tag>/` holds the package and `ceus/data/` holds the player's files. Dittobyte passes the latter as `CEUS_DATA` during setup and play. It records its own path in `Dittobyte.path` beside the game so opening the executable directly returns to the launcher.
 
 ## Releasing the launcher
 

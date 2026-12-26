@@ -315,6 +315,9 @@ pub fn busy_reason_for_restart(app: &AppHandle) -> Option<String> {
     if let Some(why) = crate::zonith_cmds::busy_reason() {
         return Some(why.into());
     }
+    if let Some(why) = crate::ceus_cmds::busy_reason() {
+        return Some(why.into());
+    }
     if let Some(why) = crate::crest_cmds::busy_reason() {
         return Some(why.into());
     }

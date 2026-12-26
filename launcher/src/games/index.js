@@ -7,6 +7,7 @@ import * as gamePictures from '../pages/game-pictures.js';
 import * as gamePicturesBrowse from '../pages/game-pictures-browse.js';
 import { recompia } from './recompia.js';
 import { zonith } from './zonith.js';
+import { ceus } from './ceus.js';
 import { crest } from './crest.js';
 
 /** Shared sub-pages registered on every game through one helper (no per-game copies). */
@@ -21,7 +22,7 @@ function withSharedPages(game) {
   };
 }
 
-const BASE_GAMES = [recompia, zonith, crest];
+const BASE_GAMES = [recompia, zonith, crest, ceus];
 
 // Dev mock only (?n=12): generates sample entries to exercise the 6+ games cover grid without shipping sample data in production.
 function devExtraGames() {

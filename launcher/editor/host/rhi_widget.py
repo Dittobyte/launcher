@@ -2,6 +2,8 @@
 """3D without a window. Qt's QRhiWidget refuses to draw on the offscreen platform, so the editor gets this class in its place
 (`install`): the same functions for what is derived from it, drawn into a texture that is read back and painted like a picture."""
 import ctypes
+import os
+import subprocess
 import sys
 
 import shiboken6
@@ -18,6 +20,10 @@ class Graphics:
 
     def __init__(self):
         self.rhi, self.keep = None, None
+        if sys.platform.startswith('linux') and not self.works():
+            self.begin_frame = None
+            print('3D: not available (the graphics driver failed)')
+            return
         for impl, params, flags in self.choices():
             try:
                 self.rhi = QRhi.create(impl, params, flags) if flags is not None else QRhi.create(impl, params)
@@ -29,6 +35,16 @@ class Graphics:
         if not self.begin_frame:
             self.rhi = None
         print('3D:', self.rhi.backendName() if self.rhi else 'not available')
+
+    @staticmethod
+    def works():
+        """Qt ends the whole program when the driver cannot start (GLX), so another process of this one tries it first (main.py --3d)."""
+        me = [sys.executable] if getattr(sys, 'frozen', False) else [sys.executable, os.path.join(os.path.dirname(__file__), 'main.py')]
+        try:
+            return subprocess.run([*me, '--3d'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=30).returncode == 0
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print('3D:', e)
+            return False
 
     def choices(self):
         I = QRhi.Implementation

@@ -12,6 +12,7 @@ this script does not know stops the build, so a new release never brings game co
 """
 import argparse
 import ast
+import glob
 import hashlib
 import json
 import os
@@ -39,6 +40,8 @@ SHORT = {'area.txt', 'photofilter.txt', 'skill.txt'}
 ICONS = {'items', 'reactions', 'skills', 'villagers', 'wardrobe'}
 TOOLS = ('extract_names', 'extract_catalog_tables', 'extract_quest_table', 'extract_wardrobe_icons', 'extract_language_names',
          'extract_icons', 'extract_item_tags', 'rom_tables')
+# not packed on Linux: what a graphics driver shares with the program
+SYSTEMS = ('libstdc++', 'libgcc_s', 'libX11', 'libX11-xcb', 'libxcb-*', 'libXext', 'libXfixes', 'libgbm', 'libdrm', 'libexpat')
 
 
 def fail(text):
@@ -176,7 +179,13 @@ def program(src, work):
     for m in ('tkinter', 'unittest', 'pydoc', 'test', 'numpy', 'PySide6.QtQml', 'PySide6.QtQuick'):
         args += ['--exclude-module', m]
     run(*args, f'{HERE}/host/main.py')
-    return f'{work}/dist/editor'
+    app = f'{work}/dist/editor'
+    # The player's graphics driver is newer than the system this is built on and loads into the same program: it must find its own
+    # libraries, not older ones from here.
+    for name in SYSTEMS if sys.platform.startswith('linux') else ():
+        for f in glob.glob(f'{app}/lib/{name}.so*'):
+            os.remove(f)
+    return app
 
 
 def licences(into):

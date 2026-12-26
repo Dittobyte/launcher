@@ -51,7 +51,20 @@ def import_editor(state):
     return ga
 
 
+def try_3d():
+    """Only starts OpenGL, for rhi_widget.Graphics.works."""
+    from PySide6.QtGui import QGuiApplication, QRhi, QRhiGles2InitParams
+    os.environ['QT_QPA_PLATFORM'] = 'offscreen'
+    app = QGuiApplication(sys.argv[:1])
+    p = QRhiGles2InitParams()
+    surface = p.fallbackSurface = QRhiGles2InitParams.newFallbackSurface()
+    ok = QRhi.create(QRhi.Implementation.OpenGLES2, p) is not None
+    os._exit(0 if app and surface and ok else 1)
+
+
 def main():
+    if sys.argv[1:] == ['--3d']:
+        try_3d()
     p = argparse.ArgumentParser()
     for name in ('save', 'state', 'romfs'):
         p.add_argument('--' + name, default='')
@@ -158,6 +171,9 @@ def check(win, rhi_widget):
         if drawn.isNull() or drawn.pixelColor(32, 32).name() != '#00ff00':
             print('3D draws nothing')
             ok = False
+    elif not sys.platform.startswith('linux') or os.environ.get('DISPLAY'):
+        print('no 3D here, where there should be')
+        ok = False
     sys.stderr.flush()
     os._exit(0 if ok else 1)
 

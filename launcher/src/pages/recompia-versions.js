@@ -10,7 +10,8 @@ import { actionLabel, forChannel, versionOf } from '../builds-model.js';
 import { EXPERIMENTAL, LATEST, STABLE, channelOf, channelOptions, pickKind, pickedOf, pickerNote } from '../version-model.js';
 import { formatDate, parseReleaseName, render as renderNote } from '../markdown.js';
 import { OVERVIEW_TAG, overviewEntry } from '../testing-log.js';
-import { RELEASES_PAGE_URL, updateErrorText } from '../updates-model.js';
+import { REPORT_URL } from '../launcher-settings-model.js';
+import { RELEASES_PAGE_URL, updateErrorText, updateSummaryParts } from '../updates-model.js';
 import { button, errText, esc, icon, metaJoin, patchHtml, problem, progress, row, select, toast } from '../ui/index.js';
 import { askExperimental, confirmVersionInstall } from './recompia-versions-dialogs.js';
 
@@ -92,7 +93,7 @@ export function render(host, ctx) {
     await Promise.all([
       fetchChannel(STABLE, refresh),
       fetchChannel(EXPERIMENTAL, refresh),
-      refresh ? store.refreshNews(true) : Promise.resolve(),
+      refresh ? store.checkUpdates({ manual: true }).then(() => store.refreshNews(true)) : Promise.resolve(),
     ]);
     if (!alive) return;
     loading = false;
@@ -174,9 +175,10 @@ export function render(host, ctx) {
       const statusLabel = isLatest
         ? (newest ? t('Latest ({version})', { version: versionOf(newest) }) : t('Latest'))
         : t('{version} (installed)', { version: picked.replace(/^v/i, '') });
-      const detail = isLatest
-        ? t('New releases are offered automatically when available.')
-        : pickerNote(STABLE, picked);
+      const detailHtml = metaJoin([
+        isLatest ? t('New releases are offered automatically when available.') : pickerNote(STABLE, picked),
+        ...(isLatest ? updateSummaryParts({ check: s.updateCheck }) : []),
+      ]);
       const action = isLatest
         ? `<span class="ver-tag num">${esc(statusLabel)}</span>`
         : button(newest ? t('Latest ({version})', { version: versionOf(newest) }) : t('Latest'), {
@@ -186,7 +188,14 @@ export function render(host, ctx) {
           reason: why,
           attrs: { 'data-ver': 'follow-latest', 'data-focus-key': 'ver-follow-latest' },
         });
-      rows.push(row(t('Updates'), action, { detail }));
+      rows.push(row(t('Updates'), action, { detailHtml }));
+    } else {
+      rows.push(row(
+        t('Experimental help'),
+        button(t('Report a problem'), { variant: 'sm', icon: 'external-link', attrs: { 'data-url': REPORT_URL } })
+          + button(t('Show pkp.log'), { variant: 'sm', icon: 'file-text', attrs: { 'data-ver': 'open-log' } }),
+        { detail: t('What to test is listed with each Experimental build under Versions.') },
+      ));
     }
 
     const note = ch === EXPERIMENTAL
@@ -511,6 +520,9 @@ export function render(host, ctx) {
         return;
       case 'cancel-update':
         store.cancelUpdate();
+        return;
+      case 'open-log':
+        api.openGameFile({ name: 'pkp.log' }).catch((err) => toast(errText(err), 'error'));
         return;
       case 'toggle-notes': {
         const tag = btn.dataset.tag;

@@ -356,7 +356,7 @@ const makeCtx = (section = '') => {
   await tick();
   const cfg = await api.getConfig();
   check(cfg.minimize_on_play === true && cfg.discord_presence === true && cfg.mods_auto_update === true, 'General toggles persist via save_config');
-  check(!!host.querySelector('[data-lg="check-updates"]') && !!host.querySelector('#channel-pick'), 'General has launcher updates and channel picker');
+  check(!!host.querySelector('[data-lg="check-updates"]') && !host.querySelector('#channel-pick'), 'General has the launcher\'s own updates, and Recompia\'s channel is not among them');
 
   dispose();
   ctx.cleanup();
@@ -465,12 +465,10 @@ const makeCtx = (section = '') => {
   await tick();
 
   check(host.querySelector('[data-ls-sec="about"]').getAttribute('aria-current') === 'true', 'About section opens');
-  check(host.textContent.includes('0.7.0'), 'About shows launcher version');
+  check(host.textContent.includes('Dittobyte launcher 1.0.0') && host.textContent.includes('Recompia 0.7.0'), 'About shows the launcher version and Recompia\'s apart');
   check(host.textContent.includes('A21IB, CluckenDip') && host.textContent.includes('Graywolf The 45th'), 'About shows picture artist credits');
 
-  host.querySelector('[data-ab="toggle-notes"]').click();
-  await tick();
-  check(!!host.querySelector('.ls-md'), 'What changed expands release notes');
+  check(host.querySelector('[data-focus-key="about-notes"]').getAttribute('data-url') === 'https://github.com/Dittobyte/launcher/releases/tag/v1.0.0', 'What changed opens the launcher\'s own notes');
 
   host.querySelector('[data-ab="toggle-credits"]').click();
   await tick();

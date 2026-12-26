@@ -102,8 +102,9 @@ fn fwd(p: &Path) -> String {
     crate::dump::fwd(p)
 }
 
-/// One GET of the release list with separate connect/read timeouts and conditional ETag. 404: the repository is not public yet.
-fn fetch(app: &AppHandle) -> Result<Option<Vec<u8>>, String> {
+/// One GET of the release list with separate connect/read timeouts and conditional ETag: the body and its tag, which `releases`
+/// keeps once the list was read whole. None: unchanged. 404: the repository is not public yet.
+fn fetch(app: &AppHandle) -> Result<Option<(Vec<u8>, Option<String>)>, String> {
     use std::io::Read;
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(15))
@@ -122,12 +123,10 @@ fn fetch(app: &AppHandle) -> Result<Option<Vec<u8>>, String> {
     match req.call() {
         Ok(r) if r.status() == 304 => Ok(None),
         Ok(r) => {
-            if let Some(tag) = r.header("etag") {
-                *lock(&S.etag) = Some(tag.to_string());
-            }
+            let tag = r.header("etag").map(str::to_string);
             let mut body = Vec::new();
             r.into_reader().take(LIST_LIMIT).read_to_end(&mut body).map_err(|_| "offline".to_string())?;
-            Ok(Some(body))
+            Ok(Some((body, tag)))
         }
         Err(ureq::Error::Status(404, _)) => Err("not_public".into()),
         Err(e) => {
@@ -158,19 +157,25 @@ pub fn check_background(app: &AppHandle) -> bool {
     }
 }
 
-/// The releases: this session's copy unless `refresh`, else one GET, then the cache file on failure. The lock is not held over the GET
+/// The releases: this session's copy unless `refresh`, else the last start's cache file (the page asks again with `refresh`, so an
+/// installed game never waits for GitHub), else one GET, then the cache file on failure. The lock is not held over the GET
 /// (up to the agent's timeout), so a status asked meanwhile answers from the copy instead of queueing behind it.
 fn releases(app: &AppHandle, refresh: bool) -> (Vec<zonith::GhRelease>, Option<String>) {
     if let (Some(v), false) = (lock(&S.releases).as_ref(), refresh) {
         return v.clone();
     }
     let cache = zonith_dir(app).map(|d| d.join("releases.json")).ok();
+    let cached = || cache.as_ref().and_then(|c| std::fs::read(c).ok()).and_then(|b| zonith::parse_releases(&b).ok());
+    if let (false, Some(list)) = (refresh, cached()) {
+        return lock(&S.releases).get_or_insert((list, None)).clone();
+    }
     let fetched = fetch(app).and_then(|opt| match opt {
         None => Ok(None),
-        Some(b) => zonith::parse_releases(&b).map(|l| Some((b, l))).map_err(|_| "offline".to_string()),
+        Some((b, tag)) => zonith::parse_releases(&b).map(|l| Some((b, tag, l))).map_err(|_| "offline".to_string()),
     });
     let got = match fetched {
-        Ok(Some((body, list))) => {
+        Ok(Some((body, tag, list))) => {
+            *lock(&S.etag) = tag;
             if let Some(c) = &cache {
                 let _ = std::fs::create_dir_all(c.parent().unwrap());
                 if let Err(e) = crate::settings::write_atomic(c, &String::from_utf8_lossy(&body)) {
@@ -180,14 +185,15 @@ fn releases(app: &AppHandle, refresh: bool) -> (Vec<zonith::GhRelease>, Option<S
             (list, None)
         }
         Ok(None) => {
-            let cached = cache.and_then(|c| std::fs::read(c).ok()).and_then(|b| zonith::parse_releases(&b).ok());
-            (lock(&S.releases).as_ref().map(|v| v.0.clone()).or(cached).unwrap_or_default(), None)
+            (lock(&S.releases).as_ref().map(|v| v.0.clone()).or_else(cached).unwrap_or_default(), None)
         }
         // not public: nothing to show, whatever an older cache says
-        Err(e) if e == "not_public" => (Vec::new(), Some(e)),
+        Err(e) if e == "not_public" => {
+            *lock(&S.etag) = None;
+            (Vec::new(), Some(e))
+        }
         Err(e) => {
-            let cached = cache.and_then(|c| std::fs::read(c).ok()).and_then(|b| zonith::parse_releases(&b).ok());
-            (cached.or_else(|| lock(&S.releases).as_ref().map(|v| v.0.clone())).unwrap_or_default(), Some(e))
+            (cached().or_else(|| lock(&S.releases).as_ref().map(|v| v.0.clone())).unwrap_or_default(), Some(e))
         }
     };
     *lock(&S.releases) = Some(got.clone());

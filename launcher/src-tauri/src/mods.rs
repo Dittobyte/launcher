@@ -85,9 +85,9 @@ fn write_mappings(game_dir: &Path) -> Result<(), String> {
     write_embedded_mappings(game_dir)
 }
 
-/// The host name mods see: "Recompia <version>".
+/// The host name mods see: "Recompia <version>", the installed game's version.
 fn host_name() -> String {
-    format!("Recompia {}", env!("CARGO_PKG_VERSION"))
+    format!("Recompia {}", crate::recompia_version::here().unwrap_or_default()).trim_end().to_string()
 }
 
 fn scan(game_dir: &Path) -> Core {

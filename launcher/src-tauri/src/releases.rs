@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Releases: the list GitHub publishes and what the launcher offers from it.
+//! Recompia's releases: the list GitHub publishes and what the launcher offers from it.
 //!
 //! `load_releases`: the whole GitHub releases list once per session (plus once per refresh), page after page (`fetch_all`), kept in the
 //! app config folder as one JSON array and served when the network fails. Every failure is silent (one line on stderr, at worst an
@@ -17,10 +17,10 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use crate::release_names::Suffixes;
+use crate::release_names::{Product, Suffixes};
 
-pub const REPO: &str = "Dittobyte/Recompia";
-pub const RELEASES_PAGE_URL: &str = "https://github.com/Dittobyte/Recompia/releases";
+/// The list is Recompia's: the launcher's own releases are asked about without it (update_check.rs).
+const REPO: &str = Product::Recompia.repo();
 /// Connect and read limits per request instead of one whole-call limit.
 const API_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const API_READ_TIMEOUT: Duration = Duration::from_secs(20);
@@ -237,7 +237,7 @@ pub fn pickable(list: Vec<GhRelease>, channel: Channel) -> Vec<GhRelease> {
 /// This platform's package of a release: `Recompia-<v><suffix>` (release_names.rs). A release from before the rename carries only
 /// old-name archives and cannot be installed from here.
 fn asset_for(r: &GhRelease, suffix: Suffixes) -> Option<&Asset> {
-    r.assets.iter().find(|a| !a.name.contains(['/', '\\']) && github(&a.browser_download_url) && suffix.matches(&a.name))
+    r.assets.iter().find(|a| !a.name.contains(['/', '\\']) && github(&a.browser_download_url) && suffix.matches(Product::Recompia, &a.name))
 }
 
 fn sums_of(r: &GhRelease) -> Option<&Asset> {
@@ -474,11 +474,10 @@ pub struct Build {
     pub reasons: Vec<String>,
 }
 
-/// Facts about what an older version does not know, by the version that introduced them: going back across one of them is a risk.
-const BOUNDARIES: [(&str, &str); 3] = [
-    ("0.16.0", "The launcher's file was renamed Recompia.exe (Recompia.AppImage on Linux, Recompia on macOS) in 0.16.0. An older version goes back to the old file name, so Steam shortcuts that start the new name stop working: use Add to Steam again after going back."),
+/// Facts about what an older Recompia does not know, by the version that introduced them: going back across one of them is a risk.
+/// Only the game goes back: the launcher in the install stays the one it is.
+const BOUNDARIES: [(&str, &str); 1] = [
     ("0.8.0", "Profiles (a separate save and name for each player) arrived in 0.8.0. An older version ignores profiles.json and uses one save, so a second player's save may not be found."),
-    ("0.7.5", "The one-click updater arrived in 0.7.5. An older launcher cannot update itself, so moving forward again would mean extracting a release by hand."),
 ];
 
 /// What going from `current` to the build `tag` means: ("none" | "low" | "high", the reasons). Newer or the same: none. Older in the same
@@ -558,7 +557,7 @@ pub fn target_for_tag(list: &[GhRelease], tag: &str, suffix: Suffixes) -> Option
     let r = list.iter().find(|r| r.tag_name == tag)?;
     Version::parse(&r.tag_name)?;
     let (a, s) = (asset_for(r, suffix)?, sums_of(r)?);
-    Some(Target { tag: r.tag_name.clone(), asset: a.name.clone(), asset_url: a.browser_download_url.clone(), size: a.size, sums_url: s.browser_download_url.clone() })
+    Some(Target { product: Product::Recompia, tag: r.tag_name.clone(), asset: a.name.clone(), asset_url: a.browser_download_url.clone(), size: a.size, sums_url: s.browser_download_url.clone() })
 }
 
 pub fn target_for_tag_here(list: &[GhRelease], tag: &str) -> Option<Target> {
@@ -572,6 +571,7 @@ pub fn builds_here(list: &[GhRelease], current: &str) -> Vec<Build> {
 /// What `install` fetches.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Target {
+    pub product: Product,
     pub tag: String,
     pub asset: String,
     pub asset_url: String,
@@ -581,6 +581,7 @@ pub struct Target {
 
 pub fn target_of(list: &[GhRelease], current: &str, suffix: Suffixes) -> Option<Target> {
     pick_update(list, current, suffix).map(|(r, a, s)| Target {
+        product: Product::Recompia,
         tag: r.tag_name.clone(),
         asset: a.name.clone(),
         asset_url: a.browser_download_url.clone(),
@@ -750,7 +751,7 @@ mod channel_tests {
         assert_eq!(r("0.8.1", "v0.8.0"), "low");
         assert_eq!(r("0.8.0", "v0.7.9"), "high", "another release line, and profiles are older than it");
         assert_eq!(r("0.7.9", "v0.7.8"), "low");
-        assert_eq!(r("0.7.9", "v0.7.0"), "high", "the one-click updater is older than 0.7.5");
+        assert_eq!(r("0.7.9", "v0.7.0"), "low", "the launcher, and its updater, stay when the game goes back");
         assert_eq!(r("0.7.9", "v0.7.5"), "low");
         assert_eq!(r("0.8.0", "not-a-version"), "high");
         let (_, reasons) = downgrade_risk("0.8.0", "v0.7.9");
@@ -758,8 +759,8 @@ mod channel_tests {
         assert!(downgrade_risk("0.8.1", "v0.8.0").1.iter().any(|x| x.contains("Set up again")));
         assert!(downgrade_risk("0.8.1", "v0.9.0").1.is_empty(), "nothing to warn about going forward");
         let (risk, reasons) = downgrade_risk("0.16.0", "v0.15.2");
-        assert_eq!(risk, "high", "back across the release rename");
-        assert!(reasons.iter().any(|x| x.contains("Add to Steam")), "{:?}", reasons);
+        assert_eq!(risk, "high", "an older release line");
+        assert!(!reasons.iter().any(|x| x.contains("Steam")), "the launcher's file stays, so its shortcuts do: {:?}", reasons);
     }
 
     #[test]

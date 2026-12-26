@@ -13,7 +13,7 @@ pub fn active(dir: &Path) -> bool {
     let m = read_marker(dir);
     m.quick
         && !m.complete
-        && m.translator == TRANSLATOR_REV
+        && m.translator == translator_rev()
         && m.blocks > 0
         && cache_dir(dir).join("corpus/unique_all.tsv").is_file()
         && dir.join(SPIRV_REL).join("results.tsv").is_file()
@@ -223,7 +223,7 @@ fn pack(dir: &Path, marker: &Marker) -> Result<(), String> {
 fn publish(dir: &Path, mut marker: Marker, finished: bool) -> Result<(), String> {
     marker.complete = finished;
     marker.quick = !finished;
-    marker.translator = TRANSLATOR_REV;
+    marker.translator = translator_rev();
     marker.extracted = !finished;
     write_marker(dir, &marker)?;
     if finished {

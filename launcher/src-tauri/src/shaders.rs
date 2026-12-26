@@ -131,6 +131,20 @@ const EXTRACT_JOBS: usize = 4;
 /// 1: an atomic whose result is read once ran twice (every such counter added its amount twice; spirv-call-args.patch).
 /// 2: LOP3.LUT with a predicate destination read its sources one operand off and left the predicate false (#242).
 pub const TRANSLATOR_REV: u32 = 2;
+/// What a package without the file of `translator_rev` translates with: the revision of the last ones made before it.
+const UNSTATED_REV: u32 = 2;
+
+/// The revision this install translates to. The translator is in Recompia's package and this program is updated on its own, so a
+/// launcher that knows a later fix does not ask for it, or record it as done, before the package that has it is installed. The
+/// package says its revision in `tools/build/translator_rev.txt`.
+fn translator_rev() -> u32 {
+    let stated = fs::read_to_string(crate::paths::exe_dir().join("tools").join("build").join("translator_rev.txt")).ok();
+    rev_of(stated.as_deref())
+}
+
+fn rev_of(stated: Option<&str>) -> u32 {
+    stated.and_then(|t| t.trim().parse().ok()).unwrap_or(UNSTATED_REV).min(TRANSLATOR_REV)
+}
 /// The blocks whose translation revision 2 changes: every block of the 2.0.1 corpus whose SPIR-V differs between the
 /// translator before and after the #242 fix (tools/shaders/ampere/frontend/AmpereEmit.cs EmitLop3Ampere), one hash a line.
 const REV2_BLOCKS: &str = include_str!("rev2_blocks.txt");
@@ -270,7 +284,7 @@ pub fn set_storage(game_dir: &Path, storage: &str) -> Result<(), String> {
 /// True when a finished setup's cache is in place.
 pub fn is_complete(game_dir: &Path) -> bool {
     let m = read_marker(game_dir);
-    m.complete && m.translator >= TRANSLATOR_REV && game_dir.join(SPIRV_REL).join("results.tsv").is_file()
+    m.complete && m.translator >= translator_rev() && game_dir.join(SPIRV_REL).join("results.tsv").is_file()
 }
 
 /// A finished cache whose results.tsv lost rows: (rows, shader blocks of the game). `run` translates the blocks without a row and keeps the
@@ -289,14 +303,14 @@ pub fn rows_missing(game_dir: &Path) -> Option<(usize, usize)> {
 /// Records a finished cache (the macOS setup translates it itself, outside shaders::run): `is_complete` then says so and
 /// Set up does not run again until the RomFS or the translator changes.
 pub fn mark_complete(game_dir: &Path, romfs: &str, blocks: usize) -> Result<(), String> {
-    let m = Marker { romfs: romfs.to_string(), extracted: true, blocks, complete: true, quick: false, translator: TRANSLATOR_REV, storage: "loose".into() };
+    let m = Marker { romfs: romfs.to_string(), extracted: true, blocks, complete: true, quick: false, translator: translator_rev(), storage: "loose".into() };
     write_marker(game_dir, &m)
 }
 
 /// True when the cache was finished by an older translator that a later fix changes: Set up has to run once more.
 pub fn needs_retranslation(game_dir: &Path) -> bool {
     let m = read_marker(game_dir);
-    m.complete && m.translator < TRANSLATOR_REV
+    m.complete && m.translator < translator_rev()
 }
 
 /// The blocks of `rows` (results.tsv rows) whose translation by revision `rev` the later revisions change. Before 1: every
@@ -316,7 +330,7 @@ fn stale_blocks(
     mut progress: impl FnMut(u64, u64),
 ) -> Option<HashSet<String>> {
     let mut out = HashSet::new();
-    if rev >= TRANSLATOR_REV {
+    if rev >= translator_rev() {
         return Some(out);
     }
     if rev < 2 {
@@ -757,6 +771,14 @@ mod warm_up_tests {
     use super::*;
 
     #[test]
+    fn a_newer_launcher_waits_for_the_package_with_the_newer_translator() {
+        assert_eq!(rev_of(None), UNSTATED_REV);
+        assert_eq!(rev_of(Some("1\r\n")), 1);
+        assert_eq!(rev_of(Some("99")), TRANSLATOR_REV, "never past what this launcher knows how to bring a cache to");
+        assert_eq!(rev_of(Some("x")), UNSTATED_REV);
+    }
+
+    #[test]
     fn a_whole_run_that_collected_nothing_is_not_repeated() {
         let dir = std::env::temp_dir().join(format!("pkp-warmup-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -866,10 +888,10 @@ pub fn run(job: &Job, tools: &Tools, cancel: &AtomicBool, quick: bool, mut repor
     // game built while it ran (not in the corpus) lose their .spv, so translate_missing (prepare, after setup) does them.
     let archive = crate::shader_archive::Archive::open(&job.game_dir);
     let corpus_rows: HashSet<&str> = urows.iter().map(|r| first_col(r)).collect();
-    if marker.translator < TRANSLATOR_REV && !rrows.is_empty() {
+    if marker.translator < translator_rev() && !rrows.is_empty() {
         report(p("recheck", 0, 0, "Checking the shaders an earlier version translated...".into()));
         if let Some(l) = &job.log {
-            l(&format!("checking {} translated shaders for translator revision {} -> {}", rrows.len(), marker.translator, TRANSLATOR_REV));
+            l(&format!("checking {} translated shaders for translator revision {} -> {}", rrows.len(), marker.translator, translator_rev()));
         }
     }
     // setup.log gets a line per 5% from the reports (main.rs), so a slow disk shows up there too
@@ -897,7 +919,7 @@ pub fn run(job: &Job, tools: &Tools, cancel: &AtomicBool, quick: bool, mut repor
             f.write_all(again.as_bytes()).map_err(|e| format!("cannot write {}: {}", p.display(), e))?;
         }
         if let Some(l) = &job.log {
-            l(&format!("translator revision {} -> {}: {} shaders translated again", marker.translator, TRANSLATOR_REV, stale.len()));
+            l(&format!("translator revision {} -> {}: {} shaders translated again", marker.translator, translator_rev(), stale.len()));
         }
     }
     // The full path owns revision repairs. Its stale set overrides old rows that a fresh queue would count as done.
@@ -1055,7 +1077,7 @@ pub fn run(job: &Job, tools: &Tools, cancel: &AtomicBool, quick: bool, mut repor
     let _ = fs::remove_dir_all(&corpus);
     marker.extracted = false;
     marker.complete = true;
-    marker.translator = TRANSLATOR_REV;
+    marker.translator = translator_rev();
     write_marker(&job.game_dir, &marker)?;
     Ok(true)
 }

@@ -1,5 +1,5 @@
 // The channel and version picker next to Play (and in Settings > About): which channel the player is on, which version they picked and
-// what the two dropdowns offer. Pure, no DOM, so a plain node check runs it (pages/version-picker.js draws it and does the installs).
+// what the two dropdowns offer. Pure, no DOM, so a plain node check runs it (pages/recompia-versions.js draws it and does the installs).
 //
 // launcher.json (config.rs): `channel` "stable" | "experimental" (the retired "testing" reads as Stable, as in config.rs migrate) and
 // `picked_version`, a release tag. Stable with no picked version is Latest: the Update button offers the newest release. A picked Stable

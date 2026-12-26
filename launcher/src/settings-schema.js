@@ -917,9 +917,8 @@ export const SECTIONS = [
           // read by every game's Play (play.rs, zonith_cmds.rs)
           { id: 'minimize_on_play', label: t('Minimise while playing'), type: 'toggle', at: config('minimize_on_play'), def: false },
           { id: 'version', label: t('Version'), type: 'info', value: (env) => env.version, selectable: true },
-          // the channel and version picker (pages/version-picker.js): the same two dropdowns as next to Play. launcher.json `channel` and
-          // `picked_version` are saved by the picker itself (a pick can start an install), so the row has no `at`. The launcher comes in
-          // Recompia's release (update.rs), so its channel and its update are the launcher's in every game
+          // Recompia's channel and version (pages/recompia-versions.js). launcher.json `channel` and `picked_version` are saved by that page
+          // (a pick can start an install), so the row has no `at`
           { id: 'version_pick', label: t('Update channel'), type: 'version' },
           {
             id: 'version_note', type: 'note', when: (v, env) => !!env.pickerNote,
@@ -1005,9 +1004,9 @@ export const SECTIONS = [
         rows: [
           { id: 'licence', label: t('Licence'), type: 'info', value: 'GPL-3.0-or-later' },
           { id: 'built_with', label: t('Built with'), type: 'info', value: t('Tauri 2, Lucide (ISC), Inter (OFL)') },
-          { id: 'repo', label: t('Source code'), type: 'info', actions: (env) => [open(`${SOURCE_URL}/tree/v${env.version}`, 'GitHub')] },
+          { id: 'repo', label: t('Source code'), type: 'info', actions: (env) => [open(`${SOURCE_URL}${env.version ? `/tree/v${env.version}` : ''}`, 'GitHub')] },
           // every launcher option (--play --profile, --set-up, --host) in one table; cli.rs --help points at the same page. They start Recompia
-          { id: 'command_line', games: RECOMPIA, label: t('Command line options'), type: 'info', actions: (env) => [open(`${SOURCE_URL}/blob/v${env.version}/docs/command-line.md`, 'GitHub')] },
+          { id: 'command_line', games: RECOMPIA, label: t('Command line options'), type: 'info', actions: (env) => [open(`${SOURCE_URL}/blob/${env.version ? `v${env.version}` : 'main'}/docs/command-line.md`, 'GitHub')] },
           { id: 'licences', label: t('Licences'), type: 'info', actions: [{ act: 'licences-open', label: t('Open folder'), icon: 'folder-open' }] },
           { id: 'privacy', label: t('Privacy'), type: 'info', actions: [open(PRIVACY_URL, 'GitHub')] },
           { id: 'community', games: RECOMPIA, label: t('Community'), type: 'info', value: t('Recompia Discord: help, testing and chat'), actions: [open(DISCORD_URL, t('Join Discord'))] },

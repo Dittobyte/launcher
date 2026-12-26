@@ -1,5 +1,5 @@
 // Pure state logic: the hero's one button and the background task. No Tauri import, so `node --test` runs it.
-// Only these keys of the store state are read: app, setup, game, news, update, unpack, dlss, repack, starting, loadError.
+// Only these keys of the store state are read: app, setup, game, news, update, launcherUpdate, unpack, dlss, repack, starting, loadError.
 
 import { num, t } from './i18n.js';
 
@@ -122,12 +122,12 @@ export function taskOf(s) {
 
 /** The Update button is usable: Rust refuses an update while setup runs. The game may run: the update waits for it before files move. */
 export function canUpdate(s) {
-  return !!s.news?.update && !taskOf(s) && !s.starting;
+  return !!s.news?.update && canInstall(s);
 }
 
 /** A build the player picked can be installed (no newer update needs to exist: it may be an older one). Nothing else is running. */
 export function canInstall(s) {
-  return !s.update && !taskOf(s) && !s.starting;
+  return !s.update && !s.launcherUpdate && !taskOf(s) && !s.starting;
 }
 
 /** Rust stops an update until files start to move (preparing the game and waiting for it to close included); after that it must finish. */

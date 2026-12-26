@@ -1,25 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Cheap, rate-limit-free update check against `SHA256SUMS.txt` and zero-quota `/releases/latest` tag probes.
 //!
-//! Checks `https://github.com/Dittobyte/Recompia/releases/latest/download/SHA256SUMS.txt` without using GitHub's 60/hr API:
-//! - Redirect hop 1 must land on `https://github.com/Dittobyte/Recompia/releases/download/<tag>/SHA256SUMS.txt` (names the tag).
+//! Checks `https://github.com/<repository>/releases/latest/download/SHA256SUMS.txt` of a product (release_names.rs) without using
+//! GitHub's 60/hr API, so the launcher can ask about itself every five minutes:
+//! - Redirect hop 1 must land on `https://github.com/<repository>/releases/download/<tag>/SHA256SUMS.txt` (names the tag). When that
+//!   is no newer version, the check ends there: one request without a body.
 //! - Redirect hop 2 (if any) must land on GitHub's CDN (`github.com` or `*.githubusercontent.com`).
 //! - The body is checked against Content-Length and parsed line by line; a missing entry for this platform means the release is still
 //!   uploading (`PlatformPending`, retried soon).
-//! - Background scheduling lives in `update_schedule.rs`.
+//! - When to check: `schedule.rs`; the background checks themselves: `update_schedule.rs`.
 
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::time::Duration;
 
-use crate::release_names::Suffixes;
-use crate::releases::{self, Target, UpdateInfo, Version, REPO};
+use crate::release_names::{Product, Suffixes};
+use crate::releases::{self, Target, UpdateInfo, Version};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const READ_TIMEOUT: Duration = Duration::from_secs(20);
 const SUMS_LIMIT: u64 = 64 << 10;
 const SUMS_ASSET: &str = "SHA256SUMS.txt";
-const LATEST_SUMS_URL: &str = "https://github.com/Dittobyte/Recompia/releases/latest/download/SHA256SUMS.txt";
 pub const MAX_RETRY_AFTER_SECS: u64 = 2 * 3600;
 
 /// Minimal HTTP response recorded for pure parsing and offline tests.
@@ -113,23 +114,23 @@ pub struct CheckFailure {
     pub retry_after_secs: Option<u64>,
 }
 
-/// Builds a verified `Target` directly from the repository's latest release tag and platform asset name.
-pub fn target_from_latest(tag: &str, asset: &str, size: u64, suffix: Suffixes) -> Option<Target> {
+/// Builds a verified `Target` directly from the product's latest release tag and platform asset name.
+pub fn target_from_latest(product: Product, tag: &str, asset: &str, size: u64, suffix: Suffixes) -> Option<Target> {
     let (tag, asset) = (tag.trim(), asset.trim());
     Version::parse(tag)?;
     if tag.contains(['/', '\\', '?', '#', ' ']) || tag.contains("..") {
         return None;
     }
-    if asset.contains(['/', '\\', '?', '#', ' ']) || asset.contains("..") || !suffix.matches(asset) {
+    if asset.contains(['/', '\\', '?', '#', ' ']) || asset.contains("..") || !suffix.matches(product, asset) {
         return None;
     }
-    let base = format!("https://github.com/{REPO}/releases/download/{tag}");
+    let base = format!("https://github.com/{}/releases/download/{tag}", product.repo());
     let asset_url = format!("{base}/{asset}");
     let sums_url = format!("{base}/{SUMS_ASSET}");
     if !asset_url.starts_with("https://github.com/") || asset_url.chars().any(char::is_whitespace) {
         return None;
     }
-    Some(Target { tag: tag.to_string(), asset: asset.to_string(), asset_url, size, sums_url })
+    Some(Target { product, tag: tag.to_string(), asset: asset.to_string(), asset_url, size, sums_url })
 }
 
 /// Validates a redirect from `.../releases/latest/download/SHA256SUMS.txt` and returns `<tag>`.
@@ -228,11 +229,13 @@ fn is_redirect(status: u16) -> bool {
 /// Runs the cheap `SHA256SUMS.txt` check through `transport` (pure, testable with recorded responses).
 pub fn check_latest_with(
     transport: &mut dyn Transport,
+    product: Product,
     current: &str,
     suffix: Suffixes,
     now_wall: u64,
 ) -> Result<CheckOutcome, CheckFailure> {
-    let hop1 = transport.request("GET", LATEST_SUMS_URL, 0).map_err(map_http_err)?;
+    let latest = format!("https://github.com/{}/releases/latest/download/{SUMS_ASSET}", product.repo());
+    let hop1 = transport.request("GET", &latest, 0).map_err(map_http_err)?;
     if !is_redirect(hop1.status) {
         return Err(classify_status(&hop1, now_wall));
     }
@@ -241,19 +244,19 @@ pub fn check_latest_with(
         message: "GitHub returned a redirect without a destination.".into(),
         retry_after_secs: None,
     })?;
-    let tag = parse_sums_redirect(loc1, REPO).ok_or_else(|| CheckFailure {
+    let tag = parse_sums_redirect(loc1, product.repo()).ok_or_else(|| CheckFailure {
         kind: "bad_redirect",
         message: "The update check was redirected to an unexpected address.".into(),
         retry_after_secs: None,
     })?;
 
+    if !releases::is_newer(&tag, current) {
+        return Ok(CheckOutcome::UpToDate { latest_tag: tag });
+    }
+
     let hop2 = transport.request("GET", loc1, SUMS_LIMIT).map_err(map_http_err)?;
     let sums_resp = if hop2.status == 404 {
-        return Ok(if releases::is_newer(&tag, current) {
-            CheckOutcome::PlatformPending { tag }
-        } else {
-            CheckOutcome::UpToDate { latest_tag: tag }
-        });
+        return Ok(CheckOutcome::PlatformPending { tag });
     } else if is_redirect(hop2.status) {
         let loc2 = hop2.header("location").filter(|u| is_github_cdn(u)).ok_or_else(|| CheckFailure {
             kind: "bad_redirect",
@@ -266,11 +269,7 @@ pub fn check_latest_with(
     };
 
     if sums_resp.status == 404 {
-        return Ok(if releases::is_newer(&tag, current) {
-            CheckOutcome::PlatformPending { tag }
-        } else {
-            CheckOutcome::UpToDate { latest_tag: tag }
-        });
+        return Ok(CheckOutcome::PlatformPending { tag });
     }
     if sums_resp.status != 200 {
         return Err(classify_status(&sums_resp, now_wall));
@@ -290,14 +289,11 @@ pub fn check_latest_with(
     })?;
     let entries = parse_sums_strict(text).map_err(|msg| CheckFailure { kind: "bad_response", message: msg, retry_after_secs: None })?;
 
-    if !releases::is_newer(&tag, current) {
-        return Ok(CheckOutcome::UpToDate { latest_tag: tag });
-    }
-    let Some((asset, _sha)) = entries.into_iter().find(|(name, _)| suffix.matches(name)) else {
+    let Some((asset, _sha)) = entries.into_iter().find(|(name, _)| suffix.matches(product, name)) else {
         return Ok(CheckOutcome::PlatformPending { tag });
     };
-    let size = probe_asset_size(transport, &tag, &asset);
-    let target = target_from_latest(&tag, &asset, size, suffix).ok_or_else(|| CheckFailure {
+    let size = probe_asset_size(transport, product, &tag, &asset);
+    let target = target_from_latest(product, &tag, &asset, size, suffix).ok_or_else(|| CheckFailure {
         kind: "bad_response",
         message: "The latest release name could not be verified.".into(),
         retry_after_secs: None,
@@ -305,16 +301,16 @@ pub fn check_latest_with(
     let ver = tag.trim_start_matches(['v', 'V']);
     let update = UpdateInfo {
         tag: tag.clone(),
-        name: format!("Recompia {ver}"),
-        url: format!("https://github.com/{REPO}/releases/tag/{tag}"),
+        name: format!("{} {ver}", product.title()),
+        url: format!("{}/tag/{tag}", product.releases_page()),
         size,
     };
     Ok(CheckOutcome::UpdateAvailable { update, target })
 }
 
 /// Optional zero-quota HEAD probe for the package's Content-Length; returns 0 if unavailable (update.rs reads Content-Length on GET).
-fn probe_asset_size(transport: &mut dyn Transport, tag: &str, asset: &str) -> u64 {
-    let url = format!("https://github.com/{REPO}/releases/download/{tag}/{asset}");
+fn probe_asset_size(transport: &mut dyn Transport, product: Product, tag: &str, asset: &str) -> u64 {
+    let url = format!("https://github.com/{}/releases/download/{tag}/{asset}", product.repo());
     let Ok(r1) = transport.request("HEAD", &url, 0) else { return 0 };
     let r2 = if is_redirect(r1.status) {
         let Some(loc) = r1.header("location").filter(|u| is_github_cdn(u)) else { return 0 };
@@ -427,18 +423,18 @@ mod tests {
     #[test]
     fn rate_limited_with_retry_after_and_ratelimit_reset() {
         let mut tr = Recorded::new(vec![resp(429, &[("retry-after", "420")], b"slow down")]);
-        let err = check_latest_with(&mut tr, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err();
+        let err = check_latest_with(&mut tr, Product::Recompia, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err();
         assert_eq!((err.kind, err.retry_after_secs), ("rate_limited", Some(420)));
 
         let mut tr2 = Recorded::new(vec![resp(403, &[("x-ratelimit-remaining", "0"), ("x-ratelimit-reset", "10900")], b"")]);
-        let err2 = check_latest_with(&mut tr2, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err();
+        let err2 = check_latest_with(&mut tr2, Product::Recompia, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err();
         assert_eq!((err2.kind, err2.retry_after_secs), ("rate_limited", Some(900)));
     }
 
     #[test]
     fn timeout_is_classified_cleanly() {
         let mut tr = Recorded::new(vec![Err(HttpErr::Timeout("timed out".into()))]);
-        let err = check_latest_with(&mut tr, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err();
+        let err = check_latest_with(&mut tr, Product::Recompia, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err();
         assert_eq!(err.kind, "timeout");
     }
 
@@ -450,26 +446,41 @@ mod tests {
             cdn_redirect("v0.27.0"),
             resp(200, &[("content-length", &(good.len() + 20).to_string())], good.as_bytes()),
         ]);
-        assert_eq!(check_latest_with(&mut tr, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err().kind, "bad_response");
+        assert_eq!(check_latest_with(&mut tr, Product::Recompia, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err().kind, "bad_response");
 
         let cut = format!("{HEX} *Recompia-0.27.0-windows-x64.zip\n0123456789");
         let mut tr2 = Recorded::new(vec![sums_redirect("v0.27.0"), cdn_redirect("v0.27.0"), resp(200, &[], cut.as_bytes())]);
-        assert_eq!(check_latest_with(&mut tr2, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err().kind, "bad_response");
+        assert_eq!(check_latest_with(&mut tr2, Product::Recompia, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err().kind, "bad_response");
     }
 
     #[test]
     fn sums_without_this_platform_marks_pending() {
         let body = format!("{HEX} *Recompia-0.27.0-windows-x64.zip\n");
         let mut tr = Recorded::new(vec![sums_redirect("v0.27.0"), cdn_redirect("v0.27.0"), resp(200, &[], body.as_bytes())]);
-        assert_eq!(check_latest_with(&mut tr, "0.26.0", Suffixes::LINUX_X64, 10_000).unwrap(), CheckOutcome::PlatformPending { tag: "v0.27.0".into() });
+        assert_eq!(check_latest_with(&mut tr, Product::Recompia, "0.26.0", Suffixes::LINUX_X64, 10_000).unwrap(), CheckOutcome::PlatformPending { tag: "v0.27.0".into() });
     }
 
     #[test]
-    fn same_version_is_up_to_date_without_extra_head_request() {
-        let body = format!("{HEX} *Recompia-0.26.5-windows-x64.zip\n");
-        let mut tr = Recorded::new(vec![sums_redirect("v0.26.5"), cdn_redirect("v0.26.5"), resp(200, &[], body.as_bytes())]);
-        assert_eq!(check_latest_with(&mut tr, "0.26.5", Suffixes::WINDOWS, 10_000).unwrap(), CheckOutcome::UpToDate { latest_tag: "v0.26.5".into() });
-        assert_eq!(tr.calls.len(), 3, "no HEAD probe when already up to date");
+    fn a_version_that_is_not_newer_ends_the_check_after_one_request() {
+        for (current, latest) in [("0.26.5", "v0.26.5"), ("0.27.0", "v0.26.5")] {
+            let mut tr = Recorded::new(vec![sums_redirect(latest)]);
+            assert_eq!(check_latest_with(&mut tr, Product::Recompia, current, Suffixes::WINDOWS, 10_000).unwrap(), CheckOutcome::UpToDate { latest_tag: latest.into() });
+            assert_eq!(tr.calls.len(), 1, "no download when there is nothing newer: the launcher asks every five minutes");
+        }
+    }
+
+    #[test]
+    fn the_launcher_is_asked_about_in_its_own_repository_and_takes_its_own_package() {
+        let base = "https://github.com/Dittobyte/launcher/releases/download/v1.2.0";
+        let body = format!("{HEX} *Recompia-1.2.0-linux-x86_64.tar.gz\n{HEX} *Dittobyte-Launcher-1.2.0-linux-x86_64.tar.gz\n");
+        let mut tr = Recorded::new(vec![resp(302, &[("location", &format!("{base}/SHA256SUMS.txt"))], b""), resp(200, &[], body.as_bytes()), resp(404, &[], b"")]);
+        let CheckOutcome::UpdateAvailable { update, target } = check_latest_with(&mut tr, Product::Launcher, "1.1.9", Suffixes::LINUX_X64, 0).unwrap() else { panic!("an update") };
+        assert_eq!(tr.calls[0].1, "https://github.com/Dittobyte/launcher/releases/latest/download/SHA256SUMS.txt");
+        assert_eq!((update.name.as_str(), target.product), ("Dittobyte launcher 1.2.0", Product::Launcher));
+        assert_eq!(target.asset_url, format!("{base}/Dittobyte-Launcher-1.2.0-linux-x86_64.tar.gz"));
+        // a redirect to the game's releases is not the launcher's
+        let mut tr = Recorded::new(vec![sums_redirect("v9.0.0")]);
+        assert_eq!(check_latest_with(&mut tr, Product::Launcher, "1.1.9", Suffixes::LINUX_X64, 0).unwrap_err().kind, "bad_redirect");
     }
 
     #[test]
@@ -482,7 +493,7 @@ mod tests {
             resp(302, &[("location", "https://objects.githubusercontent.com/pkg")], b""),
             resp(200, &[("content-length", "178257920")], b""),
         ]);
-        match check_latest_with(&mut tr, "0.7.5", Suffixes::WINDOWS, 10_000).unwrap() {
+        match check_latest_with(&mut tr, Product::Recompia, "0.7.5", Suffixes::WINDOWS, 10_000).unwrap() {
             CheckOutcome::UpdateAvailable { update, target } => {
                 assert_eq!((update.tag.as_str(), update.size), ("v0.27.0", 178_257_920));
                 assert_eq!(target.asset, "Recompia-0.27.0-windows-x64.zip");
@@ -501,10 +512,10 @@ mod tests {
             "https://github.com/Dittobyte/Recompia/releases/download/../x/SHA256SUMS.txt",
         ] {
             let mut tr = Recorded::new(vec![resp(302, &[("location", bad)], b"")]);
-            assert_eq!(check_latest_with(&mut tr, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err().kind, "bad_redirect", "{bad}");
+            assert_eq!(check_latest_with(&mut tr, Product::Recompia, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err().kind, "bad_redirect", "{bad}");
         }
         let mut tr = Recorded::new(vec![sums_redirect("v0.27.0"), resp(302, &[("location", "https://evil.example/SHA256SUMS.txt")], b"")]);
-        assert_eq!(check_latest_with(&mut tr, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err().kind, "bad_redirect");
+        assert_eq!(check_latest_with(&mut tr, Product::Recompia, "0.26.0", Suffixes::WINDOWS, 10_000).unwrap_err().kind, "bad_redirect");
     }
 
     #[test]
@@ -521,11 +532,11 @@ mod tests {
     #[test]
     #[ignore = "needs the network"]
     fn live_github() {
-        let found = check_latest_with(&mut LiveTransport::new("0.0.1"), "0.25.11", Suffixes::HERE, 0).unwrap();
+        let found = check_latest_with(&mut LiveTransport::new("0.0.1"), Product::Recompia, "0.25.11", Suffixes::HERE, 0).unwrap();
         println!("{found:?}");
         let CheckOutcome::UpdateAvailable { target, .. } = found else { panic!("an old launcher must be offered the newest release") };
-        assert!(target.size > 1_000_000 && Suffixes::HERE.matches(&target.asset));
-        let same = check_latest_with(&mut LiveTransport::new("0.0.1"), &target.tag, Suffixes::HERE, 0).unwrap();
+        assert!(target.size > 1_000_000 && Suffixes::HERE.matches(Product::Recompia, &target.asset));
+        let same = check_latest_with(&mut LiveTransport::new("0.0.1"), Product::Recompia, &target.tag, Suffixes::HERE, 0).unwrap();
         assert_eq!(same, CheckOutcome::UpToDate { latest_tag: target.tag });
         for repo in ["Dittobyte/Zonith", "Dittobyte/Crest"] {
             assert!(matches!(probe_latest_tag(repo, "0.0.1"), Ok(LatestTag::Tag(_))), "{repo}");

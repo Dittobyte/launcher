@@ -71,8 +71,10 @@ pub fn world_server_has_starter(app: AppHandle) -> bool {
 }
 
 #[tauri::command]
-pub fn world_server_create_new(app: AppHandle, name: String) -> Result<WorldFolder, String> {
-    world_server::create_new_world(&game_dir(&app), &name)
+pub async fn world_server_create_new(app: AppHandle, name: String) -> Result<WorldFolder, String> {
+    tauri::async_runtime::spawn_blocking(move || world_server::create_new_world(&game_dir(&app), &name))
+        .await
+        .map_err(|e| format!("Create task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -81,8 +83,11 @@ pub fn world_server_init_world(app: AppHandle, state: WorldServerArg, world_dir:
 }
 
 #[tauri::command]
-pub fn world_server_start(app: AppHandle, state: WorldServerArg, opts: StartOptions) -> Result<ServerStatus, String> {
-    world_server::start_server(&state, &crate::launch::prepare_coop(&app)?, &opts)
+pub async fn world_server_start(app: AppHandle, state: WorldServerArg<'_>, opts: StartOptions) -> Result<ServerStatus, String> {
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || world_server::start_server(&st, &crate::launch::prepare_coop(&app)?, &opts))
+        .await
+        .map_err(|e| format!("Start task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -138,8 +143,11 @@ pub fn world_server_backups(world_dir: String) -> Vec<WorldBackup> {
 }
 
 #[tauri::command]
-pub fn world_server_backup_now(state: WorldServerArg, world_dir: String) -> Result<WorldBackup, String> {
-    world_server::backup_world_now(&state, &world_dir)
+pub async fn world_server_backup_now(state: WorldServerArg<'_>, world_dir: String) -> Result<WorldBackup, String> {
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || world_server::backup_world_now(&st, &world_dir))
+        .await
+        .map_err(|e| format!("Backup task failed: {e}"))?
 }
 
 #[tauri::command]

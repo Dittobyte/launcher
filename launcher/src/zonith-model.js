@@ -63,7 +63,8 @@ export function heroAction(z) {
   if (z.installed) return { label: t('Set up'), icon: 'wrench', run: 'setup', disabled: false, busy: false, hint: '' };
   if (z.latest) return { label: t('Install'), icon: 'download', run: 'download', disabled: false, busy: false, hint: sizeLine(z.latest.size) };
   if (z.release_error === 'not_public') return { label: t('Coming soon'), icon: 'clock', run: null, disabled: true, busy: false, hint: t('Zonith is not out yet. It shows up here the day it is.') };
-  return { label: t('Try again'), icon: 'refresh-cw', run: 'retry', disabled: false, busy: false, hint: t('Could not reach GitHub to find Zonith.') };
+  if (z.release_error) return { label: t('Try again'), icon: 'refresh-cw', run: 'retry', disabled: false, busy: false, hint: t('Could not reach GitHub to find Zonith.') };
+  return { label: t('Not available yet'), icon: 'clock', run: null, disabled: true, busy: false, hint: t('No Zonith release this launcher can install is out yet.') };
 }
 
 /** The rail tile's badge: { text, busy } or null. */

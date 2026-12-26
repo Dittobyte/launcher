@@ -103,9 +103,10 @@ export function mountFind(router, { onBeforeOpen } = {}) {
   const shellActions = {
     async checkUpdates() {
       const games = shownGames();
-      const results = await Promise.allSettled(games.map((g) => g.checkUpdates?.()));
+      const results = await Promise.allSettled([...games.map((g) => g.checkUpdates?.()), store.checkLauncherUpdate({ manual: true })]);
       const failed = results.find((r) => r.status === 'rejected');
       const updates = games.filter((g) => g.hasUpdate?.(store.state)).map((g) => g.name);
+      if (store.state.launcherCheck?.update) updates.push(t('Launcher'));
       const title = updates.length
         ? t('Updates available: {games}', { games: updates.join(', ') })
         : t('Everything is up to date');

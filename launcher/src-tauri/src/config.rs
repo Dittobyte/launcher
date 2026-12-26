@@ -406,12 +406,36 @@ pub fn store_config(_app: &AppHandle, config: &Config) -> Result<(), String> {
 }
 
 /// The player fields go to the active player of the install the stored settings name (the one `load_config_from_disk` read them
-/// from), when it has profiles. A launcher.json that does not read counts as the defaults here, as at load.
+/// from), when it has profiles. A launcher.json that does not read counts as the defaults here, as at load; the damaged file is kept
+/// beside the new one first (`keep_damaged`), with the co-op servers, folders and votes that may still be read from it.
 pub fn store_config_on_disk(config: &Config) -> Result<(), String> {
-    let stored = load_raw().unwrap_or_default();
+    let stored = match load_raw() {
+        Ok(stored) => stored,
+        Err(why) => {
+            diagnostic!("{why}");
+            keep_damaged(&config_path_on_disk()?)?;
+            Config::default()
+        }
+    };
     let config = split_for_game(config, &stored, &crate::paths::game_dir_of(&stored))?;
     let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
     settings::write_atomic(&config_path_on_disk()?, &text).map_err(|e| format!("cannot save launcher settings: {}", e))
+}
+
+/// Moves a settings file that does not read to `<name>.damaged`. Err: it could not be moved, so nothing may be written over it.
+fn keep_damaged(path: &Path) -> Result<(), String> {
+    let mut to = path.as_os_str().to_owned();
+    to.push(".damaged");
+    let _ = fs::remove_file(&to);
+    match fs::rename(path, &to) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(format!("cannot keep the damaged launcher settings: {e}")),
+        _ => Ok(()),
+    }
+}
+
+/// launcher.json is there and does not read: the launcher runs on the defaults, and the page says so.
+pub fn damaged() -> bool {
+    load_raw().is_err()
 }
 
 /// The install's online salt, made and saved the first time it is needed. None: it could not be saved, so no online ID is used (an ID
@@ -430,6 +454,23 @@ pub fn online_salt(app: &AppHandle) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_damaged_settings_file_is_kept_beside_the_new_one() {
+        let dir = std::env::temp_dir().join(format!("nxrt-damaged-config-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("launcher.json");
+        fs::write(&file, "{\"game_dir\": \"D:/Ga").unwrap();
+        keep_damaged(&file).unwrap();
+        assert!(!file.exists());
+        assert_eq!(fs::read_to_string(dir.join("launcher.json.damaged")).unwrap(), "{\"game_dir\": \"D:/Ga");
+        fs::write(&file, "newer").unwrap();
+        keep_damaged(&file).unwrap();
+        assert_eq!(fs::read_to_string(dir.join("launcher.json.damaged")).unwrap(), "newer");
+        keep_damaged(&file).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn only_a_managed_install_with_a_data_folder_gets_its_own_settings() {

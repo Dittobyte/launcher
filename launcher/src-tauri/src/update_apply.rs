@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The swap of an update (step 3 of update.rs): each file of the unpacked package moves its old self to `.update/backup/` and takes
 //! its place, the launcher last: the running one goes aside as `.old`, the new one takes its place or, across the release rename, its
-//! own name beside it (release_names::landing), and then a package file of the running launcher's name (a stub) takes that name. Files the package does not hold are never looked at, and it can never replace `KEEP` even if a
+//! own name beside it (release_names::landing), and then a package file of the running launcher's name (a stub) takes that name. An update of Recompia brings no launcher (`Job::launcher` None): the launcher's files in its package are passed over (release_names::is_launchers).
+//! Files the package does not hold are never looked at, and it can never replace `KEEP` even if a
 //! release shipped one. Every step records its inverse; a failure runs them backwards. The `applying` marker covers a power cut:
 //! the next start restores the backup instead of deleting it (`recover`).
 //! Plain paths and no AppHandle: the tests below build a fake install and run it.
@@ -114,14 +115,20 @@ pub struct Job<'a> {
     pub package: &'a Path,
     /// `.update/`, on the same drive as `root`
     pub work: &'a Path,
-    /// the launcher's name in the package
-    pub launcher_name: &'a str,
-    /// the launcher's path in the install, which the player may have renamed
-    pub launcher: &'a Path,
-    /// where the new launcher goes: `launcher`, or its own name beside it across the release rename
-    pub launcher_to: &'a Path,
+    /// the launcher the package brings; None for a package that leaves the running one as it is (Recompia's)
+    pub launcher: Option<NewLauncher<'a>>,
     /// the old runtime libraries (pkp_rt.dll, and its 2.0.1a twin when there) of a custom game folder: the exe there loads these copies
     pub game_dlls: Vec<PathBuf>,
+}
+
+/// The launcher file of a package and where it goes.
+pub struct NewLauncher<'a> {
+    /// its name in the package
+    pub name: &'a str,
+    /// the running launcher's path in the install, which the player may have renamed
+    pub running: &'a Path,
+    /// where the new launcher goes: `running`, or its own name beside it across the release rename
+    pub to: &'a Path,
 }
 
 /// A finished swap, which can still be undone.
@@ -176,7 +183,8 @@ fn set_aside(p: &Path, work: &Path, undo: &mut Vec<Undo>, mover: &mut Mover) -> 
 /// The package file the last step puts at the running launcher's name, when the new launcher lands under another name: kept out of
 /// the plain file moves, which would send the running launcher to the backup and then set the stub aside in its place.
 fn stub_of(job: &Job) -> Option<PathBuf> {
-    (job.launcher_to != job.launcher).then(|| job.launcher.file_name().map(PathBuf::from)).flatten()
+    let l = job.launcher.as_ref()?;
+    (l.to != l.running).then(|| l.running.file_name().map(PathBuf::from)).flatten()
 }
 
 fn swap(job: &Job, undo: &mut Vec<Undo>, files: &[PathBuf], report: &mut dyn FnMut(&str, u64, u64), mover: &mut Mover) -> io::Result<()> {
@@ -206,14 +214,15 @@ fn swap(job: &Job, undo: &mut Vec<Undo>, files: &[PathBuf], report: &mut dyn FnM
         }
     }
     // last, so an install cut short by a power failure still starts the launcher that can restore it
-    let (src, dst) = (job.package.join(job.launcher_name), job.launcher_to);
-    set_aside(job.launcher, job.work, undo, mover)?;
-    if dst != job.launcher {
-        set_aside(dst, job.work, undo, mover)?;
-    }
-    step(&src, dst, undo, mover)?;
-    if let Some(stub) = stub_of(job).map(|rel| job.package.join(rel)).filter(|p| p.is_file()) {
-        step(&stub, job.launcher, undo, mover)?;
+    if let Some(l) = &job.launcher {
+        set_aside(l.running, job.work, undo, mover)?;
+        if l.to != l.running {
+            set_aside(l.to, job.work, undo, mover)?;
+        }
+        step(&job.package.join(l.name), l.to, undo, mover)?;
+        if let Some(stub) = stub_of(job).map(|rel| job.package.join(rel)).filter(|p| p.is_file()) {
+            step(&stub, l.running, undo, mover)?;
+        }
     }
     report("apply", total, total);
     Ok(())
@@ -231,7 +240,7 @@ fn apply_with(job: &Job, report: &mut dyn FnMut(&str, u64, u64), mut mover: Move
         .map_err(unreadable)?
         .into_iter()
         // the stub in any case, as `landing` matched the running name: on Windows `PokopiaLauncher.exe` is the running file
-        .filter(|r| !kept(r) && r != Path::new(job.launcher_name) && !stub.as_ref().is_some_and(|s| s.as_os_str().eq_ignore_ascii_case(r)))
+        .filter(|r| !kept(r) && !(job.launcher.is_none() && crate::release_names::is_launchers(r)) && !job.launcher.as_ref().is_some_and(|l| r == Path::new(l.name)) && !stub.as_ref().is_some_and(|s| s.as_os_str().eq_ignore_ascii_case(r)))
         .collect();
     // a folder where the package has a file: the one conflict moving aside must not resolve, it would take the folder's content along
     if let Some(r) = files.iter().find(|r| job.root.join(r).is_dir()) {
@@ -293,7 +302,7 @@ mod tests {
         fs::write(&launcher, "stamped copy").unwrap();
         fs::write(package.join("Recompia.exe"), "new launcher").unwrap();
         assert!(fs::remove_file(with_old(&launcher)).is_err(), "the running file cannot be deleted");
-        let job = Job { root: &install, package: &package, work: &work, launcher_name: "Recompia.exe", launcher: &launcher, launcher_to: &launcher, game_dlls: Vec::new() };
+        let job = Job { root: &install, package: &package, work: &work, launcher: Some(NewLauncher { name: "Recompia.exe", running: &launcher, to: &launcher }), game_dlls: Vec::new() };
         let done = apply(&job, &mut |_, _, _| {});
         let new = read(&launcher);
         let undone = done.map(Applied::undo);
@@ -316,10 +325,10 @@ mod tests {
 
     #[test]
     fn a_macos_package_replaces_the_install_root_in_place() {
-        // what make-mac.sh zips: Recompia-<version>/ with the launcher, tools/ and the runtime library at its root
+        // a flat folder with the launcher and tools/ at its root
         let tmp = std::env::temp_dir().join(format!("nxrt-apply-macos-{}", std::process::id()));
         let (install, staged, work) = (tmp.join("Contents").join("MacOS"), tmp.join("staged"), tmp.join("update"));
-        let package = staged.join("Recompia-0.11.0");
+        let package = staged.join("Dittobyte-Launcher-0.11.0");
         fs::create_dir_all(package.join("tools").join("build")).unwrap();
         fs::create_dir_all(install.join("tools").join("build")).unwrap();
         fs::create_dir_all(&work).unwrap();
@@ -328,8 +337,8 @@ mod tests {
         let launcher = install.join("PokopiaLauncher");
         fs::write(&launcher, b"old launcher").unwrap();
         fs::write(install.join("tools/build/pkp_build.py"), b"old tools").unwrap();
-        let (root, name) = crate::release_names::find_package(&staged, "0.11.0", crate::release_names::Host::MacOs).unwrap();
-        let job = Job { root: &install, package: &root, work: &work, launcher_name: name, launcher: &launcher, launcher_to: &launcher, game_dlls: Vec::new() };
+        let (root, name) = crate::release_names::find_launcher(&staged, "0.11.0", crate::release_names::Host::MacOs).unwrap();
+        let job = Job { root: &install, package: &root, work: &work, launcher: Some(NewLauncher { name, running: &launcher, to: &launcher }), game_dlls: Vec::new() };
         apply(&job, &mut |_, _, _| {}).unwrap();
         assert_eq!(fs::read(&launcher).unwrap(), b"new launcher", "the launcher is replaced, not left beside a new tools/");
         assert_eq!(fs::read(install.join("tools/build/pkp_build.py")).unwrap(), b"new tools");
@@ -362,19 +371,19 @@ mod tests {
         fs::read_to_string(p).ok()
     }
 
-    /// The swap the way update.rs runs it (find_package, landing): what it did and where the new launcher went.
+    /// The swap the way update.rs runs it (find_launcher, landing): what it did and where the new launcher went.
     fn swap_across(install: &Path, work: &Path, running: &str, version: &str) -> (Applied, PathBuf) {
-        let (package, name) = crate::release_names::find_package(&work.join("staged"), version, Host::Windows).unwrap();
+        let (package, name) = crate::release_names::find_launcher(&work.join("staged"), version, Host::Windows).unwrap();
         let launcher = install.join(running);
         let to = landing(install, &launcher, name, Host::Windows);
-        let job = Job { root: install, package: &package, work, launcher_name: name, launcher: &launcher, launcher_to: &to, game_dlls: Vec::new() };
+        let job = Job { root: install, package: &package, work, launcher: Some(NewLauncher { name, running: &launcher, to: &to }), game_dlls: Vec::new() };
         (apply(&job, &mut |_, _, _| {}).unwrap(), to)
     }
 
     #[test]
     fn a_new_scheme_package_puts_its_launcher_under_the_new_name_and_its_stub_under_the_old_one() {
         let (tmp, install, work) =
-            across("stub", "PokopiaLauncher.exe", "Recompia-1.0.0", &[("Recompia.exe", "new launcher"), ("PokopiaLauncher.exe", "stub")]);
+            across("stub", "PokopiaLauncher.exe", "Dittobyte-Launcher-1.0.0", &[("Recompia.exe", "new launcher"), ("PokopiaLauncher.exe", "stub")]);
         let (applied, to) = swap_across(&install, &work, "PokopiaLauncher.exe", "1.0.0");
         assert_eq!(to, install.join("Recompia.exe"), "the restart starts the new name");
         assert_eq!(read(&to).as_deref(), Some("new launcher"));
@@ -391,7 +400,7 @@ mod tests {
 
     #[test]
     fn a_new_scheme_package_without_a_stub_leaves_only_the_old_launchers_old_copy() {
-        let (tmp, install, work) = across("nostub", "PokopiaLauncher.exe", "Recompia-1.0.0", &[("Recompia.exe", "new launcher")]);
+        let (tmp, install, work) = across("nostub", "PokopiaLauncher.exe", "Dittobyte-Launcher-1.0.0", &[("Recompia.exe", "new launcher")]);
         let (applied, to) = swap_across(&install, &work, "PokopiaLauncher.exe", "1.0.0");
         assert_eq!(read(&to).as_deref(), Some("new launcher"));
         assert!(!install.join("PokopiaLauncher.exe").exists(), "no stale launcher stays reachable under the old name");
@@ -404,7 +413,7 @@ mod tests {
     #[test]
     fn a_launcher_the_player_renamed_keeps_its_name_whatever_the_package_calls_it() {
         let (tmp, install, work) =
-            across("mine", "Play.exe", "Recompia-1.0.0", &[("Recompia.exe", "new launcher"), ("PokopiaLauncher.exe", "stub")]);
+            across("mine", "Play.exe", "Dittobyte-Launcher-1.0.0", &[("Recompia.exe", "new launcher"), ("PokopiaLauncher.exe", "stub")]);
         let (_, to) = swap_across(&install, &work, "Play.exe", "1.0.0");
         assert_eq!(to, install.join("Play.exe"));
         assert_eq!(read(&to).as_deref(), Some("new launcher"));
@@ -413,11 +422,28 @@ mod tests {
         let _ = fs::remove_dir_all(&tmp);
     }
 
+    #[test]
+    fn a_package_without_a_launcher_leaves_the_running_one_and_its_starter() {
+        let (tmp, install, work) = across("game-only", "Recompia.exe", "Recompia-1.0.0", &[("pkp_rt.dll", "new runtime"), ("Recompia.exe", "older launcher"), ("PokopiaLauncher.exe", "older stub")]);
+        fs::write(install.join("PokopiaLauncher.exe"), "stub").unwrap();
+        let job = Job { root: &install, package: &work.join("staged/Recompia-1.0.0"), work: &work, launcher: None, game_dlls: Vec::new() };
+        let applied = apply(&job, &mut |_, _, _| {}).unwrap();
+        assert_eq!(read(&install.join("tools/build/pkp_build.py")).as_deref(), Some("new tools"));
+        assert_eq!(read(&install.join("pkp_rt.dll")).as_deref(), Some("new runtime"));
+        assert_eq!(read(&install.join("Recompia.exe")).as_deref(), Some("old launcher"));
+        assert_eq!(read(&install.join("PokopiaLauncher.exe")).as_deref(), Some("stub"));
+        assert!(!install.join("Recompia.exe.old").exists(), "the running launcher is not even set aside");
+        assert!(applied.undo().is_empty());
+        assert_eq!(read(&install.join("tools/build/pkp_build.py")).as_deref(), Some("old tools"));
+        assert!(!install.join("pkp_rt.dll").exists());
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
     #[cfg(windows)]
     #[test]
     fn a_running_launcher_named_in_another_case_is_still_ours_and_gets_the_stub() {
         let (tmp, install, work) =
-            across("case", "pokopialauncher.exe", "Recompia-1.0.0", &[("Recompia.exe", "new launcher"), ("PokopiaLauncher.exe", "stub")]);
+            across("case", "pokopialauncher.exe", "Dittobyte-Launcher-1.0.0", &[("Recompia.exe", "new launcher"), ("PokopiaLauncher.exe", "stub")]);
         let (_, to) = swap_across(&install, &work, "pokopialauncher.exe", "1.0.0");
         assert_eq!(read(&to).as_deref(), Some("new launcher"));
         assert_eq!(read(&install.join("PokopiaLauncher.exe")).as_deref(), Some("stub"));

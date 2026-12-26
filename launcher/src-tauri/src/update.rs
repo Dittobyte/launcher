@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The in-launcher update of the release releases.rs picked.
+//! Puts a release in place: Recompia's (update_cmds.rs) or the launcher's own (launcher_update.rs). One mechanism for both products
+//! (release_names.rs), which differ in what the package holds: Recompia's never touches the launcher's files, and the launcher's is
+//! nothing but them, so neither update moves the other product's version.
 //!
 //! `install`: download, verify, extract, prepare, swap, all through `<install>/.update/`:
 //! 1. SHA256SUMS.txt first, so a release without a checksum for the package costs no 170 MB. The package is streamed to `.update/`
 //!    and hashed as it arrives. Nothing outside `.update/` has changed until step 4, so cancel and every failure before it only
 //!    delete it.
-//! 2. The system tar unpacks it to `.update/staged/`, and the tree is checked: launcher and tools/build in `Recompia-<v>/`
-//!    (release_names.rs).
-//! 3. `GameCode::prepare` (update_game.rs): the package's own build tools build the game code it needs into the game folder's
+//! 2. The system tar unpacks it to `.update/staged/`, and the tree is checked: tools/build in `Recompia-<v>/`, the launcher file in
+//!    `Dittobyte-Launcher-<v>/` (release_names.rs). Recompia's gets its version written into it (recompia_version.rs).
+//! 3. Recompia only: `GameCode::prepare` (update_game.rs): the package's own build tools build the game code it needs into the game folder's
 //!    `build/next`, beside the installed build, which stays playable; Play is not blocked until step 4. The part that takes long
 //!    (minutes to an hour) is here, where it can be cancelled and continues from the object cache when Update is pressed again.
 //!    Then the update waits until the game is closed (`wait_idle`).
 //! 4. `apply` (update_apply.rs): each file of the package takes the place of its old self, which goes to `.update/backup/`; every
 //!    step can be undone, and a start after a power cut restores the backup. Then `GameCode::adopt` moves the prepared build into
 //!    place (renames, seconds); if it fails, the swap is undone.
-//! 5. `relaunch`: the new launcher starts with `--updated` and this one exits. The running exe cannot be deleted on Windows but can
+//! 5. `relaunch`: the launcher (new or not) starts with `--updated` and this one exits. The running exe cannot be deleted on Windows but can
 //!    be renamed, so it becomes `<name>.old` and the next start deletes it (`clean_start`). An update across the release rename puts
 //!    the new launcher under its own name beside it and starts that one (`release_names::landing`). If the new launcher does not start,
 //!    `Session::rollback` puts the old game build back and undoes the swap.
@@ -24,8 +26,9 @@
 //! The pure parts take plain paths and no AppHandle: the tests below build a fake install and run them.
 
 use crate::download;
-use crate::update_apply::{apply, exists, recover, rollback_message, with_old, Applied, Job, MARKER};
-use crate::release_names::{self, Host};
+use crate::update_apply::{apply, exists, recover, rollback_message, with_old, Applied, Job, NewLauncher, MARKER};
+use crate::recompia_version;
+use crate::release_names::{self, Host, Product};
 use crate::releases::{get, user_agent, Target};
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io;
@@ -36,7 +39,7 @@ use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
-/// The package is ~170 MB: connect and silence limits, never a total one.
+/// Recompia's package is ~170 MB: connect and silence limits, never a total one.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -312,6 +315,22 @@ pub trait GameCode {
     fn finish(&self);
 }
 
+/// The launcher's own update brings no game code: the built game, its tools and its shaders are not looked at.
+pub struct NoGameCode;
+
+impl GameCode for NoGameCode {
+    fn prepare(&self, _: &Path, _: &AtomicBool, _: &mut dyn FnMut(&str, u64, u64)) -> Result<bool, String> {
+        Ok(true)
+    }
+    fn adopt(&self, _: &Path) -> Result<(), String> {
+        Ok(())
+    }
+    fn revert(&self, _: &Path) -> Result<(), String> {
+        Ok(())
+    }
+    fn finish(&self) {}
+}
+
 /// What the update asks of the launcher around the swap.
 pub struct Steps<'a> {
     /// Some(why) while the install must not change under something running (the game, Set up): the swap waits for it
@@ -453,23 +472,38 @@ fn stages(t: &Target, p: &Paths, st: &UpdateState, work: &Path, report: &mut dyn
     extract(work, &t.asset, "staged", &st.cancel)?;
     send("extract", 1, 1);
     let version = t.tag.trim_start_matches(['v', 'V']);
-    let (package, name) = release_names::find_package(&work.join("staged"), version, Host::HERE)?;
+    let staged = work.join("staged");
+    let (package, name) = match t.product {
+        Product::Recompia => {
+            let root = release_names::find_recompia(&staged, version)?;
+            recompia_version::write(&root, version).map_err(save_failed)?;
+            (root, None)
+        }
+        Product::Launcher => release_names::find_launcher(&staged, version, Host::HERE).map(|(root, name)| (root, Some(name)))?,
+    };
     drop(send);
-    let to = release_names::landing(&p.install, &p.launcher, name, Host::HERE);
+    let to = name.map_or_else(|| p.launcher.clone(), |n| release_names::landing(&p.install, &p.launcher, n, Host::HERE));
     put_in_place(&package, name, &to, p, st, work, &mut tell, steps).map(|applied| (applied, to))
 }
 
-/// Steps 3 and 4 of the header, from the unpacked package on: its launcher `name` goes to `to`. Plain paths: the tests run it on a fake
+/// Steps 3 and 4 of the header, from the unpacked package on: its launcher `name`, if it brings one, goes to `to`. Plain paths: the tests run it on a fake
 /// install with their own steps.
 #[allow(clippy::too_many_arguments)]
-fn put_in_place(package: &Path, name: &str, to: &Path, p: &Paths, st: &UpdateState, work: &Path, tell: &mut dyn FnMut(Progress), steps: &Steps) -> Result<Applied, String> {
+fn put_in_place(package: &Path, name: Option<&str>, to: &Path, p: &Paths, st: &UpdateState, work: &Path, tell: &mut dyn FnMut(Progress), steps: &Steps) -> Result<Applied, String> {
     if !steps.code.prepare(&package.join("tools"), &st.cancel, &mut |step, done, total| tell(Progress::of("prepare", step, done, total)))? {
         return Err(CANCELLED.into());
     }
     // the last moment to turn back: the game may run (it stayed playable), and Steam can start it without the launcher
     wait_idle(st, steps.busy, tell)?;
     (steps.ready)()?;
-    let job = Job { root: &p.install, package, work, launcher_name: name, launcher: &p.launcher, launcher_to: to, game_dlls: game_dlls(p) };
+    // a package with a launcher is the launcher's own: the runtime libraries of a custom game folder stay as they are
+    let job = Job {
+        root: &p.install,
+        package,
+        work,
+        launcher: name.map(|name| NewLauncher { name, running: &p.launcher, to }),
+        game_dlls: if name.is_none() { game_dlls(p) } else { Vec::new() },
+    };
     let applied = apply(&job, &mut |phase, done, total| tell(Progress::of(phase, "", done, total)))?;
     let undone = |e: String, applied: Applied| {
         let failed = applied.undo();
@@ -529,16 +563,22 @@ fn sync_runtime_lib(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Starts the launcher now at `path` with `--updated` (and `--play-after` for one-run "Update and play" / "Play when it's done").
+/// The argument beside `--updated` that says the launcher itself was updated, not Recompia.
+pub const LAUNCHER_UPDATED_ARG: &str = "--updated-launcher";
+
+/// Starts the launcher now at `path` with `--updated`, `LAUNCHER_UPDATED_ARG` after its own update (and `--play-after` for one-run "Update and play" / "Play when it's done").
 /// host::command keeps a new AppImage from inheriting the old one's mount. A launcher run with --appimage-extract-and-run (no FUSE)
 /// has no mount either, and the new one needs the same way in: the variable says it.
-pub fn relaunch(path: &Path, dir: &Path, play_after: bool) -> io::Result<()> {
+pub fn relaunch(path: &Path, dir: &Path, product: Product, play_after: bool) -> io::Result<()> {
     let mut cmd = crate::host::command(path);
     #[cfg(not(windows))]
     if std::env::var("APPDIR").is_ok_and(|d| !d.is_empty() && !d.contains(".mount_")) {
         cmd.env("APPIMAGE_EXTRACT_AND_RUN", "1");
     }
     cmd.arg("--updated");
+    if product == Product::Launcher {
+        cmd.arg(LAUNCHER_UPDATED_ARG);
+    }
     if play_after {
         cmd.arg("--play-after");
     }
@@ -644,7 +684,7 @@ mod tests {
     fn run(p: &Paths, package: &Path, work: &Path, st: &UpdateState, busy: &dyn Fn() -> Option<String>, code: &Fake) -> (Result<Applied, String>, Vec<String>) {
         let mut phases: Vec<String> = Vec::new();
         let ready = || Ok(());
-        let r = put_in_place(package, PACKAGE_LAUNCHER, &p.launcher, p, st, work, &mut |pr: Progress| {
+        let r = put_in_place(package, Some(PACKAGE_LAUNCHER), &p.launcher, p, st, work, &mut |pr: Progress| {
             if phases.last() != Some(&pr.phase) {
                 phases.push(pr.phase.clone());
             }

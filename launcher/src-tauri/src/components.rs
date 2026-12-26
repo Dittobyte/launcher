@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -124,7 +124,8 @@ pub fn prune_old_versions(root: &Path, keep_tag: &str) {
 fn fetch_latest(url: &str, app_version: &str) -> Result<GhRelease, String> {
     use std::io::Read;
     let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(15))
+        .timeout_connect(Duration::from_secs(15))
+        .timeout_read(Duration::from_secs(20))
         .user_agent(&crate::releases::user_agent(app_version))
         .build();
     let resp = agent
@@ -210,21 +211,41 @@ pub fn init_all(game_dir: &Path) {
     }
 }
 
-/// Spawns one silent background thread to update every registered component to its latest GitHub Release.
+/// This session brought every component to its latest release.
+static UP_TO_DATE: AtomicBool = AtomicBool::new(false);
+
+/// A component's update failed at start (no network yet) and is worth another try.
+pub fn behind() -> bool {
+    !UP_TO_DATE.load(Ordering::SeqCst)
+}
+
+/// Spawns one silent background thread to update every registered component to its latest GitHub Release: at start, and with a later
+/// check of the games when that failed (update_schedule.rs).
 pub fn update_all_async(app_version: String, game_dir: PathBuf) {
     std::thread::spawn(move || {
         let _guard = UPDATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if !behind() {
+            return;
+        }
+        let mut all = true;
         for spec in ALL {
             let Some(root) = component_root(spec) else { continue };
             match fetch_latest(spec.latest_release_url, &app_version) {
                 Ok(release) => match install_if_newer(spec, &root, &game_dir, &release) {
                     Ok(true) => diagnostic!("component {}: updated in background to {}", spec.id, release.tag_name),
                     Ok(false) => {}
-                    Err(e) => diagnostic!("component {}: background update to {} failed: {e}", spec.id, release.tag_name),
+                    Err(e) => {
+                        all = false;
+                        diagnostic!("component {}: background update to {} failed: {e}", spec.id, release.tag_name);
+                    }
                 },
-                Err(e) => diagnostic!("component {}: {e}", spec.id),
+                Err(e) => {
+                    all = false;
+                    diagnostic!("component {}: {e}", spec.id);
+                }
             }
         }
+        UP_TO_DATE.store(all, Ordering::SeqCst);
     });
 }
 

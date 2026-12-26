@@ -160,7 +160,10 @@ export const store = {
     updateCheck: null,    // update_check_status / "update-check" event from Rust scheduler
     updateCheckErrorDismissedAt: 0,
     task: null,           // derived: { kind: 'setup'|'update'|'unpack'|'dlss', label, pct (null: unknown) } | null
-    update: null,         // last update-progress while an update runs
+    update: null,         // last update-progress while an update of Recompia runs
+    launcherCheck: null,  // launcher_check_status / "launcher-update-check": the launcher's own update
+    launcherUpdate: null, // last update-progress while the launcher updates itself
+    launcherUpdateError: null,
     updateError: null,
     unpack: null,         // last unpack-progress while a game package (.nup or .nx) unpacks
     dlss: null,           // last dlss-progress while DLSS downloads
@@ -220,8 +223,10 @@ export const store = {
       }),
       on('setup-status', onSetupEvent),
       on('launcher-notice', (p) => toast(recompiaSays(errText(p.message)))),   // launch.rs: something the launcher fixed or found on the way to Recompia's Play
-      on('update-progress', (p) => set({ update: p }, 'update')),
+      // one update runs at a time: the launcher's own while store.installLauncherUpdate waits, else Recompia's
+      on('update-progress', (p) => set(store.state.launcherUpdate ? { launcherUpdate: p } : { update: p }, 'update')),
       on('update-check', (chk) => applyUpdateCheck(chk)),
+      on('launcher-update-check', (chk) => chk && set({ launcherCheck: chk }, 'launcher-update')),
       on('zonith-update', () => store.refreshZonith(false)),
       on('dlss-progress', (p) => store.state.dlss && set({ dlss: p }, 'task')),
       on('save-edit-data-progress', (p) => set({ saveEditData: p }, 'saveedit')),
@@ -258,13 +263,18 @@ export const store = {
       on('tauri://drag-drop', (p) => set({ dragging: false, dropped: p.paths ?? [] }, 'drop')),
     ]);
     await store.refresh();
-    if (await reloadIfStalePage(store.state.app?.version)) return;
+    if (await reloadIfStalePage(store.state.app?.launcher_version)) return;
     api.setNotifyTexts({ texts: notifyTexts() }).catch((e) => console.warn('set_notify_texts', e));
     api.updateCheckStatus().then(applyUpdateCheck, () => {});
+    api.launcherCheckStatus().then((chk) => chk && set({ launcherCheck: chk }, 'launcher-update'), () => {});
+    if (store.state.app?.settings_damaged) toast(t('The launcher settings could not be read, so the launcher started with the defaults. The old file is kept as launcher.json.damaged.'), 'error');
     store.refreshNews(false).then(() => store.refreshNews(true));
     store.refreshZonith(false).then(() => store.refreshZonith(true));
     globalThis.window?.addEventListener?.('online', () => {
       store.checkUpdates({ manual: false, reason: 'online' });
+      store.checkLauncherUpdate({ manual: false, reason: 'online' });
+      // what the start could not do without a network; Rust does each once
+      questionsFree().then(() => store.keepLockedMods()).then(() => store.updateMods());
     });
     api.padPoll().then(feedNativePad, () => {});   // a pad already connected before the first pad-state
     afterUpdate().catch((e) => console.error(e));
@@ -419,6 +429,18 @@ export const store = {
     } catch (e) {
       console.warn('check_updates', e);
       return store.state.updateCheck;
+    }
+  },
+
+  /** The same for the launcher itself. */
+  async checkLauncherUpdate({ manual = false, reason = '' } = {}) {
+    try {
+      const chk = await api.checkLauncherUpdate({ manual, reason: reason || undefined });
+      if (chk) set({ launcherCheck: chk }, 'launcher-update');
+      return chk;
+    } catch (e) {
+      console.warn('check_launcher_update', e);
+      return store.state.launcherCheck;
     }
   },
 
@@ -578,6 +600,19 @@ export const store = {
     }
   },
 
+  /** Downloads and applies the launcher's own update; no game is touched. On success Rust restarts the launcher. */
+  async installLauncherUpdate() {
+    if (store.state.launcherUpdate || store.state.update) return;
+    set({ launcherUpdate: { phase: 'download', done: 0, total: 0 }, launcherUpdateError: null }, 'update');
+    try {
+      await api.installLauncherUpdate();
+    } catch (e) {
+      const launcherUpdateError = errCode(e) === UPDATE_CANCELLED ? null : errText(e);
+      set({ launcherUpdate: null, launcherUpdateError }, 'update');
+      if (launcherUpdateError) toast(launcherUpdateError, 'error');
+    }
+  },
+
   /** Installs the build the player picked (an older one only after the warning was accepted). Like installUpdate: on success Rust restarts. */
   async installVersion(tag, channel, accepted) {
     if (!canInstall(store.state)) return;
@@ -702,6 +737,10 @@ async function afterUpdate() {
   const app = store.state.app;
   if (!app?.updated || autoFinishDone) return;
   autoFinishDone = true;
+  if (app.updated_launcher) {
+    toast(t('Launcher updated to {version}', { version: app.launcher_version }), 'ok');
+    return;
+  }
   toast(t('Updated to {version}', { version: app.version }), 'ok');
   await questionsFree();
   if (needsFinish(store.state.app?.readiness?.kind)) {

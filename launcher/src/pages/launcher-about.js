@@ -1,16 +1,14 @@
-// Launcher settings > About: version, what changed, bug report zip, licences, picture credits with artists, links.
+// Launcher settings > About: the launcher's version and its notes, bug report zip, licences, picture credits with artists, links.
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { store } from '../store.js';
 import { getGames } from '../games/index.js';
 import { LOOKS } from '../games.js';
 import { saveLogs } from '../log-bundle.js';
-import { formatDate, parseReleaseName, render as renderMarkdown } from '../markdown.js';
-import { BUG_CHOOSE_URL, DISCORD_URL, PRIVACY_URL, SOURCE_URL, pictureCredits } from '../launcher-settings-model.js';
+import { BUG_CHOOSE_URL, DISCORD_URL, LAUNCHER_SOURCE_URL, PRIVACY_URL, pictureCredits } from '../launcher-settings-model.js';
 import { button, errText, esc, metaJoin, patchHtml, row, toast } from '../ui/index.js';
 
 export function mountAbout(host, ctx) {
-  let showNotes = false;
   let showCredits = false;
   let savingLogs = false;
   let alive = true;
@@ -21,34 +19,6 @@ export function mountAbout(host, ctx) {
   </section>`;
 
   const body = host.querySelector('#la-about-body');
-
-  function notesBoxHtml(s) {
-    if (!showNotes) return '';
-    const rel = s.news?.releases?.[0] ?? null;
-    if (!rel) {
-      return `<div class="ls-panel-box">
-        <div class="ls-panel-box-head">
-          <h3>${esc(t('What changed'))}</h3>
-          ${button(t('Close'), { variant: 'quiet sm', icon: 'x', attrs: { 'data-ab': 'toggle-notes' } })}
-        </div>
-        <p class="dim">${esc(t('Release notes are unavailable while offline.'))}</p>
-        <div class="acts">
-          ${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-ab': 'refresh-notes' } })}
-          ${button('GitHub', { variant: 'sm', icon: 'external-link', attrs: { 'data-ab': 'open-url', 'data-url': `${SOURCE_URL}/releases` } })}
-        </div>
-      </div>`;
-    }
-    const { version, build } = parseReleaseName(rel.name, rel.tag);
-    const metaParts = [version, build, formatDate(rel.date)].filter(Boolean);
-    return `<div class="ls-panel-box">
-      <div class="ls-panel-box-head">
-        <h3>${metaParts.length ? metaJoin(metaParts) : esc(rel.name || t('What changed'))}</h3>
-        ${button(t('Close'), { variant: 'quiet sm', icon: 'x', attrs: { 'data-ab': 'toggle-notes' } })}
-      </div>
-      <div class="ls-md selectable">${renderMarkdown(rel.body, { title: version })}</div>
-      ${rel.url ? `<div class="acts">${button('GitHub', { variant: 'sm', icon: 'external-link', attrs: { 'data-ab': 'open-url', 'data-url': rel.url } })}</div>` : ''}
-    </div>`;
-  }
 
   function creditsBoxHtml(credits) {
     if (!showCredits) return '';
@@ -64,19 +34,18 @@ export function mountAbout(host, ctx) {
 
   function draw() {
     const s = store.state;
-    const version = s.app?.version ?? '';
+    const version = s.app?.launcher_version ?? '';
     const credits = pictureCredits(getGames(), LOOKS);
     const artistParts = credits.filter((c) => c.artist).map((c) => `${c.name}: ${c.artist}`);
-    const sourceUrl = version ? `${SOURCE_URL}/tree/v${version}` : SOURCE_URL;
-    const cliUrl = version ? `${SOURCE_URL}/blob/v${version}/docs/command-line.md` : `${SOURCE_URL}/blob/main/docs/command-line.md`;
+    const sourceUrl = version ? `${LAUNCHER_SOURCE_URL}/tree/v${version}` : LAUNCHER_SOURCE_URL;
+    const cliUrl = `${LAUNCHER_SOURCE_URL}/blob/${version ? `v${version}` : 'main'}/docs/command-line.md`;
 
     const mainRows = [
       row(
         t('Version'),
-        `${version ? `<span class="ls-row-value num selectable">${esc(version)}</span>` : ''}${button(showNotes ? t('Hide') : t('What changed'), { variant: 'sm', attrs: { 'data-ab': 'toggle-notes', 'aria-expanded': showNotes ? 'true' : 'false' } })}`,
-        { detail: version ? `Dittobyte ${version}` : '' },
+        `${version ? `<span class="ls-row-value num selectable">${esc(version)}</span>` : ''}${button(t('What changed'), { variant: 'sm', icon: 'external-link', attrs: { 'data-ab': 'open-url', 'data-focus-key': 'about-notes', 'data-url': `${LAUNCHER_SOURCE_URL}/releases${version ? `/tag/v${version}` : ''}` } })}`,
+        { detail: version ? [`Dittobyte launcher ${version}`, s.app?.version ? `Recompia ${s.app.version}` : ''].filter(Boolean).join(' · ') : '' },
       ),
-      notesBoxHtml(s),
       row(
         t('Bug report'),
         button(t('Save logs'), {
@@ -132,24 +101,9 @@ export function mountAbout(host, ctx) {
   }
 
   const onClick = async (e) => {
-    const link = e.target.closest('.ls-md a[href]');
-    if (link) {
-      e.preventDefault();
-      api.openLink({ url: link.getAttribute('href') }).catch((err) => toast(errText(err), 'error'));
-      return;
-    }
-
     const btn = e.target.closest('[data-ab]');
     if (!btn || btn.disabled) return;
     switch (btn.dataset.ab) {
-      case 'toggle-notes':
-        showNotes = !showNotes;
-        draw();
-        return;
-      case 'refresh-notes':
-        await store.refreshNews(true);
-        if (alive) draw();
-        return;
       case 'toggle-credits':
         showCredits = !showCredits;
         draw();

@@ -80,12 +80,12 @@ impl Player {
 }
 
 /// The player for this run: the active profile's uid with the install's salt (made and saved now if there is none), the online name from
-/// launcher.json and this launcher's version. None when no salt could be saved.
+/// launcher.json and the installed Recompia's version. None when no salt could be saved.
 fn player_of(app: &tauri::AppHandle, game_dir: &Path) -> Option<Player> {
     let salt = crate::config::online_salt(app)?;
     let cfg = crate::config::load_config(app);
     let uid = crate::profiles::load(game_dir).active_profile().uid.clone();
-    Some(Player::new(&uid, &salt, &cfg.online_name, &app.package_info().version.to_string()))
+    Some(Player::new(&uid, &salt, &cfg.online_name, &crate::recompia_version::here().unwrap_or_default()))
 }
 
 enum Failure {

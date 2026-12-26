@@ -147,7 +147,11 @@ const SCENARIOS = {
   },
   'update-check-error': { updateCheckState: 'error' },
   'update-pending': { updateCheckState: 'pending' },
-  'update-disk-newer': { updateCheckState: 'disk-newer' },
+  'update-disk-newer': { launcherCheckState: 'disk-newer' },
+  'launcher-update': { launcherCheckState: 'available' },
+  'launcher-update-error': { launcherCheckState: 'error' },
+  'launcher-updated': { updated: true, updatedLauncher: true },
+  'settings-damaged': { settingsDamaged: true },
   'update-install-error': { update: NEXT, updateInstallFail: true },
 };
 
@@ -734,7 +738,10 @@ function handle(cmd, args) {
         builds_exe: true,
         dump: sc.dump,
         version: sc.version || '0.7.0',
+        launcher_version: '1.0.0',
         updated: !!sc.updated,
+        updated_launcher: !!sc.updatedLauncher,
+        settings_damaged: !!sc.settingsDamaged,
         play_after_update: !!(sc.playAfter || params.get('playafter') === '1'),
       };
     case 'setup_status': return structuredClone(setup);
@@ -1078,6 +1085,13 @@ function handle(cmd, args) {
     case 'crest_settings': case 'crest_write_settings':
       return crestMock(cmd, args);
     case 'update_check_status': return structuredClone(mockUpdateCheckState());
+    case 'launcher_check_status': return structuredClone(mockLauncherCheck);
+    case 'check_launcher_update': {
+      Object.assign(mockLauncherCheck, { last_checked_at: Math.floor(Date.now() / 1000), show_error: mockLauncherCheck.state === 'error' });
+      emit('launcher-update-check', structuredClone(mockLauncherCheck));
+      return structuredClone(mockLauncherCheck);
+    }
+    case 'install_launcher_update': return runLauncherUpdate();
     case 'check_updates': {
       const next = mockRunUpdateCheck(args?.manual);
       emit('update-check', structuredClone(next));
@@ -1127,8 +1141,6 @@ function mockUpdateCheckState() {
     };
   } else if (sc.updateCheckState === 'pending') {
     mockUpdateCheck = { ...base, state: 'pending', pending_tag: 'v0.7.1' };
-  } else if (sc.updateCheckState === 'disk-newer') {
-    mockUpdateCheck = { ...base, state: 'up_to_date', disk_newer: true };
   } else if (sc.update) {
     mockUpdateCheck = {
       ...base,
@@ -1139,6 +1151,32 @@ function mockUpdateCheckState() {
     mockUpdateCheck = base;
   }
   return mockUpdateCheck;
+}
+
+// the launcher's own check (launcher_update.rs): a version and releases of its own
+const mockLauncherCheck = {
+  state: { available: 'available', error: 'error' }[sc.launcherCheckState] ?? 'up_to_date',
+  last_checked_at: mockCheckAt,
+  last_ok_at: mockCheckAt,
+  update: sc.launcherCheckState === 'available' ? { tag: 'v1.0.1', name: 'Dittobyte launcher 1.0.1', url: 'https://github.com/Dittobyte/launcher/releases/tag/v1.0.1', size: 24_000_000 } : null,
+  pending_tag: null,
+  error_kind: sc.launcherCheckState === 'error' ? 'rate_limited' : null,
+  error_message: sc.launcherCheckState === 'error' ? 'GitHub temporarily limited update checks from this connection.' : null,
+  show_error: sc.launcherCheckState === 'error',
+  consecutive_failures: sc.launcherCheckState === 'error' ? 12 : 0,
+  next_check_at: mockCheckAt + 5 * 60,
+  releases_url: 'https://github.com/Dittobyte/launcher/releases',
+  disk_newer: sc.launcherCheckState === 'disk-newer',
+};
+
+async function runLauncherUpdate() {
+  for (let n = 0; n <= 10; n++) {
+    emit('update-progress', { phase: 'download', done: n, total: 10 });
+    await sleep(250);
+  }
+  emit('update-progress', { phase: 'apply', step: '', done: 0, total: 0 });
+  await sleep(800);
+  location.search = '?s=launcher-updated';
 }
 
 function mockRunUpdateCheck(manual) {

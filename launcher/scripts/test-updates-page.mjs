@@ -263,6 +263,13 @@ const makeCtx = (extra = {}) => {
   };
 };
 
+// 0. The launcher's own check fails: its state is the launcher's, Recompia's keeps its own
+const launcherFailed = { ...(await api.launcherCheckStatus()), state: 'error', error_kind: 'rate_limited', show_error: true };
+const origCheckLauncher = api.checkLauncherUpdate;
+api.checkLauncherUpdate = async () => launcherFailed;
+await emit('launcher-update-check', launcherFailed);
+await tick();
+
 // 1. Launcher settings > General shows "Last checked: ..." and "Check now", failed-check notice with Try again + Download it yourself, never "up to date"
 {
   const host = fakeDocument.createElement('div');
@@ -285,13 +292,37 @@ const makeCtx = (extra = {}) => {
   check(!!dlBtn && dlBtn.textContent.includes('Download it yourself'), 'General failed check notice offers Download it yourself');
   dlBtn?.click();
   await tick();
-  check(openedUrls.some((u) => u.includes('Dittobyte/Recompia/releases')), 'Download it yourself opens release page');
+  check(openedUrls.some((u) => u.includes('Dittobyte/launcher/releases')), 'Download it yourself opens the launcher\'s release page');
+
+  // an update of the launcher, whatever Recompia's check says: one press, through the launcher's own command
+  let own = 0;
+  let recompiaInstalls = 0;
+  const [origOwn, origInstall] = [api.installLauncherUpdate, api.installUpdate];
+  api.installLauncherUpdate = async () => { own++; throw 'The download stopped.'; };
+  api.installUpdate = async () => { recompiaInstalls++; };
+  await emit('launcher-update-check', { ...launcherFailed, state: 'available', show_error: false, update: { tag: 'v1.0.1', name: 'Dittobyte launcher 1.0.1', url: '', size: 1 } });
+  await tick();
+  check(host.textContent.includes('Version 1.0.1 is available') && host.textContent.includes('Version 1.0.0'), 'General shows the launcher version and its update');
+  check(!store.state.news?.update, 'A launcher update is not an update of Recompia');
+  host.querySelector('[data-lg="install-update"]')?.click();
+  await tick();
+  check(own === 1 && recompiaInstalls === 0, 'Update installs the launcher, not Recompia');
+  check(store.state.launcherUpdate === null && host.textContent.includes('The download stopped.'), 'A failed launcher update says why and can be tried again');
+  [api.installLauncherUpdate, api.installUpdate] = [origOwn, origInstall];
+
+  // the launcher's file was replaced under it
+  await emit('launcher-update-check', { ...launcherFailed, state: 'up_to_date', show_error: false, update: null, disk_newer: true });
+  await tick();
+  check(host.textContent.includes('A newer version is installed. Restart the launcher'), 'General shows disk-newer restart notice');
+  host.querySelector('[data-lg="restart-launcher"]')?.click();
+  await tick();
+  check(restarted === 1, 'Restart launcher button calls api.restartLauncher');
 
   dispose();
   ctx.cleanup();
 }
 
-// 2. Overview renders failed-check notice, dismisses it, shows disk-newer notice, and reacts to background update arrival
+// 2. Overview renders failed-check notice, dismisses it, and reacts to background update arrival
 {
   const host = fakeDocument.createElement('div');
   bodyEl.replaceChildren(host);
@@ -306,7 +337,7 @@ const makeCtx = (extra = {}) => {
   await tick();
   check(!host.textContent.includes('Could not check for updates'), 'Dismiss hides failed check notice');
 
-  // Simulate background check discovering a newer version + binary on disk replaced
+  // Simulate background check discovering a newer version
   await emit('update-check', {
     state: 'available',
     last_checked_at: Math.floor(Date.now() / 1000),
@@ -319,18 +350,12 @@ const makeCtx = (extra = {}) => {
     consecutive_failures: 0,
     next_check_at: 0,
     releases_url: 'https://github.com/Dittobyte/Recompia/releases',
-    disk_newer: true,
+    disk_newer: false,
   });
   await tick();
 
   check(recompia.hasUpdate(store.state) === true, 'Background update-check event lights up hasUpdate(state)');
   check(store.state.news?.update?.tag === 'v0.7.2', 'Background update-check populates store.state.news.update');
-  check(host.textContent.includes('A newer version is installed. Restart the launcher'), 'Overview shows disk-newer restart notice');
-
-  host.querySelector('[data-ov="restart-launcher"]')?.click();
-  await tick();
-  check(restarted === 1, 'Restart launcher button calls api.restartLauncher');
-
   // Install error offers Download it yourself
   store.patch({ updateError: 'The launcher folder is not writable. Nothing was changed.' }, 'update');
   await tick();
@@ -342,6 +367,7 @@ const makeCtx = (extra = {}) => {
 
 api.openLink = origOpenLink;
 api.restartLauncher = origRestart;
+api.checkLauncherUpdate = origCheckLauncher;
 
 console.log(bad ? `UPDATES PAGE TESTS FAILED (${bad})` : 'updates page tests passed');
 process.exit(bad ? 1 : 0);

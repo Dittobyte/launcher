@@ -302,9 +302,13 @@ struct GameEvent {
 }
 
 /// Starts Crest.exe (from --status) with the install folder as its working folder. The game is this process's child, so `crest-game`
-/// says when it ended and what it left.
+/// says when it ended and what it left. Off the window's thread: a --status may still be running, and Play waits for its answer.
 #[tauri::command]
-pub fn crest_play(app: AppHandle) -> Result<(), String> {
+pub async fn crest_play(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || start_game(app)).await.map_err(|e| format!("Could not start Crest: {e}"))?
+}
+
+fn start_game(app: AppHandle) -> Result<(), String> {
     idle(&app)?;
     let (c, install) = installed().ok_or("Crest is not installed yet.")?;
     let dump = load_config(&app).crest.dump;

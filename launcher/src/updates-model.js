@@ -2,7 +2,25 @@
 // No DOM and no Tauri imports, so Node tests run it directly.
 import { num, t } from './i18n.js';
 
+// Recompia and the launcher have releases and versions of their own (src-tauri/src/release_names.rs).
 export const RELEASES_PAGE_URL = 'https://github.com/Dittobyte/Recompia/releases';
+export const LAUNCHER_RELEASES_URL = 'https://github.com/Dittobyte/launcher/releases';
+
+const bare = (tag) => String(tag ?? '').replace(/^v/i, '');
+
+/**
+ * What the launcher's own update asks of the player now, on every page (shell/topbar.js) and in Launcher settings > General:
+ * { run: 'update' | 'restart' | null, label, title, busy }, or null when there is nothing. `s`: launcherCheck, launcherUpdate, update.
+ */
+export function launcherUpdateAction(s) {
+  if (s?.launcherUpdate) return { run: null, label: t('Updating'), title: t('The launcher then restarts by itself.'), busy: true };
+  const check = s?.launcherCheck;
+  if (check?.disk_newer) return { run: 'restart', label: t('Restart launcher'), title: t('A newer version is installed. Restart the launcher'), busy: false };
+  if (!check?.update?.tag) return null;
+  const title = `${t('Version {version} is available', { version: bare(check.update.tag) })}. ${t('The launcher then restarts by itself.')}`;
+  // one update at a time: Recompia's restarts the launcher too
+  return { run: s.update ? null : 'update', label: t('Update launcher'), title, busy: false };
+}
 
 /** Build version stamped into the frontend bundle by Vite (empty outside Vite builds, e.g. Node tests). */
 export function buildVersion() {
@@ -60,7 +78,7 @@ export function checkErrorReason(check) {
 }
 
 /**
- * Detail parts for the Launcher updates row in Launcher settings > General.
+ * Detail parts of an update row: the launcher's in Launcher settings > General, Recompia's on its Versions page.
  * Never claims "up to date" when the check failed.
  */
 export function updateSummaryParts({
@@ -98,7 +116,7 @@ export function updateSummaryParts({
 }
 
 /**
- * Detail line for the Launcher updates row in Launcher settings > General.
+ * The same as one line.
  * Never claims "up to date" when the check failed.
  */
 export function updateSummaryText(opts = {}) {

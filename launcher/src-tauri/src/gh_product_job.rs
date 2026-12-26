@@ -104,8 +104,9 @@ impl GhProduct {
         let _ = app.emit(&format!("{}-progress", self.id), p);
     }
 
-    /// One GET of the release list with separate connect/read timeouts and conditional ETag (304 costs no API quota).
-    fn fetch(&self, version: &str) -> Result<Option<Vec<u8>>, String> {
+    /// One GET of the release list with separate connect/read timeouts and conditional ETag (304 costs no API quota): the body and its
+    /// tag, which `releases` keeps once the list was read whole. None: unchanged.
+    fn fetch(&self, version: &str) -> Result<Option<(Vec<u8>, Option<String>)>, String> {
         use std::io::Read;
         let agent = ureq::AgentBuilder::new()
             .timeout_connect(Duration::from_secs(15))
@@ -119,12 +120,10 @@ impl GhProduct {
         match req.call() {
             Ok(r) if r.status() == 304 => Ok(None),
             Ok(r) => {
-                if let Some(tag) = r.header("etag") {
-                    *self.etag.lock().unwrap_or_else(|e| e.into_inner()) = Some(tag.to_string());
-                }
+                let tag = r.header("etag").map(str::to_string);
                 let mut body = Vec::new();
                 r.into_reader().take(LIST_LIMIT).read_to_end(&mut body).map_err(|_| "offline".to_string())?;
-                Ok(Some(body))
+                Ok(Some((body, tag)))
             }
             Err(ureq::Error::Status(404, _)) => Err("not_public".into()),
             Err(e) => {
@@ -155,7 +154,8 @@ impl GhProduct {
         }
     }
 
-    /// The releases: this session's copy unless `refresh`, else one GET, then the cache file on failure. The lock is not held over the
+    /// The releases: this session's copy unless `refresh`, else the last start's cache file (the page asks again with `refresh`, so an
+    /// installed game never waits for GitHub), else one GET, then the cache file on failure. The lock is not held over the
     /// GET: two refreshes at once each ask, and the later answer stays.
     pub fn releases(&self, version: &str, refresh: bool) -> (Vec<GhRelease>, Option<String>) {
         if !refresh {
@@ -164,12 +164,18 @@ impl GhProduct {
             }
         }
         let cache = self.dir().map(|d| d.join("releases.json")).ok();
+        let cached = || cache.as_ref().and_then(|c| std::fs::read(c).ok()).and_then(|b| gh_product::parse_releases(&b).ok());
+        if let (false, Some(list)) = (refresh, cached()) {
+            let mut mem = self.releases.lock().unwrap_or_else(|e| e.into_inner());
+            return mem.get_or_insert((list, None)).clone();
+        }
         let fetched = self.fetch(version).and_then(|opt| match opt {
             None => Ok(None),
-            Some(b) => gh_product::parse_releases(&b).map(|l| Some((b, l))).map_err(|_| "offline".to_string()),
+            Some((b, tag)) => gh_product::parse_releases(&b).map(|l| Some((b, tag, l))).map_err(|_| "offline".to_string()),
         });
         let got = match fetched {
-            Ok(Some((body, list))) => {
+            Ok(Some((body, tag, list))) => {
+                *self.etag.lock().unwrap_or_else(|e| e.into_inner()) = tag;
                 if let Some(c) = &cache {
                     let _ = std::fs::create_dir_all(c.parent().unwrap_or(Path::new(".")));
                     if let Err(e) = crate::settings::write_atomic(c, &String::from_utf8_lossy(&body)) {
@@ -180,15 +186,16 @@ impl GhProduct {
             }
             Ok(None) => {
                 let mem = self.releases.lock().unwrap_or_else(|e| e.into_inner()).clone().map(|v| v.0);
-                let cached = cache.and_then(|c| std::fs::read(c).ok()).and_then(|b| gh_product::parse_releases(&b).ok());
-                (mem.or(cached).unwrap_or_default(), None)
+                (mem.or_else(cached).unwrap_or_default(), None)
             }
             // not public: nothing to show, whatever an older cache says
-            Err(e) if e == "not_public" => (Vec::new(), Some(e)),
+            Err(e) if e == "not_public" => {
+                *self.etag.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                (Vec::new(), Some(e))
+            }
             Err(e) => {
-                let cached = cache.and_then(|c| std::fs::read(c).ok()).and_then(|b| gh_product::parse_releases(&b).ok());
                 let mem = self.releases.lock().unwrap_or_else(|e| e.into_inner()).clone().map(|v| v.0);
-                (cached.or(mem).unwrap_or_default(), Some(e))
+                (cached().or(mem).unwrap_or_default(), Some(e))
             }
         };
         *self.releases.lock().unwrap_or_else(|e| e.into_inner()) = Some(got.clone());
@@ -202,7 +209,6 @@ impl GhProduct {
         self.emit(&app, Progress::download(0, l.size));
         std::thread::spawn(move || {
             let started = Instant::now();
-            let _claim = claim;
             let end = match self.run(&app, &root, &l, place) {
                 Ok(()) => Progress::end("done", None),
                 Err(e) if self.cancelled() => {
@@ -213,6 +219,8 @@ impl GhProduct {
             };
             let elapsed = started.elapsed();
             let state = end.state.clone();
+            // the page asks for the status as soon as it hears the end, and gets none while the job is claimed
+            drop(claim);
             self.emit(&app, end);
             match state.as_str() {
                 "done" => crate::notify::task_ended(&app, self.name, "Download finished.", "", elapsed, false, false),

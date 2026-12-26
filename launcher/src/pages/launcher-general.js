@@ -1,12 +1,10 @@
-// Launcher settings > General: language, theme and animations (apply at once), shown games, start behaviour, Discord, mod and launcher update options.
+// Launcher settings > General: language, theme and animations (apply at once), shown games, start behaviour, Discord, mod updates and the
+// launcher's own updates (Recompia's channel and versions are on its Versions page).
 import { api } from '../api.js';
 import { AUTO, LANGUAGES, savedLanguage, setLanguage, t } from '../i18n.js';
 import { store } from '../store.js';
-import { canUpdate } from '../action.js';
-import { REPORT_URL, updateStatusParts } from '../launcher-settings-model.js';
-import { RELEASES_PAGE_URL, checkErrorNotice, diskNewerNotice } from '../updates-model.js';
-import { loadPicker, onPicker, onPickerChange, pickerChannel, pickerHtml, pickerVersion } from './version-picker.js';
-import { pickerNote } from '../version-model.js';
+import { updateStatusParts } from '../launcher-settings-model.js';
+import { LAUNCHER_RELEASES_URL, checkErrorNotice, diskNewerNotice, launcherUpdateAction, updateErrorText } from '../updates-model.js';
 import { button, errText, esc, metaJoin, patchHtml, problem, row, select, toast, toggleSwitch } from '../ui/index.js';
 import { currentLook, onLook, setLook } from '../look-model.js';
 import { themes } from '../theme-list.js';
@@ -117,19 +115,16 @@ export function mountGeneral(host, ctx) {
 
   function drawUpdates() {
     const s = store.state;
-    const chk = s.updateCheck;
+    const chk = s.launcherCheck;
     const isChecking = checking || chk?.state === 'checking';
-    const statusParts = updateStatusParts({
-      checking: isChecking,
-      checked,
-      update: s.news?.update ?? null,
-      releases: s.news?.releases ?? [],
-      version: s.app?.version ?? '',
-      check: chk,
-    });
+    const act = launcherUpdateAction(s);
+    const statusParts = [
+      s.app?.launcher_version ? t('Version {version}', { version: s.app.launcher_version }) : '',
+      ...(s.launcherUpdate ? [act.label] : updateStatusParts({ checking: isChecking, checked, check: chk })),
+    ].filter(Boolean);
     const updBtns = [
-      ...(canUpdate(s) ? [button(t('Update'), { variant: 'primary sm', icon: 'download', attrs: { 'data-lg': 'install-update' } })] : []),
-      button(t('Check now'), {
+      act?.run === 'update' ? button(t('Update'), { variant: 'primary sm', icon: 'download', attrs: { 'data-lg': 'install-update' } }) : '',
+      s.launcherUpdate ? button(t('Cancel'), { variant: 'sm', icon: 'x', attrs: { 'data-lg': 'cancel-update' } }) : button(t('Check now'), {
         variant: 'sm',
         icon: 'refresh-cw',
         busy: isChecking,
@@ -141,7 +136,14 @@ export function mountGeneral(host, ctx) {
 
     const errNotice = checkErrorNotice(chk);
     const diskNotice = diskNewerNotice(chk);
+    const manual = (url) => button(t('Download it yourself'), { variant: 'quiet sm', icon: 'external-link', attrs: { 'data-lg': 'download-manual', 'data-url': url } });
     const alertsHtml = [
+      s.launcherUpdateError ? problem({
+        tone: 'danger',
+        title: t('The update did not finish'),
+        body: updateErrorText(s.launcherUpdateError),
+        actions: manual(LAUNCHER_RELEASES_URL),
+      }) : '',
       diskNotice ? problem({
         tone: 'warn',
         title: diskNotice.title,
@@ -154,29 +156,12 @@ export function mountGeneral(host, ctx) {
         body: errNotice.reason,
         actions: [
           button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', disabled: isChecking, reason: isChecking ? t('Checking') : '', attrs: { 'data-lg': 'check-updates' } }),
-          button(t('Download it yourself'), { variant: 'quiet sm', icon: 'external-link', attrs: { 'data-lg': 'download-manual', 'data-url': errNotice.url } }),
+          manual(errNotice.url),
         ].join(''),
       }) : '',
     ].join('');
     patchHtml(updatesAlertsHost, alertsHtml);
-
-    const channel = pickerChannel();
-    const note = pickerNote(channel, pickerVersion());
-    const experimentalRow = channel === 'experimental'
-      ? row(
-          t('Experimental help'),
-          button(t('Report a problem'), { variant: 'sm', icon: 'external-link', attrs: { 'data-lg': 'report' } })
-            + button(t('Show pkp.log'), { variant: 'sm', icon: 'file-text', attrs: { 'data-lg': 'open-log' } }),
-          { detail: t('What to test is listed with each Experimental build under Versions.') },
-        )
-      : '';
-
-    const html = [
-      row(t('Launcher updates'), updBtns, { detailHtml: metaJoin(statusParts) }),
-      row(t('Update channel'), `<div class="ls-picker">${pickerHtml()}</div>`, { detail: note }),
-      experimentalRow,
-    ].join('');
-    patchHtml(updatesHost, html);
+    patchHtml(updatesHost, row(t('Launcher updates'), updBtns, { detailHtml: metaJoin(statusParts) }));
   }
 
   function saveToggle(key, next) {
@@ -216,9 +201,7 @@ export function mountGeneral(host, ctx) {
     }
     if (el.id === 'launcher-motion') {
       setMotion(el.value);
-      return;
     }
-    onPickerChange(el);
   };
 
   const onClick = async (e) => {
@@ -244,9 +227,7 @@ export function mountGeneral(host, ctx) {
         checking = true;
         drawUpdates();
         try {
-          await store.checkUpdates({ manual: true });
-          await store.refreshNews(true);
-          await loadPicker(true);
+          await store.checkLauncherUpdate({ manual: true });
         } finally {
           checking = false;
           checked = true;
@@ -255,19 +236,16 @@ export function mountGeneral(host, ctx) {
         return;
       }
       case 'install-update':
-        store.installUpdate();
+        store.installLauncherUpdate();
+        return;
+      case 'cancel-update':
+        store.cancelUpdate();
         return;
       case 'restart-launcher':
         store.restartLauncher();
         return;
       case 'download-manual':
-        api.openLink({ url: actBtn.dataset.url || RELEASES_PAGE_URL }).catch((err) => toast(errText(err), 'error'));
-        return;
-      case 'report':
-        api.openLink({ url: REPORT_URL }).catch((err) => toast(errText(err), 'error'));
-        return;
-      case 'open-log':
-        api.openGameFile({ name: 'pkp.log' }).catch((err) => toast(errText(err), 'error'));
+        api.openLink({ url: actBtn.dataset.url || LAUNCHER_RELEASES_URL }).catch((err) => toast(errText(err), 'error'));
         return;
     }
   };
@@ -278,12 +256,9 @@ export function mountGeneral(host, ctx) {
   const offStore = ctx.on(() => {
     if (alive) drawUpdates();
   });
-  const offPicker = onPicker(() => {
-    if (alive) drawUpdates();
-  });
 
   const ageTimer = setInterval(() => {
-    if (alive && store.state.updateCheck?.last_checked_at) drawUpdates();
+    if (alive && store.state.launcherCheck?.last_checked_at) drawUpdates();
   }, 30_000);
 
   drawShownGames();
@@ -295,7 +270,6 @@ export function mountGeneral(host, ctx) {
       syncSwitches();
     })
     .catch((e) => toast(errText(e), 'error'));
-  loadPicker();
 
   const offLook = onLook((id) => {
     const pick = host.querySelector('#launcher-theme');
@@ -308,7 +282,6 @@ export function mountGeneral(host, ctx) {
     clearInterval(ageTimer);
     host.removeEventListener('change', onChange);
     host.removeEventListener('click', onClick);
-    offPicker();
     offStore?.();
   };
 }

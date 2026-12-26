@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The file names of a release: the asset `Recompia-<version><suffix>` (releases.rs), the top folder `Recompia-<version>/` it
-//! unpacks to, and the launcher file at that folder's root, which is also its name in an install (update.rs, update_apply.rs).
+//! The two products an install is made of, each with releases and a version of its own, and the file names of those releases:
+//!  - Recompia (`Dittobyte/Recompia`): the game's runtime and build kit, `Recompia-<version><suffix>`;
+//!  - the launcher (`Dittobyte/launcher`): this program, `Dittobyte-Launcher-<version><suffix>`.
+//! Each asset unpacks to one folder of the same name. Recompia's package also carries the newest launcher of the day it was made, so
+//! one download is a whole install, but an update of Recompia never puts that copy in place (`is_launchers`): the launcher's files
+//! change by the launcher's own update only (launcher_update.rs), and neither product can take the other back to an older version.
+//! The launcher file sits at the package's root under the name it has in an install (update.rs, update_apply.rs).
 //! Releases no longer carry the old-name copy (`PokopiaRecomp-<v>-<old token>`) a launcher from before the rename needed, so only
 //! these names are matched. The launcher file keeps both names: an install from before the rename runs it as the old name, and the
 //! package carries a starter under that name (launcher/stub) so old shortcuts keep working. Everything outside these names is the same
@@ -8,8 +13,46 @@
 
 use std::path::{Path, PathBuf};
 
-/// The asset and top folder prefix.
-const PREFIX: &str = "Recompia";
+/// One of the two things that are released and updated on their own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Product {
+    Recompia,
+    Launcher,
+}
+
+impl Product {
+    /// GitHub `<owner>/<repository>`.
+    pub const fn repo(self) -> &'static str {
+        match self {
+            Product::Recompia => "Dittobyte/Recompia",
+            Product::Launcher => "Dittobyte/launcher",
+        }
+    }
+
+    /// The asset and top folder prefix.
+    pub const fn prefix(self) -> &'static str {
+        match self {
+            Product::Recompia => "Recompia",
+            Product::Launcher => "Dittobyte-Launcher",
+        }
+    }
+
+    /// The name a player reads.
+    pub const fn title(self) -> &'static str {
+        match self {
+            Product::Recompia => "Recompia",
+            Product::Launcher => "Dittobyte launcher",
+        }
+    }
+
+    pub fn releases_page(self) -> String {
+        format!("https://github.com/{}/releases", self.repo())
+    }
+}
+
+/// The folders only the launcher's own package brings, beside its launcher files (`Host::launchers`): the save editor's data tool,
+/// built from the same source as the editor inside the launcher, and the launcher's licence notices.
+const LAUNCHER_DIRS: [&str; 2] = ["tools/pokohex", "licenses/launcher"];
 
 /// Whose launcher names: a parameter rather than cfg alone, so every host's tests run everywhere.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,7 +71,7 @@ impl Host {
         Host::Linux
     };
 
-    /// The launcher file at the package root, new first. macOS ships a plain binary in a flat folder (make-mac.sh), no `.app`.
+    /// The launcher file at the package root, new first. macOS ships a plain binary in a flat folder (make-package.sh), no `.app`.
     pub const fn launchers(self) -> [&'static str; 2] {
         match self {
             Host::Windows => ["Recompia.exe", "PokopiaLauncher.exe"],
@@ -50,7 +93,7 @@ impl Suffixes {
     pub const LINUX_ARM64: Suffixes = Suffixes { token: "-linux-aarch64.tar.gz" };
     pub const MACOS: Suffixes = Suffixes { token: "-macos-aarch64.zip" };
 
-    // The macOS zip (launcher/scripts/make-mac.sh) is a flat folder with the launcher binary at its root, no .app; that folder is
+    // The macOS zip is a flat folder with the launcher binary at its root, no .app; that folder is
     // the install root the update is applied to.
     pub const HERE: Suffixes = if cfg!(windows) {
         Suffixes::WINDOWS
@@ -62,26 +105,44 @@ impl Suffixes {
         Suffixes::LINUX_X64
     };
 
-    /// This platform's package: `Recompia-<v>` plus the suffix.
-    pub fn matches(self, name: &str) -> bool {
-        name.strip_prefix(PREFIX).is_some_and(|rest| rest.starts_with('-')) && name.ends_with(self.token)
+    /// This platform's package of `product`: `<prefix>-<v>` plus the suffix.
+    pub fn matches(self, product: Product, name: &str) -> bool {
+        name.strip_prefix(product.prefix()).is_some_and(|rest| rest.starts_with('-')) && name.ends_with(self.token)
     }
 }
 
-/// The unpacked package in `staged`: `Recompia-<version>/` holding a launcher file and tools/build, either launcher name, new first.
-/// Returns the folder and the launcher's name in it. Asked before the install is touched.
-pub fn find_package(staged: &Path, version: &str, host: Host) -> Result<(PathBuf, &'static str), String> {
-    // Every host's archive puts the same tree under its top folder: the launcher, tools/ and the runtime library. That folder is
-    // the install root, and an update replaces what is in it in place. The package also carries a file of the old launcher name
-    // (a stub that starts the new one), so the new name is looked for first.
-    let root = staged.join(format!("{PREFIX}-{version}"));
+const NOT_A_PACKAGE: &str = "The downloaded package is not laid out as expected. Nothing was changed.";
+
+/// The unpacked Recompia package in `staged`: `Recompia-<version>/` holding tools/build. Every host's archive puts the same tree under
+/// its top folder (tools/ and the runtime library), which is the install root: an update replaces what is in it in place.
+pub fn find_recompia(staged: &Path, version: &str) -> Result<PathBuf, String> {
+    let root = staged.join(format!("{}-{version}", Product::Recompia.prefix()));
     if root.join("tools").join("build").is_dir() {
-        if let Some(name) = host.launchers().into_iter().find(|n| root.join(n).is_file()) {
-            return Ok((root, name));
-        }
-        return Err("The updated launcher file is missing after unpacking. An antivirus program may have blocked or quarantined it. Nothing was changed.".into());
+        return Ok(root);
     }
-    Err("The downloaded package is not laid out as expected. Nothing was changed.".into())
+    Err(NOT_A_PACKAGE.into())
+}
+
+/// The unpacked launcher package in `staged`: `Dittobyte-Launcher-<version>/` and the launcher file's name in it. The package also
+/// carries a file of the old launcher name (a stub that starts the new one), so the new name is looked for first. Asked before the
+/// install is touched.
+pub fn find_launcher(staged: &Path, version: &str, host: Host) -> Result<(PathBuf, &'static str), String> {
+    let root = staged.join(format!("{}-{version}", Product::Launcher.prefix()));
+    if !root.is_dir() {
+        return Err(NOT_A_PACKAGE.into());
+    }
+    match host.launchers().into_iter().find(|n| root.join(n).is_file()) {
+        Some(name) => Ok((root, name)),
+        None => Err("The updated launcher file is missing after unpacking. An antivirus program may have blocked or quarantined it. Nothing was changed.".into()),
+    }
+}
+
+/// Whether the package file `rel` is the launcher's: a launcher file at the root or anything in `LAUNCHER_DIRS`. An update of Recompia
+/// passes these over (update_apply.rs): the copy in its package is the launcher of the day it was made, older than one that updated
+/// itself since. Any host's names, any case.
+pub fn is_launchers(rel: &Path) -> bool {
+    let named = |n: &str| [Host::Windows, Host::Linux, Host::MacOs].iter().flat_map(|h| h.launchers()).any(|l| l.eq_ignore_ascii_case(n));
+    rel.to_str().is_some_and(named) || LAUNCHER_DIRS.iter().any(|d| rel.starts_with(d))
 }
 
 /// Where the package's launcher `name` goes when `running` is the launcher file now: under its own name in `root` when the running file
@@ -131,15 +192,15 @@ mod tests {
             (Suffixes::LINUX_ARM64, "Recompia-1.0.0-linux-aarch64.tar.gz", "PokopiaRecomp-1.0.0-linux-arm64.tar.gz"),
             (Suffixes::MACOS, "Recompia-1.0.0-macos-aarch64.zip", "PokopiaRecomp-1.0.0-macos-arm64.zip"),
         ] {
-            assert!(sx.matches(name), "{name}");
-            assert!(!sx.matches(old), "{old}: the old-name copies are no longer installed");
+            assert!(sx.matches(Product::Recompia, name), "{name}");
+            assert!(!sx.matches(Product::Recompia, old), "{old}: the old-name copies are no longer installed");
             for bad in ["PokopiaRecomp-1.0.0", "RecompiaX-1.0.0", ""] {
-                assert!(!sx.matches(&format!("{bad}{}", sx.token)), "{bad}");
+                assert!(!sx.matches(Product::Recompia, &format!("{bad}{}", sx.token)), "{bad}");
             }
         }
         // the old tokens under the new prefix (macOS releases before the new tokens) are no match either
-        assert!(!Suffixes::MACOS.matches("Recompia-0.14.2-macos-arm64.zip"));
-        assert!(!Suffixes::WINDOWS.matches("Recompia-1.0.0-win64.zip"));
+        assert!(!Suffixes::MACOS.matches(Product::Recompia, "Recompia-0.14.2-macos-arm64.zip"));
+        assert!(!Suffixes::WINDOWS.matches(Product::Recompia, "Recompia-1.0.0-win64.zip"));
     }
 
     /// A staged folder with the given top folders, each with tools/build and the given files at its root.
@@ -156,11 +217,20 @@ mod tests {
     }
 
     #[test]
-    fn the_package_is_found_and_its_new_launcher_wins_over_a_stub() {
+    fn each_product_takes_only_its_own_packages() {
+        assert!(Suffixes::WINDOWS.matches(Product::Launcher, "Dittobyte-Launcher-1.2.0-windows-x64.zip"));
+        assert!(!Suffixes::WINDOWS.matches(Product::Recompia, "Dittobyte-Launcher-1.2.0-windows-x64.zip"));
+        assert!(!Suffixes::WINDOWS.matches(Product::Launcher, "Recompia-1.2.0-windows-x64.zip"));
+        assert!(!Suffixes::LINUX_X64.matches(Product::Launcher, "Dittobyte-Launcher-1.2.0-linux-aarch64.tar.gz"));
+    }
+
+    #[test]
+    fn the_launcher_package_is_found_and_its_new_launcher_wins_over_a_stub() {
         for (host, [new, old]) in [Host::Windows, Host::Linux, Host::MacOs].map(|h| (h, h.launchers())) {
-            let tmp = staged(&format!("new-{host:?}"), &[("Recompia-0.16.0", &[new, old])]);
-            assert_eq!(find_package(&tmp, "0.16.0", host).unwrap(), (tmp.join("Recompia-0.16.0"), new));
-            assert!(find_package(&tmp, "0.16.1", host).is_err(), "another version's folder is not this package");
+            let tmp = staged(&format!("new-{host:?}"), &[("Dittobyte-Launcher-1.1.0", &[new, old])]);
+            assert_eq!(find_launcher(&tmp, "1.1.0", host).unwrap(), (tmp.join("Dittobyte-Launcher-1.1.0"), new));
+            assert!(find_launcher(&tmp, "1.1.1", host).is_err(), "another version's folder is not this package");
+            assert!(find_recompia(&tmp, "1.1.0").is_err(), "the launcher's package is not Recompia's");
             let _ = fs::remove_dir_all(&tmp);
         }
     }
@@ -168,21 +238,28 @@ mod tests {
     #[test]
     fn an_old_name_folder_is_not_a_package() {
         let tmp = staged("old", &[("PokopiaRecomp-0.15.0", &["PokopiaLauncher.exe"])]);
-        assert!(find_package(&tmp, "0.15.0", Host::Windows).is_err());
+        assert!(find_recompia(&tmp, "0.15.0").is_err());
         let _ = fs::remove_dir_all(&tmp);
     }
 
     #[test]
-    fn a_package_without_a_launcher_or_tools_is_refused() {
-        let tmp = staged("bad", &[("Recompia-0.16.0", &["README.txt"])]);
-        fs::write(tmp.join("PokopiaRecomp-0.16.0"), b"a file, not a folder").unwrap();
-        assert!(find_package(&tmp, "0.16.0", Host::Windows).is_err());
-        let _ = fs::remove_dir_all(&tmp);
-        let tmp = std::env::temp_dir().join(format!("nxrt-names-notools-{}", std::process::id()));
+    fn a_launcher_package_without_a_launcher_and_a_recompia_package_without_tools_are_refused() {
+        let tmp = staged("bad", &[("Dittobyte-Launcher-1.0.0", &["README.txt"])]);
+        assert!(find_launcher(&tmp, "1.0.0", Host::Windows).unwrap_err().contains("antivirus"));
         fs::create_dir_all(tmp.join("Recompia-0.16.0")).unwrap();
         fs::write(tmp.join("Recompia-0.16.0/Recompia.exe"), b"x").unwrap();
-        assert!(find_package(&tmp, "0.16.0", Host::Windows).is_err(), "a launcher without tools/build is not a package");
+        assert!(find_recompia(&tmp, "0.16.0").is_err(), "a launcher without tools/build is not a package");
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn the_launchers_files_are_told_from_the_games() {
+        for own in ["Recompia.exe", "recompia.EXE", "PokopiaLauncher.exe", "Recompia.AppImage", "Recompia", "tools/pokohex/pokohex-extract", "licenses/launcher/appimage/SOURCES.txt"] {
+            assert!(is_launchers(Path::new(own)), "{own}");
+        }
+        for game in ["pkp_rt.dll", "Play.bat", "tools/build/pkp_build.py", "tools/pokohexed", "licenses/CREDITS.md", "tools/Recompia.exe", "Recompia.exe.old"] {
+            assert!(!is_launchers(Path::new(game)), "{game}");
+        }
     }
 
     #[test]

@@ -18,7 +18,7 @@ use crate::mods::{self, Installed};
 use crate::mods_catalog::{self, Catalog, CatalogStore, Entry};
 use crate::mods_install;
 
-/// Whether this launcher session already ran the update (a second call does nothing).
+/// Whether this launcher session already ran the update with the hub's list (a further call does nothing).
 #[derive(Default)]
 pub struct Session(AtomicBool);
 
@@ -26,6 +26,11 @@ impl Session {
     /// True for the first caller of the session only.
     pub fn claim(&self) -> bool {
         !self.0.swap(true, Ordering::SeqCst)
+    }
+
+    /// The hub could not be reached: the next call tries again.
+    pub fn release(&self) {
+        self.0.store(false, Ordering::SeqCst);
     }
 }
 

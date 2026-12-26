@@ -2,7 +2,7 @@
 //! File helpers several modules share.
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -25,10 +25,15 @@ pub enum AtomicFail {
 }
 
 /// Writes `data` to a temporary file beside `path` (a name unique to this call, so two writers of one file never share it), then
-/// renames it over `path`: the later rename wins, each with a whole file. A failed rename removes the temporary file.
+/// renames it over `path`: the later rename wins, each with a whole file. The data is on the disk before the rename, or a power cut
+/// right after it could leave the new name with an empty file. A failure removes the temporary file.
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), AtomicFail> {
     let tmp = temp_beside(path);
-    fs::write(&tmp, data).map_err(|error| AtomicFail::Write { tmp: tmp.clone(), error })?;
+    let written = fs::File::create(&tmp).and_then(|mut f| f.write_all(data).and_then(|()| f.sync_all()));
+    written.map_err(|error| {
+        let _ = fs::remove_file(&tmp);
+        AtomicFail::Write { tmp: tmp.clone(), error }
+    })?;
     fs::rename(&tmp, path).map_err(|error| {
         let _ = fs::remove_file(&tmp);
         AtomicFail::Replace { error }

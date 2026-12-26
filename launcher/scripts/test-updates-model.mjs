@@ -5,6 +5,7 @@ import {
   checkErrorNotice,
   checkErrorReason,
   diskNewerNotice,
+  launcherUpdateAction,
   lastCheckedText,
   shouldReloadStalePage,
   updateSummaryText,
@@ -85,6 +86,18 @@ check(checkErrorReason({ error_message: 'Custom error' }) === 'Custom error', 'r
   check(diskNewerNotice({ disk_newer: false }) === null, 'diskNewerNotice: null when false');
   const d = diskNewerNotice({ disk_newer: true });
   check(!!d && d.title.includes('A newer version is installed. Restart the launcher') && d.actionLabel === 'Restart launcher', 'diskNewerNotice: shown when true');
+}
+
+// 4b. The launcher's own update, offered on every page
+{
+  const update = { tag: 'v1.0.1' };
+  check(launcherUpdateAction({ launcherCheck: { update: null } }) === null, 'launcherUpdateAction: nothing to do');
+  check(launcherUpdateAction({ news: { update: { tag: 'v9.0.0' } } }) === null, 'launcherUpdateAction: Recompia\'s update is not the launcher\'s');
+  const a = launcherUpdateAction({ launcherCheck: { update } });
+  check(a.run === 'update' && a.title.includes('1.0.1'), 'launcherUpdateAction: update');
+  check(launcherUpdateAction({ launcherCheck: { update }, update: { phase: 'download' } }).run === null, 'launcherUpdateAction: waits for Recompia\'s update');
+  check(launcherUpdateAction({ launcherCheck: { update }, launcherUpdate: { phase: 'download' } }).busy === true, 'launcherUpdateAction: running');
+  check(launcherUpdateAction({ launcherCheck: { update, disk_newer: true } }).run === 'restart', 'launcherUpdateAction: a replaced file asks for a restart');
 }
 
 // 5. Stale page mismatch guard (never loops, skips dev mock)

@@ -27,7 +27,7 @@ assert.ok(updateErrorText('The game is running. Close it first, then update.').s
 assert.ok(updateErrorText('').length > 0);
 
 // every text Rust sends as a notification is in the table the page translates
-const rust = ['crest_cmds', 'gh_product_job', 'setup_job', 'update_cmds', 'zonith_cmds'].map((f) => readFileSync(new URL(`../src-tauri/src/${f}.rs`, import.meta.url), 'utf8')).join('\n');
+const rust = ['crest_cmds', 'gh_product_job', 'setup_job', 'update_run', 'zonith_cmds'].map((f) => readFileSync(new URL(`../src-tauri/src/${f}.rs`, import.meta.url), 'utf8')).join('\n');
 const sent = [...rust.matchAll(/notify::task_ended\(&?app, [^,]+, "([^"]+)"/g)].map((m) => m[1]);
 assert.ok(sent.length >= 9, `found ${sent.length} notifications in Rust`);
 for (const text of sent) assert.ok(text in notifyTexts(), `notify-texts.js has "${text}"`);

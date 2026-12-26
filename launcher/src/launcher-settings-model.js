@@ -10,6 +10,7 @@ export const LAUNCHER_SECTIONS = [
   { id: 'about', label: () => t('About') },
 ];
 
+export const LAUNCHER_SOURCE_URL = 'https://github.com/Dittobyte/launcher';
 export const SOURCE_URL = 'https://github.com/Dittobyte/Recompia';
 export const REPORT_URL = `${SOURCE_URL}/issues/new?template=bug_report.yml`;
 export const BUG_CHOOSE_URL = `${SOURCE_URL}/issues/new/choose`;

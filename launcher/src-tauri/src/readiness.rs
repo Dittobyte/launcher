@@ -13,6 +13,8 @@ use crate::{dump, gamebuild, mods, shaders};
 
 /// This run was started by a self-update (--updated). launcher_state tells the page once.
 pub static UPDATED: AtomicBool = AtomicBool::new(false);
+/// That self-update was the launcher's own (update.rs LAUNCHER_UPDATED_ARG), not Recompia's.
+pub static LAUNCHER_UPDATED: AtomicBool = AtomicBool::new(false);
 /// This run was started by an "Update and play" / "Play when it's done" self-update (--play-after). launcher_state tells the page once.
 pub static PLAY_AFTER_UPDATE: AtomicBool = AtomicBool::new(false);
 
@@ -278,9 +280,16 @@ pub struct LauncherState {
     #[serde(flatten)]
     pub overview: Overview,
     pub dump: Option<DumpChoice>,
+    /// the installed Recompia (recompia_version.rs); empty when there is none or it does not say
     pub version: String,
+    /// this launcher, which has a version of its own
+    pub launcher_version: String,
     /// this is the first look after a self-update restart
     pub updated: bool,
+    /// ... and it was the launcher that was updated
+    pub updated_launcher: bool,
+    /// launcher.json does not read: the settings are the defaults (config.rs damaged)
+    pub settings_damaged: bool,
     /// this is the first look after an update started with "Update and play" / "Play when it's done"
     pub play_after_update: bool,
     /// the first look after a window start whose `--profile` could not be selected: why (shown once)
@@ -297,8 +306,11 @@ pub async fn launcher_state(app: AppHandle) -> Result<LauncherState, String> {
             readiness: probe.readiness,
             overview: overview_of(&cfg),
             dump: probe.dump,
-            version: app.package_info().version.to_string(),
+            version: crate::recompia_version::here().unwrap_or_default(),
+            launcher_version: app.package_info().version.to_string(),
             updated: UPDATED.swap(false, Ordering::SeqCst),
+            updated_launcher: LAUNCHER_UPDATED.swap(false, Ordering::SeqCst),
+            settings_damaged: crate::config::damaged(),
             play_after_update: PLAY_AFTER_UPDATE.swap(false, Ordering::SeqCst),
             profile_refusal: PROFILE_REFUSAL.lock().ok().and_then(|mut r| r.take()),
         }

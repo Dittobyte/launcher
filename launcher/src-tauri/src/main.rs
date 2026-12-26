@@ -65,6 +65,7 @@ mod mods_update;
 mod nsp;
 mod notify;
 mod launch;
+mod launcher_update;
 mod nup;
 mod nx;
 mod online;
@@ -91,6 +92,7 @@ mod ratings;
 mod ratings_cmds;
 mod ratings_token;
 mod readiness;
+mod recompia_version;
 use pokopia_relay as relay;
 mod relay_cmds;
 mod release_names;
@@ -109,6 +111,7 @@ mod saveimport;
 mod saves;
 mod settings;
 mod settings_cmds;
+mod schedule;
 mod setup_job;
 mod setup_run;
 mod setuplog;
@@ -135,6 +138,7 @@ mod update_apply;
 mod update_check;
 mod update_schedule;
 mod update_game;
+mod update_run;
 mod update_cmds;
 mod window;
 mod world_album;
@@ -162,6 +166,7 @@ fn main() {
     readiness::PLAY_AFTER_UPDATE.store(args.iter().any(|a| a == "--play-after"), Ordering::SeqCst);
     let updated_flag = args.iter().any(|a| a == "--updated");
     readiness::UPDATED.store(updated_flag, Ordering::SeqCst);
+    readiness::LAUNCHER_UPDATED.store(args.iter().any(|a| a == update::LAUNCHER_UPDATED_ARG), Ordering::SeqCst);
     // Single GUI instance (CLI modes like --play, --set-up and --host were dispatched above and run freely beside an open window).
     let primary_guard = single_instance::acquire(env!("CARGO_PKG_VERSION"), updated_flag);
     single_instance::record_startup_binary(env!("CARGO_PKG_VERSION"));
@@ -218,7 +223,7 @@ fn main() {
             let initial_game = game_dir(app.handle());
             components::init_all(&initial_game);
             components::update_all_async(app.package_info().version.to_string(), initial_game);
-            // Background update scheduler (cheap SHA256SUMS.txt check + periodic / focus / wake / game-exit triggers).
+            // The launcher's own update check (every 5 minutes) and the games' (every 30), from now on
             update_schedule::start(app.handle().clone());
             #[cfg(debug_assertions)]
             testhook::drive_page(app);
@@ -238,6 +243,9 @@ fn main() {
             update_cmds::cancel_update,
             update_schedule::update_check_status,
             update_schedule::check_updates,
+            update_schedule::launcher_check_status,
+            update_schedule::check_launcher_update,
+            launcher_update::install_launcher_update,
             page_fresh::reload_fresh_page,
             page_fresh::take_preserved_storage,
             single_instance::restart_launcher,

@@ -3,6 +3,8 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { t } from '../i18n.js';
 import { activeTasks, getGames, shownGames } from '../games/index.js';
 import { dittoMark, esc, icon } from '../ui/index.js';
+import { store } from '../store.js';
+import { launcherUpdateAction } from '../updates-model.js';
 import { renderTopbarIcon } from './art.js';
 
 /** True on macOS (where the window uses a native overlay title bar with traffic lights on the left). */
@@ -20,6 +22,7 @@ export function mountTopbar(host, router, { onOpenFind, onOpenActivity, onOpenTh
     <div class="sp topbar-drag" data-tauri-drag-region></div>
     <div class="topbar-tools">
       <button class="btn topbar-task num" id="topbar-task" type="button" hidden></button>
+      <button class="btn topbar-task num" id="topbar-launcher" type="button" data-focus-key="topbar-launcher" hidden></button>
       <button class="btn quiet topbar-tool-btn" id="topbar-find" type="button" data-focus-key="topbar-find" aria-label="${esc(t('Find'))}" title="${esc(t('Find'))} (Ctrl+K)">${icon('search')}</button>
       <button class="btn quiet topbar-tool-btn" id="topbar-activity" type="button" data-focus-key="topbar-activity" aria-label="${esc(t('Activity'))}" title="${esc(t('Activity'))}" aria-expanded="false">${icon('activity')}<i class="topbar-act-dot" id="topbar-act-dot" hidden aria-hidden="true"></i></button>
       <button class="btn quiet topbar-tool-btn" id="topbar-themes" type="button" data-focus-key="topbar-themes" aria-haspopup="dialog" aria-label="${esc(t('Theme'))}" title="${esc(t('Theme'))}">${icon('palette')}</button>
@@ -33,6 +36,7 @@ export function mountTopbar(host, router, { onOpenFind, onOpenActivity, onOpenTh
 
   const sws = host.querySelector('#topbar-sws');
   const taskPill = host.querySelector('#topbar-task');
+  const launcherBtn = host.querySelector('#topbar-launcher');
   const activityBtn = host.querySelector('#topbar-activity');
   const activityDot = host.querySelector('#topbar-act-dot');
   const settingsBtn = host.querySelector('#topbar-settings');
@@ -110,6 +114,18 @@ export function mountTopbar(host, router, { onOpenFind, onOpenActivity, onOpenTh
       taskPill.hidden = true;
     }
 
+    // the launcher's own update, on every page
+    const own = launcherUpdateAction(state);
+    launcherBtn.hidden = !own;
+    if (own) {
+      const u = state.launcherUpdate;
+      const pct = u?.phase === 'download' && u.total ? ` · ${Math.min(100, Math.floor((100 * u.done) / u.total))}%` : '';
+      launcherBtn.textContent = `${own.label}${pct}`;
+      launcherBtn.title = own.title;
+      launcherBtn.dataset.run = own.run ?? '';
+      launcherBtn.disabled = !own.run;
+    }
+
     settingsBtn.setAttribute('aria-current', route.view === 'launcher' ? 'true' : 'false');
   }
 
@@ -134,6 +150,12 @@ export function mountTopbar(host, router, { onOpenFind, onOpenActivity, onOpenTh
     }
     if (e.target.closest('#topbar-themes')) {
       onOpenThemes?.();
+      return;
+    }
+    const own = e.target.closest('#topbar-launcher');
+    if (own) {
+      if (own.dataset.run === 'update') store.installLauncherUpdate();
+      else if (own.dataset.run === 'restart') store.restartLauncher();
       return;
     }
     if (e.target.closest('#topbar-settings')) {

@@ -10,6 +10,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use crate::download;
 use crate::modtopia_ffi as ffi;
@@ -205,16 +206,23 @@ fn release_path<'a>(url: &'a str, repo: &str) -> Option<&'a str> {
 
 /// This session's copy of the list, and whether it came from the cache file (offline).
 #[derive(Default)]
-pub struct CatalogStore(Mutex<Option<(Catalog, bool)>>);
+pub struct CatalogStore(Mutex<Option<(Catalog, bool)>>, Mutex<Option<Instant>>);
 
-/// The list: this session's copy unless `refresh`, else one GET from GitHub, else the cache file `cache` (offline), else an error.
+/// How long an offline copy of the list stands before the hub is asked again.
+const OFFLINE_STANDS: Duration = Duration::from_secs(60);
+
+/// The list: this session's copy unless `refresh` (an offline copy only for `OFFLINE_STANDS`), else one GET from GitHub, else the cache file `cache` (offline), else an error.
 /// The lock is held over the GET, so the page's calls make one request between them.
 pub fn load(store: &CatalogStore, cache: &Path, refresh: bool) -> Result<(Catalog, bool), String> {
     let mut mem = store.0.lock().unwrap_or_else(|e| e.into_inner());
+    let mut failed = store.1.lock().unwrap_or_else(|e| e.into_inner());
     if let (Some(c), false) = (mem.as_ref(), refresh) {
-        return Ok(c.clone());
+        if !c.1 || failed.is_some_and(|at| at.elapsed() < OFFLINE_STANDS) {
+            return Ok(c.clone());
+        }
     }
     let fetched = fetch().and_then(|body| parse(&body).map(|c| (body, c)));
+    *failed = fetched.is_err().then(Instant::now);
     let got = match fetched {
         Ok((body, c)) => {
             if let Err(e) = crate::settings::write_atomic(cache, &String::from_utf8_lossy(&body)) {
@@ -234,6 +242,11 @@ pub fn load(store: &CatalogStore, cache: &Path, refresh: bool) -> Result<(Catalo
     };
     *mem = Some(got.clone());
     Ok(got)
+}
+
+/// The last look at the hub did not fail (none was needed yet: also true).
+pub fn online(store: &CatalogStore) -> bool {
+    store.1.lock().unwrap_or_else(|e| e.into_inner()).is_none()
 }
 
 fn fetch() -> Result<Vec<u8>, String> {

@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::config::game_dir;
 use crate::preflight::{self, Vulkan};
-use crate::{host, logbundle, play};
+use crate::{host, logbundle, play, recompia_version};
 
 #[derive(Serialize)]
 pub struct Saved {
@@ -15,10 +15,10 @@ pub struct Saved {
     pub path: String,
 }
 
-/// launcher version, OS, CPU, RAM and GPUs, one fact a line.
+/// launcher and Recompia version, OS, CPU, RAM and GPUs, one fact a line.
 fn system_text() -> String {
     let (vulkan, ram, cpu) = preflight::machine();
-    let mut t = format!("Recompia launcher {}\nOS: {} ({})\n", env!("CARGO_PKG_VERSION"), host::os_name(), std::env::consts::ARCH);
+    let mut t = format!("Dittobyte launcher {}\nRecompia {}\nOS: {} ({})\n", env!("CARGO_PKG_VERSION"), recompia_version::here().unwrap_or_else(|| "unknown".into()), host::os_name(), std::env::consts::ARCH);
     t.push_str(&format!("CPU: {}\n", cpu.unwrap_or_else(|| "unknown".into())));
     if let Some(r) = ram {
         t.push_str(&format!("RAM: {} GiB\n", r >> 30));

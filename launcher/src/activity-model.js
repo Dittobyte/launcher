@@ -347,8 +347,10 @@ export function createActivityTracker({ now = () => Date.now(), games = () => []
         gameId: 'recompia',
         gameName: gName('recompia', 'Recompia'),
         tone: 'ok',
-        title: t('Updated to {version}', { version: s.app.version }),
-        action: needs
+        title: s.app.updated_launcher
+          ? t('Launcher updated to {version}', { version: s.app.launcher_version })
+          : t('Updated to {version}', { version: s.app.version }),
+        action: s.app.updated_launcher ? null : needs
           ? { id: 'retry-setup', label: t('Finish update'), icon: 'wrench' }
           : s.app?.readiness?.kind === 'ready'
             ? { id: 'play-recompia', label: t('Play'), icon: 'play' }

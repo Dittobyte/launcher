@@ -116,7 +116,7 @@ pub async fn mods_install(app: AppHandle, id: String) -> Result<ModsView, String
     .await
 }
 
-/// The update by itself: once per session for built-ins and, when requested, other installed mods.
+/// The update by itself: once per session, with the hub's own list (the page asks again when the PC is back online), for built-ins and, when requested, other installed mods.
 /// Returns what was updated (the page says it once). Quietly nothing while the game, Set up or an update runs.
 #[tauri::command]
 pub async fn mods_auto_update(app: AppHandle) -> Result<Vec<Updated>, String> {
@@ -131,10 +131,18 @@ pub async fn mods_auto_update(app: AppHandle) -> Result<Vec<Updated>, String> {
     if !app.mods_update().claim() {
         return Ok(Vec::new());
     }
-    off_thread(move || mods_update::run(&dir, &app.mod_catalog(), &catalog_cache(&app), update_all)).await
+    off_thread(move || {
+        let (store, cache) = (app.mod_catalog(), catalog_cache(&app));
+        let done = mods_update::run(&dir, &store, &cache, update_all);
+        if !mods_catalog::online(&store) {
+            app.mods_update().release();
+        }
+        done
+    })
+    .await
 }
 
-/// Once at launcher start: the locks into pkp.ini, installed copies older than the launcher's own replaced (mods_carried.rs `refresh`,
+/// At launcher start, and when the PC is back online: the locks into pkp.ini, installed copies older than the launcher's own replaced (mods_carried.rs `refresh`,
 /// logged only), then the locked mods kept installed and on (mods_lock.rs `keep_all`). Returns what keeping did for each, for the page's
 /// lines. Quietly nothing while the game, Set up or an update runs, and when the hub cannot be reached (the next start tries again).
 #[tauri::command]

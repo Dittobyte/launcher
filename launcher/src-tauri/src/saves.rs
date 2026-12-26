@@ -61,8 +61,12 @@ pub fn save_sources() -> Vec<saveimport::Source> {
 
 /// Imports a save: `source` is a picked folder, or None for the newest one found in Eden / Ryujinx.
 #[tauri::command]
-pub fn import_save(app: AppHandle, source: Option<String>) -> Result<saveimport::Report, String> {
-    ensure_idle(&app, &[Need::Game("The game is running. Close it first, then import the save.")])?;
+pub async fn import_save(app: AppHandle, source: Option<String>) -> Result<saveimport::Report, String> {
+    tauri::async_runtime::spawn_blocking(move || import(&app, source)).await.map_err(|e| format!("Import task failed: {e}"))?
+}
+
+fn import(app: &AppHandle, source: Option<String>) -> Result<saveimport::Report, String> {
+    ensure_idle(app, &[Need::Game("The game is running. Close it first, then import the save.")])?;
     let src = match source.filter(|s| !s.trim().is_empty()) {
         Some(p) => saveimport::resolve_picked(Path::new(p.trim()))
             .ok_or_else(|| format!("{} holds no game save (it needs the G00 and S00 folders).", p.trim()))?,
@@ -72,7 +76,7 @@ pub fn import_save(app: AppHandle, source: Option<String>) -> Result<saveimport:
             PathBuf::from(&first.path)
         }
     };
-    let (sd, key) = save_paths(&app);
+    let (sd, key) = save_paths(app);
     saveimport::import(&sd, &key, &src)
 }
 

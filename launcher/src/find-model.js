@@ -497,7 +497,7 @@ export function launcherSettingsEntries(actions = {}) {
     item('online-id', secAcc, '[data-acc="online-reset"]', t('Online ID'), 'Online ID', 'reset online id salt'),
     item('online-events', secAcc, '#launcher-online-events', t('Online events'), 'Online events', 'internet events'),
     item('steam-shortcut', secSteam, '[data-st]', t('Steam'), 'Add to Steam', 'shortcut steam deck library'),
-    item('version', secAbout, '[data-ab="toggle-notes"]', t('What changed'), 'What changed', 'release notes changelog version'),
+    item('version', secAbout, '[data-focus-key="about-notes"]', t('What changed'), 'What changed', 'release notes changelog version'),
     item('bug-logs', secAbout, '[data-ab="save-logs"]', t('Save logs'), 'Save logs', 'bug report zip diagnostics'),
     item('licences', secAbout, '[data-ab="licences"]', t('Licences'), 'Licences', 'licenses open source gpl'),
     item('credits', secAbout, '[data-ab="toggle-credits"]', t('Picture credits'), 'Picture credits', 'artists steamgriddb art'),

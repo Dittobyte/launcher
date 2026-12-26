@@ -33,11 +33,12 @@ pub fn run(dir: &Path, cfg: &Config, gentle: bool, cancel: &AtomicBool, emit: &m
     let log: LogFn = Arc::new(move |text| slog.line(text));
     let cpus = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(3);
     let (jobs, build_jobs) = preflight::jobs_for(cpus, gentle);
+    let recompia = crate::recompia_version::here().unwrap_or_else(|| "unknown".into());
     if host::native_game() {
-        log(&format!("=== Set up started: launcher {}, {}", env!("CARGO_PKG_VERSION"), host::os_name()));
+        log(&format!("=== Set up started: launcher {}, Recompia {recompia}, {}", env!("CARGO_PKG_VERSION"), host::os_name()));
     } else {
         let priority = if gentle { ", gentle (idle priority)" } else { "" };
-        log(&format!("=== Set up started: launcher {}, {cpus} threads, {jobs} jobs{priority}", env!("CARGO_PKG_VERSION")));
+        log(&format!("=== Set up started: launcher {}, Recompia {recompia}, {cpus} threads, {jobs} jobs{priority}", env!("CARGO_PKG_VERSION")));
     }
 
     let mut last = (String::new(), 0u64, String::new());

@@ -789,12 +789,15 @@ mod tests {
         let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         assert_eq!(conf["app"]["windows"][0]["title"], "Dittobyte");
         assert_eq!(conf["app"]["windows"][0]["decorations"], false);
+        assert_eq!(conf["app"]["windows"][0]["create"], false);
         assert_eq!(conf["productName"], "Recompia");
         assert_eq!(conf["identifier"], "org.pkp-recomp.launcher");
 
         let mac: serde_json::Value = serde_json::from_str(include_str!("../tauri.macos.conf.json")).unwrap();
         let mw = &mac["app"]["windows"][0];
         assert_eq!(mw["title"], "Dittobyte");
+        // this file's window list replaces tauri.conf.json's; without this Tauri makes "main" before page_fresh::create_main_window does
+        assert_eq!(mw["create"], false);
         assert_eq!(mw["decorations"], true);
         assert_eq!(mw["titleBarStyle"], "Overlay");
         assert_eq!(mw["hiddenTitle"], true);

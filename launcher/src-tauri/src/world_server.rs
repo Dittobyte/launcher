@@ -762,7 +762,7 @@ fn mark_copy(dst: &Path, program: Option<Game>) -> Result<(), String> {
 
 /// Copies a world of an older game version, so that the co-op programs can go on with the copy. Nothing in the old world changes. The
 /// copy has all of it: the players with their bags and money, the followers and the settings; not the backups and logs.
-pub fn copy_world_for_newer_game(state: &WorldServerState, game_dir: &Path, world_dir: &str) -> Result<WorldFolder, String> {
+pub fn copy_world_for_newer_game(state: &WorldServerState, game_dir: &Path, world_dir: &str, profile_id: Option<&str>) -> Result<WorldFolder, String> {
     let src = PathBuf::from(world_dir.trim());
     if world_dir.trim().is_empty() || !has_world_save(&src) {
         return Err("Select a world folder first.".into());
@@ -781,7 +781,20 @@ pub fn copy_world_for_newer_game(state: &WorldServerState, game_dir: &Path, worl
         return Err("The last save of this world was cut off. Start and stop it once with the older game version, then copy it.".into());
     }
     let old_name = src.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-    let (dst, name) = allocate_world_dir(game_dir, &format!("{old_name} {}", program.name().replace('.', "-")));
+    let copy_name = format!("{old_name} {}", program.name().replace('.', "-"));
+    // An old co-op group needs the same account, owner and bag import as Create from save.
+    // A loose G00/S00 save also needs placing under an account before the server can open it.
+    let account = world_source::world_account(&src, "");
+    if account.is_none() && !src.join("G00/CMNDAT.BIN").is_file() {
+        return Err(missing_world(&src));
+    }
+    if world_source::v2_group(&src).is_some() || (account.is_none() && saveimport::is_save_folder(&src)) {
+        return create_world_from_save(state, game_dir, &copy_name, Some(world_dir), profile_id);
+    }
+    if account.is_none() {
+        return Err(missing_world(&src));
+    }
+    let (dst, name) = allocate_world_dir(game_dir, &copy_name);
     copy_whole_world(&src, &dst)
         .map_err(|e| format!("Failed copying the world: {e}"))
         .and_then(|_| mark_copy(&dst, Some(program)))
@@ -929,6 +942,12 @@ pub fn write_server_toml(
         fsutil::AtomicFail::Write { tmp, error } => format!("Cannot write {}: {error}", tmp.display()),
         fsutil::AtomicFail::Replace { error } => format!("Cannot update {}: {error}", path.display()),
     })
+}
+
+fn missing_world(dir: &Path) -> String {
+    diagnostic!("world: no playable account with G00/CMNDAT.BIN (loose G00: {}, old group: {})",
+        dir.join("G00").is_dir(), dir.join("coop.marker").is_file());
+    "This copy has no complete world save. Keep the folder. Import the original save with G00/CMNDAT.BIN. For older co-op, use the complete group save from the last host.".into()
 }
 
 pub fn build_server_env(world_dir: &Path) -> Vec<(&'static str, String)> {
@@ -1249,6 +1268,12 @@ pub fn start_server(state: &WorldServerState, game_dir: &Path, opts: &StartOptio
     if inner.opening_world().is_some_and(|dir| dir == world_dir) {
         return Err("The game is still open to set up this world. Close it first, then start the server.".into());
     }
+    // Resolve before touching the world. A partial group can contain area files without a common save.
+    let ini_uid = crate::settings::read_pkp(game_dir).get("account.uid").cloned().unwrap_or_default();
+    let preferred = saveimport::account_key_of(&ini_uid);
+    let account = world_source::world_account(&world_dir, &preferred)
+        .or_else(|| world_dir.join("account").join(format!("{preferred}.commit")).is_file().then_some(preferred));
+    let uid = account.and_then(|key| saveimport::uid_key(&key)).ok_or_else(|| missing_world(&world_dir))?;
     let album_outcome = bring_existing_world_album(&world_dir, game_dir, &inner.running_clients);
 
     // server.toml owns port, password, max_players, relay and server_id so hand-run and launcher-run servers stay in sync.
@@ -1278,11 +1303,7 @@ pub fn start_server(state: &WorldServerState, game_dir: &Path, opts: &StartOptio
         cmd.env(k, v);
     }
     // The game opens the save of one account: the one this world was made from, whoever plays single player on this PC now.
-    let ini_uid = crate::settings::read_pkp(game_dir).get("account.uid").cloned().unwrap_or_default();
-    match world_source::world_account(&world_dir, &saveimport::account_key_of(&ini_uid)).and_then(|key| saveimport::uid_key(&key)) {
-        Some(uid) => cmd.env("NXRT_ACCOUNT_UID", uid),
-        None => cmd.env_remove("NXRT_ACCOUNT_UID"),
-    };
+    cmd.env("NXRT_ACCOUNT_UID", uid);
     if use_relay {
         cmd.env("NXRT_PKP_WORLD_RELAY", relay);
         cmd.env("NXRT_PKP_WORLD_SERVER_ID", server_id);

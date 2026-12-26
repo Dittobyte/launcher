@@ -612,7 +612,7 @@ export const coopStore = {
     if (!yes) return null;
     patch({ busy: true });
     try {
-      const created = await api.worldServerCopyForNewerGame({ worldDir });
+      const created = await api.worldServerCopyForNewerGame({ worldDir, profileId: c.profiles.length > 1 ? c.joinProfileId : null });
       const worlds = await api.worldServerWorlds().catch(() => current().worlds);
       const host = { ...current().host, world_dir: created.path };
       patch({ worlds, host });

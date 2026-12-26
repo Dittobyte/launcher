@@ -58,9 +58,9 @@ pub async fn world_server_game(app: AppHandle) -> Option<&'static str> {
 }
 
 #[tauri::command]
-pub async fn world_server_copy_for_newer_game(app: AppHandle, state: WorldServerArg<'_>, world_dir: String) -> Result<WorldFolder, String> {
+pub async fn world_server_copy_for_newer_game(app: AppHandle, state: WorldServerArg<'_>, world_dir: String, profile_id: Option<String>) -> Result<WorldFolder, String> {
     let (st, dir) = (state.inner().clone(), game_dir(&app));
-    tauri::async_runtime::spawn_blocking(move || world_server::copy_world_for_newer_game(&st, &dir, &world_dir))
+    tauri::async_runtime::spawn_blocking(move || world_server::copy_world_for_newer_game(&st, &dir, &world_dir, profile_id.as_deref()))
         .await
         .map_err(|e| format!("Copy task failed: {e}"))?
 }

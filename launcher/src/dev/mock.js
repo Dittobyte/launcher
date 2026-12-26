@@ -627,7 +627,7 @@ async function runTicks(event, make, count = 40) {
   }
 }
 
-// ?page=mods: three installed mods (one with code not allowed yet, one the launcher locks) and a short hub list
+// ?page=mods: four installed mods (one with code not allowed yet, two the launcher locks) and a short hub list
 const mockMods = {
   dir: `${GAME_DIR}/mods`, gameplay: [], host_only: [], points: 2, achievements_mod: 'community_achievements',
   mods: [
@@ -642,10 +642,16 @@ const mockMods = {
         { key: 'messages', label: 'Show a message when I earn an achievement', description: '', kind: 'bool', restart: false, min: 0, max: 0, step: 0, choices: [], text: 'On', number: 1 },
         { key: 'share', label: 'Share my achievements with other players (no name) and show how many have each', description: '', kind: 'bool', restart: false, min: 0, max: 0, step: 0, choices: [], text: 'On', number: 1 },
       ] },
+    { id: 'recompia_events', name: 'Recompia Events', version: '0.1.0', authors: 'Dittobyte', license: 'MIT', description: 'Seasonal and community events made for Recompia.', source: 'recompia_events-0.1.0.pkmod', gameplay: false, scope: 'host', tags: ['inventory', 'net'], guessed: false, code: true, needs_yes: false, network: 'raw.githubusercontent.com', enabled: true, state: 'ok', message: '', hook_points: 0, settings: [] },
   ],
 };
-// the launcher's locks (config achievements_unlocked / achievements_sharing_unlocked, inverted), marked on every list as mods_lock.rs does
-const mockLocks = { kept: true, sharing: true };
+// the launcher's locks (config achievements_unlocked / achievements_sharing_unlocked / events_unlocked, inverted), marked on every list as mods_lock.rs does
+const mockLocks = { kept: true, sharing: true, events: true };
+const mockKept = [
+  { what: 'mod', lock: 'kept', id: 'community_achievements', name: 'Community Achievements' },
+  { what: 'events', lock: 'events', id: 'recompia_events', name: 'Recompia Events' },
+];
+const mockKeptMods = structuredClone(mockMods.mods);   // what Lock installs again
 const mockModOverrides = new Map();
 function modOverrides(profile, id, create = false) {
   if (!profile) return null;
@@ -660,17 +666,20 @@ function markedMods(profile = null) {
   const v = structuredClone(mockMods);
   v.profile = profile;
   v.locks = { ...mockLocks };
+  v.removed = mockKept.filter((k) => !mockLocks[k.lock] && !v.mods.some((m) => m.id === k.id)).map(({ what, name }) => ({ what, name }));
   for (const m of v.mods) {
     const overrides = modOverrides(profile, m.id);
     m.global_enabled = m.enabled;
     m.enabled_override = overrides?.enabled ?? null;
     m.enabled = (m.enabled_override ?? m.enabled) && !m.needs_yes;
-    m.lockable = m.id === 'community_achievements';
-    m.locked = m.lockable && mockLocks.kept;
+    const kept = mockKept.find((k) => k.id === m.id);
+    m.lockable = !!kept;
+    m.lock = kept?.what ?? '';
+    m.locked = !!kept && mockLocks[kept.lock];
     for (const s of m.settings) {
       s.overridden = !!overrides && Object.hasOwn(overrides.settings, s.key);
       if (s.overridden) Object.assign(s, overrides.settings[s.key]);
-      s.lockable = m.lockable && s.key === 'share';
+      s.lockable = m.id === 'community_achievements' && s.key === 'share';
       s.locked = s.lockable && mockLocks.sharing;
     }
   }
@@ -952,13 +961,15 @@ function handle(cmd, args) {
     }
     case 'mods_keep_locked': return [];
     case 'mods_set_lock': {
-      mockLocks[args.what === 'mod' ? 'kept' : 'sharing'] = args.locked;
-      const ca = mockMods.mods.find((m) => m.id === 'community_achievements');
-      if (args.locked && ca && args.what === 'mod') ca.enabled = true;
-      if (args.locked && ca && args.what === 'sharing') ca.settings.find((s) => s.key === 'share').number = 1;
+      const kept = mockKept.find((k) => k.what === args.what) ?? mockKept[0];
+      mockLocks[args.what === 'sharing' ? 'sharing' : kept.lock] = args.locked;
+      let m = mockMods.mods.find((x) => x.id === kept.id);
+      if (args.locked && !m && mockLocks[kept.lock]) mockMods.mods.push(m = structuredClone(mockKeptMods.find((x) => x.id === kept.id)));
+      if (args.locked && m && args.what !== 'sharing') m.enabled = true;
+      if (args.locked && m && args.what === 'sharing') m.settings.find((s) => s.key === 'share').number = 1;
       if (args.locked) for (const mods of mockModOverrides.values()) {
-        const o = mods.get('community_achievements');
-        if (o) { if (args.what === 'mod') delete o.enabled; else delete o.settings.share; }
+        const o = mods.get(kept.id);
+        if (o) { if (args.what !== 'sharing') delete o.enabled; else delete o.settings.share; }
       }
       return markedMods();
     }

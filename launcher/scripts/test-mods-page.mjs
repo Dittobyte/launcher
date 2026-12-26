@@ -325,7 +325,7 @@ function makeCtx(extra = {}) {
   await tick(60);
 
   const items = host.querySelectorAll('.mod-item');
-  check(items.length === 3, `renders 3 installed mods (got ${items.length})`);
+  check(items.length === 4, `renders 4 installed mods (got ${items.length})`);
   check(!host.querySelector('#mods-scope'), 'U7/X10: hides Solo scope picker when only one profile exists');
   check(host.querySelector('#mods-scope-note').hidden, 'U7/X10: hides scope note when only one profile exists');
   check(!!host.querySelector('#mods-auto-update'), 'renders automatic mod updates switch');
@@ -380,6 +380,28 @@ function makeCtx(extra = {}) {
   check(!!caAfter.querySelector('[data-act="unlock"][data-id="mod"]'), 'locked mod offers Unlock');
   check(!!caAfter.querySelector('[data-act="unlock"][data-id="sharing"]'), 'locked sharing setting offers Unlock');
   check(caAfter.querySelectorAll('.mod-settings .disabled-why').some((n) => n.textContent.includes('Sharing is locked on')), 'locked sharing setting shows visible disabled reason (U8)');
+
+  // Recompia Events is kept on the same way, under a lock of its own: unlock, remove, then Lock installs it again
+  const events = () => host.querySelector('[data-mod-id="recompia_events"]');
+  const answer = async () => { bodyEl.querySelector('dialog[open] [data-answer="ok"]').click(); await tick(60); };
+  check(events().querySelector('[data-act="toggle-mod"]').disabled === true && events().querySelector('.disabled-why').textContent.includes('every event'), 'Recompia Events is locked on, with its own reason');
+  events().querySelector('[data-act="fold"]').click();
+  await tick(20);
+  check(events().querySelector('[data-act="remove"]').disabled === true, 'a locked mod cannot be removed');
+  events().querySelector('[data-act="unlock"][data-id="events"]').click();
+  await tick(20);
+  check(bodyEl.querySelector('dialog[open]').textContent.includes('Unlock Recompia Events?'), 'unlocking asks about the events mod');
+  await answer();
+  check(!events().querySelector('[data-act="toggle-mod"]').disabled, 'unlocked: Recompia Events can be switched off');
+  check(host.querySelector('[data-mod-id="community_achievements"] [data-act="toggle-mod"]').disabled === true, 'Community Achievements stays locked');
+  events().querySelector('[data-act="remove"]').click();
+  await tick(20);
+  await answer();
+  const restore = host.querySelector('.mod-restore-row');
+  check(!events() && restore?.textContent.includes('Recompia Events'), 'removed: its row offers Lock');
+  restore.querySelector('[data-act="lock"]').click();
+  await tick(60);
+  check(events()?.querySelector('[data-act="toggle-mod"]').disabled === true && !host.querySelector('.mod-restore-row'), 'Lock installs it again and keeps it on');
 
   // Background task shows visible disabled reason banner on Installed mods (U8)
   store.patch({ update: { phase: 'download', done: 50, total: 100 } }, 'update');

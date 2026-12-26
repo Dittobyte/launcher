@@ -260,6 +260,8 @@ pub struct ModView {
     pub locked: bool,
     /// one the launcher can lock: the page offers Unlock or Lock
     pub lockable: bool,
+    /// that lock's name for `mods_set_lock` (mods_lock.rs `Kept::what`), "" for none
+    pub lock: &'static str,
 }
 
 /// The Mods page's list.
@@ -279,6 +281,8 @@ pub struct ModsView {
     pub points: i32,
     /// what the launcher locks now (mods_lock.rs `mark`; None until marked), so a page can offer Lock for a mod that is not installed
     pub locks: Option<crate::mods_lock::Locks>,
+    /// the kept mods the player unlocked and removed (`mark` too): the page offers Lock, which installs one again
+    pub removed: Vec<crate::mods_lock::Removed>,
     /// the Community Achievements mod's id, so the page can say what its state means for the Achievements page
     pub achievements_mod: &'static str,
 }
@@ -323,6 +327,7 @@ fn view_of(core: &Core, game_dir: &Path) -> ModsView {
                 hook_points: m.hook_points,
                 locked: false,
                 lockable: false,
+                lock: "",
             }
         })
         .collect();
@@ -334,6 +339,7 @@ fn view_of(core: &Core, game_dir: &Path) -> ModsView {
         host_only: core.host_mods(),
         points: core.plan_count(),
         locks: None,
+        removed: Vec::new(),
         achievements_mod: crate::achievements::MOD_ID,
     }
 }

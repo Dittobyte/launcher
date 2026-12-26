@@ -6,7 +6,7 @@ import { num, t } from './i18n.js';
 import { notifyTexts } from './notify-texts.js';
 import { fromBackend } from './backend-text.js';
 import { confirm, errCode, errText, esc, icon, toast } from './ui.js';
-import { keptLine, updatedLine } from './mods-model.js';
+import { keptText, updatedLine } from './mods-model.js';
 import { canInstall, canUpdate, gamePhase, needsFinish, taskOf } from './action.js';
 import { needsWarningDialog } from './setup-model.js';
 import { askOnlineOnce } from './online.js';
@@ -292,11 +292,11 @@ export const store = {
     questionsWait = until;
   },
 
-  /** The mod the launcher keeps on (Community Achievements and its sharing, mods_lock.rs): installed or switched back on at start unless
-   *  the player unlocked it, then one line says what changed. Offline or busy: nothing, the next start tries again. Never in Play's way. */
+  /** The mods the launcher keeps on (Community Achievements and its sharing, Recompia Events, mods_lock.rs): installed or switched back on
+   *  at start unless the player unlocked them, then one message says what changed. Offline or busy: nothing, the next start tries again. Never in Play's way. */
   async keepLockedMods() {
     try {
-      const line = keptLine(await api.modsKeepLocked());
+      const line = keptText(await api.modsKeepLocked());
       if (!line) return;
       toast(line, 'ok');
       await store.refresh();   // a new mod may need hook points: readiness says Set up again

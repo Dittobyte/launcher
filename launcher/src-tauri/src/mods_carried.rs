@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The mods the launcher carries itself: a package built into the launcher (`launcher/src-tauri/carried/`) that stands in for the mod
-//! hub's copy of the same mod until the hub has a newer version. Community Achievements comes from
-//! `catalog/community-achievements` in Dittobyte/modtopia.
+//! hub's copy of the same mod until the hub has a newer version. They are the mods it keeps on (mods_lock.rs `KEPT`), from
+//! `catalog/community-achievements` and `catalog/recompia-events` in Dittobyte/modtopia.
 //!
 //! - Installing (`mods_install::install_best`): the carried package when the hub has no newer version (or cannot be reached), else the
 //!   hub's. A tie goes to the carried one: the hub's copy of the same version may not hold the fix.
@@ -26,12 +26,20 @@ pub struct Carried {
     bytes: &'static [u8],
 }
 
-const CARRIED: &[Carried] = &[Carried {
-    id: crate::achievements::MOD_ID,
-    version: "0.4.5",
-    file: "community_achievements-0.4.5.pkmod",
-    bytes: include_bytes!("../carried/community_achievements-0.4.5.pkmod"),
-}];
+const CARRIED: &[Carried] = &[
+    Carried {
+        id: crate::mods_lock::ACHIEVEMENTS.id,
+        version: "0.4.5",
+        file: "community_achievements-0.4.5.pkmod",
+        bytes: include_bytes!("../carried/community_achievements-0.4.5.pkmod"),
+    },
+    Carried {
+        id: crate::mods_lock::EVENTS.id,
+        version: "0.1.0",
+        file: "recompia_events-0.1.0.pkmod",
+        bytes: include_bytes!("../carried/recompia_events-0.1.0.pkmod"),
+    },
+];
 
 pub fn find(id: &str) -> Option<&'static Carried> {
     CARRIED.iter().find(|c| c.id == id)

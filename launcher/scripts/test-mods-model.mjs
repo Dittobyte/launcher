@@ -1,5 +1,5 @@
 // Tests for the pure part of the Mods page (src/mods-model.js). Run: node launcher/scripts/test-mods-model.mjs
-import { allowQuestion, availableTags, badges, byLine, canMove, cardAction, cardSummary, detailsView, filterBrowseCards, filterCardsByTag, hostsLine, installQuestion, isSlider, keptLine, lockAction, matchesBrowseQuery, modScope, modsTabs, nativeLine, nextVote, openingTab, ratingState, runsCode, scopeBadge, scopeSummary, settingValue, sizeText, tagLabel, unlockQuestion, updatedLine, updatesById, warningLines } from '../src/mods-model.js';
+import { allowQuestion, availableTags, badges, byLine, canMove, cardAction, cardSummary, detailsView, filterBrowseCards, filterCardsByTag, hostsLine, installQuestion, isSlider, keptLine, keptText, lockAction, lockedReason, matchesBrowseQuery, modScope, modsTabs, nativeLine, nextVote, openingTab, ratingState, runsCode, scopeBadge, scopeSummary, settingValue, sizeText, tagLabel, unlockQuestion, updatedLine, updatesById, warningLines } from '../src/mods-model.js';
 import { joinProfile, pickJoinProfile } from '../src/join-profile.js';
 import { FIELDS, NATIVE_MODS, gameplayKeys, schemaKey } from '../src/settings-schema.js';
 
@@ -125,6 +125,12 @@ check(us.title === 'Unlock sharing?' && /community stats/.test(us.lines[0]) && /
 check(keptLine([]) === '' && keptLine(undefined) === '', 'nothing kept: no line');
 check(/installed and switched on/.test(keptLine(['install'])), 'install line');
 check(/switched on again/.test(keptLine(['switch_on', 'share_on'])) && /^Sharing/.test(keptLine(['share_on'])), 'switch and sharing lines');
+const ue = unlockQuestion('events');
+check(ue.title === 'Unlock Recompia Events?' && /no longer get events/.test(ue.lines[0]) && /installs it again/.test(ue.lines[1]), 'unlocking the events mod warns that events stop');
+check(/every event/.test(lockedReason('events')) && /achievements and stats/.test(lockedReason('mod')), 'each locked mod says why it is kept on');
+const both = keptText([{ what: 'mod', steps: ['install'] }, { what: 'events', steps: ['install'] }]);
+check(/Community Achievements was installed/.test(both) && /Recompia Events was installed/.test(both), 'a first start names each mod it installed');
+check(/^Recompia Events was switched on again/.test(keptText([{ what: 'events', steps: ['switch_on'] }])) && keptText([]) === '' && keptText(undefined) === '', 'only what was kept is named');
 
 // the tabs: co-op has no Browse; both have Native mods, and an unknown or missing wish opens the first tab
 const ids = (kind) => modsTabs(kind).map(([id]) => id).join();

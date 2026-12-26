@@ -11,7 +11,7 @@ use crate::config::{config_path, game_dir, load_config, store_config};
 use crate::guard::{ensure_idle, Need};
 use crate::mods::{self, ModsView, Scope};
 use crate::mods_catalog::{self, CatalogView};
-use crate::mods_lock::{self, Locks, Step};
+use crate::mods_lock::{self, Done, Locks};
 use crate::mods_update::Updated;
 use crate::states::States;
 use crate::{mods_install, mods_update, play};
@@ -107,7 +107,8 @@ pub async fn mods_install(app: AppHandle, id: String) -> Result<ModsView, String
     let locks = locks(&app);
     off_thread(move || {
         let view = mods_install::install(&dir, &app.mod_catalog(), &catalog_cache(&app), &id)?;
-        if id != crate::achievements::MOD_ID || mods_lock::keep(&dir, locks, || Err("installed already".into()))?.is_empty() {
+        let Some(k) = mods_lock::kept(&id) else { return Ok(locks.mark(view)) };
+        if mods_lock::keep(&dir, locks, k, || Err("installed already".into()))?.is_empty() {
             return Ok(locks.mark(view));
         }
         mods::list(&dir).map(|v| locks.mark(v))
@@ -134,15 +135,15 @@ pub async fn mods_auto_update(app: AppHandle) -> Result<Vec<Updated>, String> {
 }
 
 /// Once at launcher start: the locks into pkp.ini, installed copies older than the launcher's own replaced (mods_carried.rs `refresh`,
-/// logged only), then the locked mod kept installed and on (mods_lock.rs `keep`). Returns what keeping did, for the page's one line. Quietly nothing while the game, Set up or an update runs, and when the hub cannot be reached (the next start
-/// tries again).
+/// logged only), then the locked mods kept installed and on (mods_lock.rs `keep_all`). Returns what keeping did for each, for the page's
+/// lines. Quietly nothing while the game, Set up or an update runs, and when the hub cannot be reached (the next start tries again).
 #[tauri::command]
-pub async fn mods_keep_locked(app: AppHandle) -> Result<Vec<Step>, String> {
+pub async fn mods_keep_locked(app: AppHandle) -> Result<Vec<Done>, String> {
     let locks = locks(&app);
     let dir = match idle_game_dir(&app) {
         Ok(dir) => dir,
         Err(why) => {
-            diagnostic!("mods: keeping the locked mod skipped: {why}");
+            diagnostic!("mods: keeping the locked mods skipped: {why}");
             return Ok(Vec::new());
         }
     };
@@ -153,28 +154,24 @@ pub async fn mods_keep_locked(app: AppHandle) -> Result<Vec<Step>, String> {
         if let Err(e) = crate::mods_carried::refresh(&dir) {
             diagnostic!("mods: the launcher's own mod copies were not checked: {e}");
         }
-        mods_lock::keep(&dir, locks, || mods_catalog::load(&app.mod_catalog(), &catalog_cache(&app), false))
+        Ok(mods_lock::keep_all(&dir, locks, || mods_catalog::load(&app.mod_catalog(), &catalog_cache(&app), false)))
     })
     .await
 }
 
-/// The player locks or unlocks the mod (`what` = "mod") or its sharing ("sharing"); the page asked first when unlocking. Locking again
+/// The player locks or unlocks Community Achievements (`what` = "mod"), its sharing ("sharing") or Recompia Events ("events"); the page asked first when unlocking. Locking again
 /// keeps it at once (installs it when missing, switches it and sharing back on). Answers with the new list.
 #[tauri::command]
 pub async fn mods_set_lock(app: AppHandle, what: String, locked: bool) -> Result<ModsView, String> {
     let dir = idle_game_dir(&app)?;
     let mut cfg = load_config(&app);
-    match what.as_str() {
-        "mod" => cfg.achievements_unlocked = !locked,
-        "sharing" => cfg.achievements_sharing_unlocked = !locked,
-        other => return Err(format!("Unknown lock {other}.")),
-    }
+    let kept = mods_lock::set(&mut cfg, &what, locked)?;
     store_config(&app, &cfg)?;
     let locks = Locks::of(&cfg);
     off_thread(move || {
         mods_lock::mirror(&dir, locks)?;
         if locked {
-            mods_lock::keep(&dir, locks, || mods_catalog::load(&app.mod_catalog(), &catalog_cache(&app), false))?;
+            mods_lock::keep(&dir, locks, kept, || mods_catalog::load(&app.mod_catalog(), &catalog_cache(&app), false))?;
         }
         mods::list(&dir).map(|v| locks.mark(v))
     })

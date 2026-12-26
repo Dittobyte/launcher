@@ -8,7 +8,7 @@ import { gamePhase } from '../action.js';
 import { modLine, modState, sharingText } from '../achievements-model.js';
 import {
   allowQuestion, badges, byLine, canMove, cardSummary, installQuestion, isSlider, keepScope,
-  lockAction, scopeArgs, scopeOf, scopeOptions, scopeSummary, settingValue, tagLabel,
+  lockAction, lockedReason, scopeArgs, scopeOf, scopeOptions, scopeSummary, settingValue, tagLabel,
   unlockQuestion, updatesById,
 } from '../mods-model.js';
 import { store } from '../store.js';
@@ -242,7 +242,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
       const val = m.enabled_override == null ? 'inherit' : m.enabled_override ? 'on' : 'off';
       const dis = disGlobal || m.locked;
       const reason = m.locked
-        ? t('Locked: the launcher keeps it on, so your achievements and stats are recorded. Unlock it to switch it off or remove it.')
+        ? lockedReason(m.lock)
         : reasonGlobal;
       switchHtml = select(`mod-on-${mi}`, [
         ['inherit', `${inheritLabel} (${m.global_enabled ? t('On') : t('Off')})`],
@@ -258,7 +258,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
       const lockedOn = m.locked && m.enabled;
       const dis = disGlobal || lockedOn;
       const reason = lockedOn
-        ? t('Locked: the launcher keeps it on, so your achievements and stats are recorded. Unlock it to switch it off or remove it.')
+        ? lockedReason(m.lock)
         : reasonGlobal;
       switchHtml = toggleSwitch(`mod-on-${mi}`, !!m.enabled, {
         label: t('{name} on', { name }),
@@ -341,7 +341,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
             attrs: { 'data-act': 'update-mod', 'data-id': m.id },
           }) : ''}
           <span class="sp"></span>
-          ${lockButtonHtml(m, 'mod')}
+          ${lockButtonHtml(m, m.lock)}
           ${!scope && !coop ? button(t('Remove'), {
             variant: 'danger sm',
             icon: 'trash-2',
@@ -367,7 +367,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
               ${compactChips.map(chipHtml).join('')}
             </span>
             <small class="row-detail num">${metaHtml}</small>
-            ${m.locked ? `<small class="disabled-why">${esc(t('Locked: the launcher keeps it on, so your achievements and stats are recorded. Unlock it to switch it off or remove it.'))}</small>` : ''}
+            ${m.locked ? `<small class="disabled-why">${esc(lockedReason(m.lock))}</small>` : ''}
           </span>
         </button>
         <div class="row-control mod-row-controls">
@@ -410,17 +410,13 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
     const orderNote = !scope && !coop && view.mods.length > 1
       ? `<p class="dim mods-order-note">${esc(t('Mods load from the top down: on the same game file, the one further down wins.'))}</p>`
       : '';
-    const restoreLocked = !coop && view.achievements_mod
-      && !view.mods.some((m) => m.id === view.achievements_mod)
-      && view.locks && !view.locks.kept
-      ? `<div class="row mod-restore-row">
+    const restoreLocked = coop ? '' : (view.removed ?? []).map((k) => `<div class="row mod-restore-row">
           <div class="row-text">
-            <span class="row-label">${esc(t('Community Achievements'))}</span>
+            <span class="row-label">${esc(k.name)}</span>
             <small class="row-detail">${esc(t('Unlocked and removed. Lock it again to install and switch it back on.'))}</small>
           </div>
-          <div class="row-control">${button(t('Lock'), { variant: 'sm', icon: 'lock', disabled: isLockedBusy(), reason: busyReason(), attrs: { 'data-act': 'lock', 'data-id': 'mod' } })}</div>
-        </div>`
-      : '';
+          <div class="row-control">${button(t('Lock'), { variant: 'sm', icon: 'lock', disabled: isLockedBusy(), reason: busyReason(), attrs: { 'data-act': 'lock', 'data-id': k.what } })}</div>
+        </div>`).join('');
 
     patchNode(listEl, `<div class="rows mods-rows">${itemsHtml}${restoreLocked}</div>${orderNote}`);
   }

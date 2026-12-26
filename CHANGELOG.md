@@ -5,6 +5,7 @@ What players notice, newest first. A release's notes are its section here (`.git
 ## 1.0.1
 
 - Linux and macOS now pack shaders by default on new installs, both during full setup and with Quick Start. To pack an existing loose cache without translating shaders again, choose **Free up space** in Settings.
+- Linux with an NVIDIA graphics card: the launcher no longer crashes when you open Recompia or the settings, or right at the start.
 
 ## 1.0.0
 

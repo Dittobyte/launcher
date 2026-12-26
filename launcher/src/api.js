@@ -146,8 +146,8 @@ export const api = {
   modsRate: (key, vote) => invoke('mods_rate', { key, vote }),   // vote 1 / -1 / 0 (take it back)
   modsInstall: (args) => invoke('mods_install', args),   // { id }
   modsAutoUpdate: () => invoke('mods_auto_update'),   // [{ name, from, to }] updated, once per session, built-ins plus other mods when enabled
-  modsKeepLocked: () => invoke('mods_keep_locked'),   // ['install' | 'switch_on' | 'share_on'] done, once at launcher start
-  modsSetLock: (args) => invoke('mods_set_lock', args),   // { what: 'mod' | 'sharing', locked }
+  modsKeepLocked: () => invoke('mods_keep_locked'),   // [{ what, steps: ['install' | 'switch_on' | 'share_on'] }] done, once at launcher start
+  modsSetLock: (args) => invoke('mods_set_lock', args),   // { what: 'mod' | 'sharing' | 'events', locked }
   openModsDir: () => invoke('open_mods_dir'),
   // Zonith (zonith.rs): the launcher fetches its newest release; Zonith's own setup builds the game, the launcher starts the game
   zonithStatus: (args) => invoke('zonith_status', args),   // { refresh }

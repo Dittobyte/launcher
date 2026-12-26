@@ -286,18 +286,32 @@ export const isSlider = (s) => s.kind === 'number' && s.max > s.min;
 /** Whether the mod at index i of the list can go up (-1) or down (+1). */
 export const canMove = (list, i, delta) => i + delta >= 0 && i + delta < list.length;
 
-// --- the locks (mods_lock.rs): the launcher keeps Community Achievements installed and on, and its sharing on, until the player unlocks
+// --- the locks (mods_lock.rs): the launcher keeps Community Achievements (lock 'mod'), its sharing ('sharing') and Recompia Events
+// ('events') installed and on until the player unlocks each
 
 /** The lock button a mod or a setting row offers: 'unlock', 'lock' or '' (nothing the launcher locks). */
 export const lockAction = (x) => (!x?.lockable ? '' : x.locked ? 'unlock' : 'lock');
 
-/** The question before an unlock: { title, lines, ok }. `what`: 'mod' (switch off or remove it) or 'sharing' (switch sharing off). */
+/** Why a locked mod cannot be switched off or removed; `lock`: the lock's name on its row (mods.rs ModView). */
+export const lockedReason = (lock) => (lock === 'events'
+  ? t('Locked: the launcher keeps it on, so you get every event. Unlock it to switch it off or remove it.')
+  : t('Locked: the launcher keeps it on, so your achievements and stats are recorded. Unlock it to switch it off or remove it.'));
+
+/** The question before an unlock: { title, lines, ok }. `what`: 'mod' or 'events' (switch off or remove it) or 'sharing' (switch sharing off). */
 export function unlockQuestion(what) {
   if (what === 'sharing') {
     return {
       title: t('Unlock sharing?'),
       lines: [t('Switching sharing off stops your achievements from being counted in the community stats. They are still recorded on this PC.'),
         t('Lock it again at any time to switch sharing back on.')],
+      ok: t('Unlock'),
+    };
+  }
+  if (what === 'events') {
+    return {
+      title: t('Unlock Recompia Events?'),
+      lines: [t('Turning the Recompia Events mod off or removing it means you no longer get events and their gifts.'),
+        t('Lock it again at any time: the launcher switches it back on, and installs it again if it was removed.')],
       ok: t('Unlock'),
     };
   }
@@ -309,13 +323,22 @@ export function unlockQuestion(what) {
   };
 }
 
-/** The one line after the launcher kept the locks at its start (mods_keep_locked: ['install' | 'switch_on' | 'share_on']); '' for none. */
-export function keptLine(done) {
+/** The one line after the launcher kept a mod's locks at its start ('install' | 'switch_on' | 'share_on' done for it); '' for none. */
+export function keptLine(done, what = 'mod') {
   if (!done?.length) return '';
+  if (what === 'events') {
+    return done.includes('install')
+      ? t('Recompia Events was installed and switched on. It is locked: unlock it on the Mods page to switch it off.')
+      : t('Recompia Events was switched on again. It is locked: unlock it on the Mods page to switch it off.');
+  }
   if (done.includes('install')) return t('Community Achievements was installed and switched on. It is locked: unlock it on the Mods page to switch it off.');
   if (done.includes('switch_on')) return t('Community Achievements was switched on again. It is locked: unlock it on the Mods page to switch it off.');
   return t('Sharing of Community Achievements was switched on again. It is locked: unlock it on the Mods page to switch it off.');
 }
+
+/** The lines for every mod kept (mods_keep_locked: [{ what, steps }]), as one text; '' for none. */
+export const keptText = (all) => (all ?? []).map((k) => keptLine(k.steps, k.what)).filter(Boolean).join(' ');
+
 /**
  * Whose mods the Installed tab edits (games.js `mods`). 'profiles' (Recompia): the global defaults ('') or a singleplayer profile;
  * 'coop' (Recompia: Co-op): one co-op group, never the global defaults, so a change there stays in the group (mods_scope.rs).

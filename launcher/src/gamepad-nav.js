@@ -9,7 +9,10 @@
 // old value. It works beside touch and the mouse: the focus ring only shows while a pad is being used. The logic that needs no
 // page is in gamepad-nav-model.js.
 //
-// A frame of the launcher's own (same origin) marked data-pad-frame, such as the Save Editor's, is navigated like the page: moving onto it
+// A control marked data-pad-pointer (the Save Editor's picture) is worked with a pointer: while it has the focus the left stick and the
+// d-pad, A, X and the right stick go to it as 'pad-pointer' events; B steps out of it to the page's entry in the sidebar.
+//
+// A frame of the launcher's own (same origin) marked data-pad-frame is navigated like the page: moving onto it
 // goes to its first control, the pad then moves among its controls, past its edge on to the launcher's, and B steps out of it to the
 // page's entry in the sidebar (B never leaves a page from inside a frame, which may hold unsaved work).
 import { BTN, readPad, newlyDown, repeatStep, pickNext, cycle, nativePad, padFamily, padLabel } from './gamepad-nav-model.js';
@@ -99,7 +102,7 @@ function leave(frame, dir) {
   const i = dir ? pickNext(rectOf(frame), others.map(rectOf), dir) : -1;
   const to = i >= 0
     ? others[i]
-    : document.querySelector('#game-nav [aria-current], #screen [data-pad-back], #nav [aria-current]') || others[0];
+    : [...document.querySelectorAll('#game-nav [aria-current], #screen [data-pad-back], #nav [aria-current]')].find((el) => usable(el, document.body)) || others[0];
   if (to) focusEl(to);
 }
 
@@ -117,7 +120,7 @@ function move(dir) {
   if (!cur || !list.includes(cur)) {   // nothing focused yet: the page's main action or its pad frame, else the first control
     if (frame) return enter(frame);
     if (!list.length) return;
-    focusEl(document.querySelector('dialog[open] .btn.primary, #screen .btn.primary, #view iframe[data-pad-frame]') || list[0]);
+    focusEl(document.querySelector('dialog[open] .btn.primary, #screen .btn.primary, #view iframe[data-pad-frame], #view [data-pad-pointer]') || list[0]);
     return;
   }
   // Only sliders change with left/right; up and down always move focus and never change any control's value.
@@ -411,6 +414,26 @@ function setFamily(next) {
   for (const g of document.querySelectorAll('[data-pad-btn]')) g.textContent = padLabel(family, g.dataset.padBtn);
 }
 
+/** The control the pad's pointer works in now, or null. */
+function pointerTarget() {
+  const el = document.activeElement;
+  return el?.matches?.('[data-pad-pointer]') && !openPicker && !document.querySelector('dialog[open]') ? el : null;
+}
+
+/** One frame of the pad for `el`: { x, y, scrollX, scrollY, ms, down, up }, the buttons as a mouse's (0 left, 2 right). */
+export function padPointer(el, pad, prev, cur, ms) {
+  const axis = (i) => (Math.abs(pad.axes?.[i] ?? 0) > 0.18 ? pad.axes[i] : 0);
+  const pads = (minus, plus) => (cur.down.has(plus) ? 0.6 : 0) - (cur.down.has(minus) ? 0.6 : 0);
+  const buttons = (list) => list.flatMap((b) => (b === BTN.A ? [0] : b === BTN.X ? [2] : []));
+  const detail = {
+    x: axis(0) || pads(BTN.LEFT, BTN.RIGHT), y: axis(1) || pads(BTN.UP, BTN.DOWN), scrollX: axis(2), scrollY: axis(3), ms,
+    down: prev ? buttons(newlyDown(prev, cur)) : [], up: prev ? buttons(newlyDown(cur, prev)) : [],
+  };
+  if (!(detail.x || detail.y || detail.scrollX || detail.scrollY || detail.down.length || detail.up.length)) return false;
+  el.dispatchEvent(new CustomEvent('pad-pointer', { detail }));
+  return true;
+}
+
 /** hooks: { switchGame(step), play() }: what LT/RT and Start do (main.js). */
 export function startGamepadNav(opts = {}) {
   hooks = { ...hooks, ...opts };
@@ -418,24 +441,32 @@ export function startGamepadNav(opts = {}) {
   started = true;
   let prev = null;
   const rep = { dir: null, since: 0, last: 0 };
+  let before = 0;
 
   watch(document);
 
   const tick = (now) => {
     requestAnimationFrame(tick);
+    const ms = Math.min(50, now - before);
+    before = now;
     if (!document.hasFocus()) { prev = null; return; }   // true too while the focus is inside a frame of this window
     const pad = currentPad();
     if (!pad) { prev = null; return; }
     const cur = readPad(pad);
     const fresh = prev ? newlyDown(prev, cur) : [];   // the first frame only records what is held (a button held while the launcher opened)
+    const target = pointerTarget();
+    const pointed = target ? padPointer(target, pad, prev, cur, ms) : false;
     prev = cur;
-    const used = cur.dir || cur.scroll || fresh.length;
+    const used = pointed || cur.dir || cur.scroll || fresh.length;
     if (used) setPadActive(true);
     if (used) setFamily(padFamily(pad.id));   // the pad pressed last decides, as the game's own prompts do
     if (!padActive) return;
-    if (repeatStep(rep, cur.dir, now)) move(cur.dir);
+    if (target) rep.dir = cur.dir;   // held while the pointer leaves: no step of the page
+    else if (repeatStep(rep, cur.dir, now)) move(cur.dir);
     for (const b of fresh) {
+      if (target && (b === BTN.A || b === BTN.X)) continue;
       if (b === BTN.A) press();
+      else if (b === BTN.B && target) leave(target, null);
       else if (b === BTN.B) back();
       else if (b === BTN.Y) {
         const dlg = root().doc.querySelector('dialog[open]');
@@ -447,7 +478,7 @@ export function startGamepadNav(opts = {}) {
       else if (b === BTN.RT && !root().doc.querySelector('dialog[open]')) hooks.switchGame(1);
       else if (b === BTN.START && !root().doc.querySelector('dialog[open]')) hooks.play();
     }
-    if (cur.scroll) scroll(cur.scroll);
+    if (cur.scroll && !target) scroll(cur.scroll);
   };
   requestAnimationFrame(tick);
 }

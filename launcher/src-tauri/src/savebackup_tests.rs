@@ -38,6 +38,23 @@ fn make(d: &Path, kind: &str) -> Entry {
 }
 
 #[test]
+fn a_before_edit_copy_goes_when_nothing_was_edited_and_stays_after_an_edit() {
+    let d = game("");
+    let commit = d.join("save").join("account").join(format!("{KEY}.commit"));
+    fs::write(&commit, b"old").unwrap();
+    let copy = safety_copy(&d, KIND_EDIT).unwrap().unwrap();
+    after_edit(&d, &copy);
+    assert!(list(&d).is_empty() && commit.exists(), "nothing was edited: no copy, and the runtime finishes its commit");
+
+    let copy = safety_copy(&d, KIND_EDIT).unwrap().unwrap();
+    fs::write(live(&d).join("G00"), b"edited").unwrap();
+    after_edit(&d, &copy);
+    assert_eq!(list(&d).len(), 1);
+    assert!(!commit.exists(), "an old commit must not go over the edit");
+    let _ = fs::remove_dir_all(&d);
+}
+
+#[test]
 fn the_settings_default_to_on_close_and_explicit_zero_or_garbage_means_off() {
     let d = tmp();
     assert_eq!(settings_of(&d), Settings { minutes: 0, keep: 10, on_exit: true }, "no file: copy on close");

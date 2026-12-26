@@ -4,7 +4,7 @@
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { emit } from '@tauri-apps/api/event';
 import { crestMock } from './mock-crest.js';
-import { readMockSave, setMockSaveChanged, writeMockSave } from './mock-save.js';
+import { closeMockEditor, openMockEditor } from './mock-editor.js';
 
 const params = new URLSearchParams(location.search);
 const scenario = params.get('s') || 'ready';
@@ -865,10 +865,9 @@ function handle(cmd, args) {
       return 'Removed it from Steam. Start Steam again.';
     case 'backup_status': return { settings: mockBackupSettings(), count: mockBackups.length, bytes: mockBackups.reduce((n, b) => n + b.bytes, 0), last: mockBackups[0] ?? null, ...(mockBackupError ? { last_error: mockBackupError } : {}) };
     case 'backup_list': return structuredClone(mockBackups);
-    case 'save_edit_read': return readMockSave();
-    case 'save_edit_write': return writeMockSave(args.files, args.fingerprint);
-    case 'save_edit_data_ready': return false;
-    case 'save_edit_prepare': return runTicks('save-edit-data-progress', (i, n) => ({ done: i * 217, total: n * 217 })).then(() => null);
+    case 'editor_open': return openMockEditor(args.page);
+    case 'editor_input': return null;
+    case 'editor_close': return closeMockEditor();
     case 'backup_now': mockBackupError = null; mockBackups.unshift({ version: 1, name: `20261108-15${String(mockBackups.length).padStart(2, '0')}00-manual`, created: '2026-11-08T20:00:00Z', kind: 'manual', key: 'k', profile: 'Player', files: 6, bytes: 17825792, hash: String(mockBackups.length) }); return { result: 'made', entry: mockBackups[0] };
     case 'backup_restore': return { restored: mockBackups.find((b) => b.name === args.name), safety: null };
     case 'open_backup_dir': console.info('[mock] open backups'); return null;
@@ -1292,7 +1291,6 @@ mockWindows('main');
 mockIPC(handle, { shouldMockEvents: true });
 
 if (sc.autoSetup) sleep(50).then(runSetup);
-if (params.get('savechanged') === '1') setMockSaveChanged(true);
 if (sc.autoRepack) sleep(300).then(() => import('../store.js').then((m) => m.store.compactShaders()));
 // &theme=<sunrise|dusk|meadow> &sidebar=<hide|show> &lang=<code|auto>: the per-PC choices the launcher keeps in localStorage, for a
 // screenshot. Only a flag in the URL is written (the Colours and language pickers keep working otherwise); a change reloads once.

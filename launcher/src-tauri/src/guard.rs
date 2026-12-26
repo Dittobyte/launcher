@@ -45,11 +45,15 @@ pub enum Need {
     Storage,
     /// The DLSS download (dlss.rs DlssState), which writes into the game folder.
     Dlss,
+    /// The save editor (editor_cmds.rs), which has the active profile's save open and writes it.
+    Editor,
 }
 
 const UPDATE_BUSY: &str = "An update is being installed. Wait for it to finish.";
 const STORAGE_BUSY: &str = "The shader files are being repacked. Wait for it to finish, or stop it in Settings.";
 pub const DLSS_BUSY: &str = "The DLSS file is being downloaded. Wait for it to finish.";
+
+pub const EDITOR_OPEN: &str = "The save editor is open. Save your changes there and close it first.";
 
 /// What can be asked without an AppHandle (the command line, and the window's `--profile` before the app runs): the game, found
 /// by name, and an update another launcher holds the lock of. Setup, a repack and the DLSS download only run inside a window,
@@ -73,6 +77,7 @@ pub fn ensure_idle(app: &AppHandle, needs: &[Need]) -> Result<(), String> {
             Need::Update => app.updates().busy().then_some(UPDATE_BUSY),
             Need::Swap => app.updates().applying().then_some(UPDATE_BUSY),
             Need::Storage => app.storage().running.load(std::sync::atomic::Ordering::SeqCst).then_some(STORAGE_BUSY),
+            Need::Editor => crate::editor_cmds::is_open().then_some(EDITOR_OPEN),
             Need::Dlss => app.dlss().running().then_some(DLSS_BUSY),
         };
         if let Some(msg) = refusal {

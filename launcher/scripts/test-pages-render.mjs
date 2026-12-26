@@ -460,6 +460,7 @@ class FakeElement extends FakeNode {
   scrollBy() {}
   showModal() { this.open = true; this.setAttribute('open', ''); }
   close() { this.open = false; this.removeAttribute('open'); }
+  getContext() { return { drawImage() {} }; }
   getBoundingClientRect() { return { left: 0, top: 0, right: 100, bottom: 40, width: 100, height: 40 }; }
   setCustomValidity() {}
   reportValidity() { return true; }

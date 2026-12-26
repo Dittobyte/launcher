@@ -4,10 +4,10 @@ name: Launcher checks
 
 on:
   pull_request:
-    paths: ['launcher/**', 'runtime/**', 'docs/command-line.md', '.github/workflows/checks.yml']
+    paths: ['launcher/**', 'runtime/**', 'docs/command-line.md', '.github/workflows/checks.yml', '.github/scripts/**']
   push:
     branches: [main]
-    paths: ['launcher/**', 'runtime/**', 'docs/command-line.md', '.github/workflows/checks.yml']
+    paths: ['launcher/**', 'runtime/**', 'docs/command-line.md', '.github/workflows/checks.yml', '.github/scripts/**']
 
 permissions:
   contents: read
@@ -30,6 +30,9 @@ jobs:
       - run: npm run build
       - run: npm run check-api
       - run: node scripts/check-i18n.mjs
+      - name: Save editor update script
+        working-directory: .github/scripts
+        run: python3 test_editor_update.py
       - name: Page tests
         run: |
           bad=0

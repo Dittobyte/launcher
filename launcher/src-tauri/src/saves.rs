@@ -66,7 +66,7 @@ pub async fn import_save(app: AppHandle, source: Option<String>) -> Result<savei
 }
 
 fn import(app: &AppHandle, source: Option<String>) -> Result<saveimport::Report, String> {
-    ensure_idle(app, &[Need::Game("The game is running. Close it first, then import the save.")])?;
+    ensure_idle(app, &[Need::Game("The game is running. Close it first, then import the save."), Need::Editor])?;
     let src = match source.filter(|s| !s.trim().is_empty()) {
         Some(p) => saveimport::resolve_picked(Path::new(p.trim()))
             .ok_or_else(|| format!("{} holds no game save (it needs the G00 and S00 folders).", p.trim()))?,

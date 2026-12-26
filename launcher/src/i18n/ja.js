@@ -1846,4 +1846,6 @@ export default {
   'Look': '見た目',
   'Classic': 'クラシック',
   'Classic brings back the layout and colours of the older launcher. Everything else stays the same.': '「クラシック」にすると、以前のランチャーの配置と色に戻ります。ほかはすべて同じです。',
+  'Use the classic look': 'クラシックな見た目にする',
+  'Use the new look': '新しい見た目にする',
 };

@@ -1846,4 +1846,6 @@ export default {
   'Look': '모양',
   'Classic': '클래식',
   'Classic brings back the layout and colours of the older launcher. Everything else stays the same.': '클래식을 선택하면 이전 런처의 배치와 색상으로 돌아갑니다. 나머지는 모두 그대로입니다.',
+  'Use the classic look': '클래식 모양 사용',
+  'Use the new look': '새 모양 사용',
 };

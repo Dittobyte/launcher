@@ -1846,4 +1846,6 @@ export default {
   'Look': '外观',
   'Classic': '经典',
   'Classic brings back the layout and colours of the older launcher. Everything else stays the same.': '“经典”会恢复旧版启动器的布局和颜色，其他一切不变。',
+  'Use the classic look': '使用经典外观',
+  'Use the new look': '使用新外观',
 };

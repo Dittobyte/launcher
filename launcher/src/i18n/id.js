@@ -1843,4 +1843,6 @@ export default {
   'Look': 'Tampilan',
   'Classic': 'Klasik',
   'Classic brings back the layout and colours of the older launcher. Everything else stays the same.': 'Klasik mengembalikan tata letak dan warna launcher lama. Yang lain tetap sama.',
+  'Use the classic look': 'Gunakan tampilan klasik',
+  'Use the new look': 'Gunakan tampilan baru',
 };

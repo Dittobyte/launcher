@@ -45,6 +45,9 @@ function notify(gameId = null) {
   }
 }
 
+/** Draws every picture again, after the look changed. */
+export const refreshPictures = () => notify();
+
 /** Subscribes to picture and layout updates so top bar, library cards, headers and previews stay in sync. */
 export function onArtLoaded(fn) {
   listeners.add(fn);

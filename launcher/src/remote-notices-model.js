@@ -5,21 +5,32 @@ import { t } from './i18n.js';
 
 export const PLACES = ['everywhere', 'games', 'recompia', 'solo', 'co-op', 'link play', 'zonith', 'crest'];
 export const KINDS = ['info', 'warning', 'important'];
-export const BUTTONS = ['logs', 'report', 'discord'];
+/** What a notice's button can do (shell/remote-notices.js does it); besides these, a link to github.com. */
+export const BUTTONS = ['logs', 'report', 'discord', 'classic look', 'new look', 'launcher settings', 'mods', 'co-op', 'link play'];
 const FIELDS = ['id', 'where', 'kind', 'versions', 'from', 'until', 'close', 'buttons', 'show'];
 const LANGS = ['es', 'ja', 'fr', 'it', 'de', 'pt-BR', 'ko', 'zh-CN', 'zh-TW', 'id'];
 const FIELD = /^\s*(?:[-*]\s+)?(\w+)\s*:\s*(.*?)\s*$/;
+const LINK = /^https:\/\/github\.com\/[^\s"&\\]+$/;   // as open.rs openable_link
 const RANGE = /^(<=|>=|<|>|=)?v?(\d+\.\d+\.\d+(?:-[\w.]+)?)$/;
 
 /** The co-op notice every launcher has, for a player who never was online. A notice with the same id in the file replaces it. */
 export const builtIn = () => [{
-  id: 'coop-beta', where: ['co-op'], kind: 'warning', versions: [], from: '', until: '', close: false, show: true, buttons: ['logs', 'report'], texts: {},
+  id: 'coop-beta', where: ['co-op'], kind: 'warning', versions: [], from: '', until: '', close: false, show: true, buttons: [{ action: 'logs', label: '' }, { action: 'report', label: '' }], texts: {},
   title: t('Co-op is still in beta.'),
   body: t('Things can go wrong, and a co-op world can lose progress. Your single-player saves are not changed: co-op worlds are kept apart, and a world made from a save uses a copy. If something goes wrong, save the logs and attach them to your report.'),
 }];
 
 const day = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
 const list = (v) => v.toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
+const WORDS = { coop: 'co-op', linkplay: 'link play', 'link-play': 'link play', 'classic-look': 'classic look', 'new-look': 'new look', settings: 'launcher settings' };
+const word = (v) => WORDS[v] ?? v;
+/** "logs, More = https://github.com/..." -> what each button does and its own label ('' for the launcher's). */
+const buttonsOf = (v) => v.split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+  const at = x.indexOf('=');
+  const own = at > 0 && !LINK.test(x);
+  const action = (own ? x.slice(at + 1) : x).trim();
+  return { action: LINK.test(action) ? action : word(action.toLowerCase()), label: own ? x.slice(0, at).trim() : '' };
+});
 const yesNo = (v) => ({ yes: true, no: false })[v.toLowerCase()];
 
 /** The file's notices, and what is wrong with it in words. A notice with a mistake is left out; the others are shown. */
@@ -45,17 +56,22 @@ export function parseNotices(md) {
       const at = r.indexOf('\n');
       const lang = LANGS.find((l) => l.toLowerCase() === (at < 0 ? r : r.slice(0, at)).trim().toLowerCase());
       if (!lang) { bad.push(`"### ${r.split('\n')[0].trim()}" is not a language of the launcher`); continue; }
-      const own = r.slice(at + 1).trim();
-      const m = /^title\s*:\s*(.+)(?:\n|$)/i.exec(own);
-      texts[lang] = { title: m?.[1].trim() || '', body: (m ? own.slice(m[0].length) : own).trim() };
+      let own = at < 0 ? '' : r.slice(at + 1).trim();
+      const first = (key) => {
+        const m = new RegExp(`^${key}\\s*:\\s*(.+)(?:\\n|$)`, 'i').exec(own);
+        if (m) own = own.slice(m[0].length).trimStart();
+        return m?.[1].trim() || '';
+      };
+      const ownTitle = first('title');
+      texts[lang] = { title: ownTitle, labels: first('buttons').split(',').map((x) => x.trim()), body: own.trim() };
     }
     const n = {
       id: f.id ?? '', title, body: body.trim(), texts,
-      where: list(f.where ?? '').map((w) => ({ coop: 'co-op', linkplay: 'link play', 'link-play': 'link play' })[w] ?? w),
+      where: list(f.where ?? '').map(word),
       kind: (f.kind || 'info').toLowerCase(),
       versions: (f.versions ?? '').split(/[\s,]+/).filter(Boolean),
       from: f.from ?? '', until: f.until ?? '',
-      close: yesNo(f.close || 'yes'), show: yesNo(f.show || 'yes'), buttons: list(f.buttons ?? ''),
+      close: yesNo(f.close || 'yes'), show: yesNo(f.show || 'yes'), buttons: buttonsOf(f.buttons ?? ''),
     };
     if (!title) bad.push('the title is empty');
     if (!n.where.length) bad.push(`"where" is missing (${PLACES.join(', ')})`);
@@ -64,7 +80,13 @@ export function parseNotices(md) {
     for (const v of n.versions) if (!RANGE.test(v)) bad.push(`versions: "${v}" is not like <0.27.1`);
     for (const k of ['from', 'until']) if (n[k] && !day(n[k])) bad.push(`${k}: "${n[k]}" is not a day like 2027-01-08`);
     for (const k of ['close', 'show']) if (n[k] === undefined) bad.push(`${k} must be yes or no`);
-    for (const b of n.buttons) if (!BUTTONS.includes(b)) bad.push(`buttons: "${b}" is none of ${BUTTONS.join(', ')}`);
+    // a launcher older than a new kind of button still shows the notice, without it
+    n.buttons = n.buttons.filter(({ action, label }) => {
+      const link = LINK.test(action);
+      if (link ? label : BUTTONS.includes(action)) return true;
+      problems.push(`${title || '(no title)'}: buttons: ${link ? `"${action}" needs a label (Read more = ${action})` : `"${action}" is none of ${BUTTONS.join(', ')}, nor a link to github.com`}`);
+      return false;
+    });
     if (bad.length) problems.push(...bad.map((b) => `${title || '(no title)'}: ${b}`));
     else notices.push(n);
   }
@@ -100,7 +122,8 @@ export function placesOf(route, mode) {
 function inLanguage(n, language) {
   const own = n.texts[language];
   const known = (s) => s.split(/\n{2,}/).map((p) => t(p)).join('\n\n');
-  return { ...n, key: noticeKey(n), title: own?.title || t(n.title), body: own?.body || known(n.body) };
+  return { ...n, key: noticeKey(n), title: own?.title || t(n.title), body: own?.body || known(n.body),
+    buttons: n.buttons.map((b, i) => ({ ...b, label: own?.labels[i] || (b.label && t(b.label)) })) };
 }
 
 /** The notices to show, the most important first. `today`: YYYY-MM-DD. */

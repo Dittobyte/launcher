@@ -22,7 +22,7 @@ assert.deepEqual(titles('## x\n- id: coop-beta\n- where: co-op\n- show: no\n'), 
 
 // a phone's typing: no dashes, capitals, no space after the colon, Windows line ends, a comment, an empty line before the options
 const n = parse('<!--\n## not this\n-->\r\n## Down ##\r\n\r\nWhere:Coop, Zonith\r\nKind: Important\r\nClose: No\r\nbuttons: logs, discord\r\n\r\nFirst: a line.\r\n\r\n- where: a list in the text\r\n')[0];
-assert.deepEqual([n.title, n.where, n.kind, n.close, n.buttons], ['Down', ['co-op', 'zonith'], 'important', false, ['logs', 'discord']]);
+assert.deepEqual([n.title, n.where, n.kind, n.close, n.buttons], ['Down', ['co-op', 'zonith'], 'important', false, [{ action: 'logs', label: '' }, { action: 'discord', label: '' }]]);
 assert.equal(n.body, 'First: a line.\n\n- where: a list in the text');
 
 // mistakes are named and leave out that notice only
@@ -31,6 +31,14 @@ assert.deepEqual(bad.notices.map((x) => x.title), ['D']);
 assert.equal(bad.problems.filter((p) => p.startsWith('C:')).length, 6);
 assert.ok(bad.problems.some((p) => p.startsWith('A: where: "mars"')) && bad.problems.some((p) => p.startsWith('B: "wher"')));
 for (const junk of [null, undefined, '## ', '##', '<!--', '\u0000', '## x\n- versions: <', '### de\n']) assert.doesNotThrow(() => parseNotices(junk));
+
+// buttons: a name, an own label, a link; an unknown one is named and left out, the notice stays
+const b = parse('## B\n- where: solo\n- buttons: Classic-Look, My mods = mods, Read more = https://github.com/Dittobyte/launcher/issues?q=a\n\nHi\n\n### de\ntitle: Titel\nbuttons: , Meine Mods, Mehr lesen\n\nHallo')[0];
+const link = 'https://github.com/Dittobyte/launcher/issues?q=a';
+assert.deepEqual(b.buttons, [{ action: 'classic look', label: '' }, { action: 'mods', label: 'My mods' }, { action: link, label: 'Read more' }]);
+assert.deepEqual([b.texts.de.title, b.texts.de.labels, b.texts.de.body], ['Titel', ['', 'Meine Mods', 'Mehr lesen'], 'Hallo']);
+const odd = parseNotices(`## O\n- where: solo\n- buttons: logs, dance, ${link}, Bad = https://example.com/x\n`);
+assert.deepEqual([odd.notices[0].buttons.length, odd.problems.length], [1, 3]);
 
 // versions and days
 const v = (range, version) => titles(`## V\n- where: recompia\n- versions: ${range}\n`, { version }).includes('V');

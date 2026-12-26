@@ -3,12 +3,14 @@
 import '../style/remote-notices.css';
 import { api } from '../api.js';
 import { language, t } from '../i18n.js';
+import { LOOK_CLASSIC, LOOK_NEW, isClassic, setLook } from '../look-model.js';
 import { saveLogs } from '../log-bundle.js';
 import { render } from '../markdown.js';
 import { parseNotices, placesOf, visibleNotices } from '../remote-notices-model.js';
 import { DISCORD_URL, REPORT_URL } from '../launcher-settings-model.js';
 import { store } from '../store.js';
 import { button, errText, esc, icon, iconButton, patchHtml, toast } from '../ui/index.js';
+import { refreshPictures } from './art.js';
 
 const CLOSED_KEY = 'dittobyte.closedNotices';
 const EVERY_MS = 10 * 60 * 1000;
@@ -17,6 +19,7 @@ const ICONS = { info: 'info', warning: 'triangle-alert', important: 'circle-aler
 let notices = [];
 let source = null;
 let changed = () => {};
+let router = null;
 
 function closedKeys() {
   try {
@@ -48,9 +51,10 @@ async function load(refresh) {
   }
 }
 
-/** Starts reading. `onChange` draws the shown page again. */
-export function startRemoteNotices(onChange) {
+/** Starts reading. `onChange` draws the shown page again; buttons that open a page use `pages`, the router. */
+export function startRemoteNotices(onChange, pages) {
   changed = onChange;
+  router = pages;
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.matches?.('.rn a[data-url]')) e.target.click();
@@ -60,11 +64,31 @@ export function startRemoteNotices(onChange) {
   globalThis.window?.addEventListener?.('online', () => load(true));
 }
 
-const BUTTONS = {
-  logs: () => button(t('Save logs'), { variant: 'sm', icon: 'file-archive', attrs: { 'data-rn': 'logs' } }),
-  report: () => button(t('Report a problem'), { variant: 'sm', icon: 'external-link', attrs: { 'data-rn': 'report' } }),
-  discord: () => button(t('Join Discord'), { variant: 'sm', icon: 'external-link', attrs: { 'data-rn': 'discord' } }),
+function changeLook(look) {
+  setLook(look);
+  refreshPictures();
+  changed();
+}
+
+/** What the buttons of a notice do (BUTTONS in remote-notices-model.js); any other one is a link. */
+const ACTIONS = {
+  logs: { label: () => t('Save logs'), icon: 'file-archive', run: () => saveLogs() },
+  report: { label: () => t('Report a problem'), icon: 'external-link', run: () => openLink(REPORT_URL) },
+  discord: { label: () => t('Join Discord'), icon: 'external-link', run: () => openLink(DISCORD_URL) },
+  'classic look': { label: () => t('Use the classic look'), icon: 'image', run: () => changeLook(LOOK_CLASSIC) },
+  'new look': { label: () => t('Use the new look'), icon: 'image', run: () => changeLook(LOOK_NEW) },
+  'launcher settings': { label: () => t('Launcher settings'), icon: 'settings', run: () => router?.openLauncher() },
+  mods: { label: () => t('Mods'), icon: 'chevron-right', run: () => router?.openGame('recompia', { tab: 'mods' }) },
+  'co-op': { label: () => t('Co-op'), icon: 'chevron-right', run: () => router?.openGame('recompia', { mode: 'coop' }) },
+  'link play': { label: () => t('Link Play'), icon: 'chevron-right', run: () => router?.openGame('recompia', { subpage: 'link-play' }) },
 };
+
+/** A look's button turns into the way back once that look is on. */
+function buttonHtml({ action, label }) {
+  const back = isClassic() ? { 'classic look': 'new look' }[action] : { 'new look': 'classic look' }[action];
+  const act = ACTIONS[back ?? action];
+  return button((!back && label) || act.label(), { variant: 'sm', icon: act?.icon ?? 'external-link', attrs: { 'data-rn': back ?? action, 'data-focus-key': `rn:${action}` } });
+}
 
 function noticeHtml(n) {
   return `<div class="rn rn-${n.kind}" role="${n.kind === 'important' ? 'alert' : 'status'}">
@@ -72,7 +96,7 @@ function noticeHtml(n) {
     <div class="rn-text">
       <strong>${esc(n.title)}</strong>
       ${n.body ? `<div class="md">${render(n.body)}</div>` : ''}
-      ${n.buttons.length ? `<div class="acts">${n.buttons.map((b) => BUTTONS[b]()).join('')}</div>` : ''}
+      ${n.buttons.length ? `<div class="acts">${n.buttons.map(buttonHtml).join('')}</div>` : ''}
     </div>
     ${n.close ? iconButton('x', t('Dismiss'), { variant: 'quiet', attrs: { 'data-rn': 'close', 'data-rn-key': n.key } }) : ''}
   </div>`;
@@ -96,10 +120,9 @@ function onClick(e) {
   const link = e.target.closest?.('.rn a[data-url]');
   if (link) return openLink(link.dataset.url);
   const btn = e.target.closest?.('[data-rn]');
-  switch (btn?.dataset.rn) {
-    case 'close': return close(btn.dataset.rnKey);
-    case 'logs': return saveLogs();
-    case 'report': return openLink(REPORT_URL);
-    case 'discord': return openLink(DISCORD_URL);
-  }
+  const action = btn?.dataset.rn;
+  if (!action) return;
+  if (action === 'close') return close(btn.dataset.rnKey);
+  if (ACTIONS[action]) return ACTIONS[action].run();
+  return openLink(action);
 }

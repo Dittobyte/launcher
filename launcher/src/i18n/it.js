@@ -1846,4 +1846,6 @@ export default {
   'Look': 'Aspetto',
   'Classic': 'Classico',
   'Classic brings back the layout and colours of the older launcher. Everything else stays the same.': 'Classico riporta la disposizione e i colori del vecchio launcher. Tutto il resto resta uguale.',
+  'Use the classic look': 'Usa l\'aspetto classico',
+  'Use the new look': 'Usa il nuovo aspetto',
 };

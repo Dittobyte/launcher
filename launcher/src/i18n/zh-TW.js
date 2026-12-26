@@ -1846,4 +1846,6 @@ export default {
   'Look': '外觀',
   'Classic': '經典',
   'Classic brings back the layout and colours of the older launcher. Everything else stays the same.': '「經典」會恢復舊版啟動器的版面與顏色，其他一切不變。',
+  'Use the classic look': '使用經典外觀',
+  'Use the new look': '使用新外觀',
 };

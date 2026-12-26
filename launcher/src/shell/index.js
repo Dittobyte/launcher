@@ -119,7 +119,7 @@ export async function startShell() {
     trackLastUsed(s);
     renderAll({});
   });
-  startRemoteNotices(() => renderAll({}));
+  startRemoteNotices(() => renderAll({}), router);
   onArtLoaded(() => {
     topbar.refreshArt();
     screenCtrl?.refreshArt?.(store.state);

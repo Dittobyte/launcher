@@ -1182,6 +1182,8 @@ export default {
   'Recompia builds the co-op programs from your game files. This can take up to an hour and needs about 500 MB. Single-player stays as it is.': 'Recompia がゲームファイルから協力プレイ用プログラムを作成します。最大 1 時間ほどかかることがあり、約 500 MB 必要です。シングルプレイヤーは変わりません。',
   'The last try failed: {error}': '前回は失敗しました: {error}',
   'Update co-op': '協力プレイを更新',
+  'Mods in co-op': '協力プレイのMOD',
+  'Mods that only change your visuals, sound or interface can work. Shared gameplay mods like Bigger Stacks require a server build that supports them and matching mod versions and settings. Unsupported mods like weather mods stay off. Your Solo settings stay the same.': '自分の画面表示、音声、UIだけを変更するMODは使える場合があります。Bigger Stacksなど全員のプレイに影響するMODには、対応するサーバーバージョンが必要です。MODのバージョンと設定も揃えてください。天候MODなど未対応のMODは無効です。ソロの設定は変わりません。',
   'Set up co-op': '協力プレイをセットアップ',
   'Stop the world server first.': '先にワールドサーバーを停止してください。',
   'Max players must be between 1 and {max}': '最大プレイヤー数は1から{max}の間にしてください',

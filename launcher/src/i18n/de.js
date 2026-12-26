@@ -1199,6 +1199,8 @@ export default {
   'Recompia builds the co-op programs from your game files. This can take up to an hour and needs about 500 MB. Single-player stays as it is.': 'Recompia baut die Koop-Programme aus deinen Spieldateien. Das kann bis zu einer Stunde dauern und braucht etwa 500 MB. Der Einzelspieler bleibt, wie er ist.',
   'The last try failed: {error}': 'Der letzte Versuch ist fehlgeschlagen: {error}',
   'Update co-op': 'Koop aktualisieren',
+  'Mods in co-op': 'Mods im Koop',
+  'Mods that only change your visuals, sound or interface can work. Shared gameplay mods like Bigger Stacks require a server build that supports them and matching mod versions and settings. Unsupported mods like weather mods stay off. Your Solo settings stay the same.': 'Mods, die nur deine Grafik, deinen Ton oder deine Oberfläche ändern, können funktionieren. Mods für das gemeinsame Spiel wie Bigger Stacks erfordern eine Serverversion, die sie unterstützt, sowie identische Mod-Versionen und Einstellungen. Nicht unterstützte Mods wie Wetter-Mods bleiben aus. Deine Solo-Einstellungen bleiben unverändert.',
   'Set up co-op': 'Koop einrichten',
   'Stop the world server first.': 'Stoppe zuerst den Weltserver.',
   'Max players must be between 1 and {max}': 'Max. Spieler muss zwischen 1 und {max} liegen',

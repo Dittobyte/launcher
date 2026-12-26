@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## Unreleased
+
+- Recompia setup now explains which mods can work in co-op and which stay off.
+
 ## 1.0.1
 
 - Linux and macOS now pack shaders by default on new installs, both during full setup and with Quick Start. To pack an existing loose cache without translating shaders again, choose **Free up space** in Settings.

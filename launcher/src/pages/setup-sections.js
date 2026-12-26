@@ -253,6 +253,9 @@ export function coopSectionHtml(flow) {
           : `<span class="row-icon ok">${icon('check')}</span>`,
         { detail: copy.detail },
       )}
+      ${coop.state === 'none' ? '' : row(t('Mods in co-op'), '', {
+        detail: t('Mods that only change your visuals, sound or interface can work. Shared gameplay mods like Bigger Stacks require a server build that supports them and matching mod versions and settings. Unsupported mods like weather mods stay off. Your Solo settings stay the same.'),
+      })}
     </div>
     ${errLine}
   </section>`;

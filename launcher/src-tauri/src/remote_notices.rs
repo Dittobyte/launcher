@@ -76,4 +76,12 @@ mod tests {
         assert_eq!(load(&cache, true, || Ok(b"# Launcher notices\n".to_vec())), "# Launcher notices\n");
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    /// Reads the real file: cargo test live_notices -- --ignored
+    #[test]
+    #[ignore = "needs internet"]
+    fn live_notices() {
+        let body = fetch().unwrap();
+        assert!(usable(&body).unwrap().contains("coop-beta"));
+    }
 }

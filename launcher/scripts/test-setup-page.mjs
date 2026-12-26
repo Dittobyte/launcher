@@ -347,6 +347,7 @@ mockIPC((cmd, args) => {
 const { store } = await import('../src/store.js');
 const { recompia } = await import('../src/games/recompia.js');
 const overviewMod = await import('../src/pages/recompia-overview.js');
+const { coopSectionHtml } = await import('../src/pages/setup-sections.js');
 const setupSubMod = await import('../src/pages/recompia-setup.js');
 
 await store.start();
@@ -542,6 +543,11 @@ check(host.textContent.includes('The launcher is not answering') && host.textCon
 
 dispose();
 ctx.cleanup();
+
+for (const state of ['missing', 'old', 'ready', 'none']) {
+  const section = coopSectionHtml({ coop: { state } });
+  check(section.includes('Bigger Stacks') === (state !== 'none'), `co-op mod guidance for ${state}`);
+}
 
 // 7. Ready state on recompia-setup.js sub-page: Set up again + Co-op setup
 mockReadiness = { kind: 'ready', detail: '' };

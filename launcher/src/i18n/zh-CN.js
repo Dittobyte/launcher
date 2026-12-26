@@ -1182,6 +1182,8 @@ export default {
   'Recompia builds the co-op programs from your game files. This can take up to an hour and needs about 500 MB. Single-player stays as it is.': 'Recompia 会用你的游戏文件生成合作程序。这最多可能需要一小时，并占用约 500 MB。单人模式保持不变。',
   'The last try failed: {error}': '上次尝试失败：{error}',
   'Update co-op': '更新合作模式',
+  'Mods in co-op': '合作模式中的模组',
+  'Mods that only change your visuals, sound or interface can work. Shared gameplay mods like Bigger Stacks require a server build that supports them and matching mod versions and settings. Unsupported mods like weather mods stay off. Your Solo settings stay the same.': '只改变你本地画面、声音或界面的模组可能可以使用。影响共同玩法的模组（如 Bigger Stacks）需要服务器版本提供支持，且模组版本和设置必须一致。天气模组等不受支持的模组会保持禁用。单人模式的设置不会改变。',
   'Set up co-op': '设置合作模式',
   'Stop the world server first.': '请先停止世界服务器。',
   'Max players must be between 1 and {max}': '最大玩家数必须在 1 到 {max} 之间',

@@ -85,14 +85,6 @@ pub fn run(dir: &Path, cfg: &Config, gentle: bool, cancel: &AtomicBool, emit: &m
         }
         settings::ensure_play_paths(dir, &chosen.exefs, &chosen.romfs, &chosen.romfs_base, &report_dump.aoc_dir)?;
         let save = Some(saveimport::locate(dir).0);
-        if host::native_game() {
-            let count = host::native_set_up_install(dir, options, cfg.quick_shaders, !cfg.loose_shaders, gentle, save, Some(&log), cancel, &mut |phase, done, total, message| {
-                report(progress(phase, done, total, message));
-            })?;
-            finished_build(dir, cfg, &tools)?;
-            return Ok(Some(format!("Setup finished: {count} shaders translated.")));
-        }
-
         log(&format!("game files: {}", dump::fwd(Path::new(&chosen.exefs))));
         let mut build = gamebuild::Job {
             game_dir: dir.to_path_buf(),
@@ -105,22 +97,41 @@ pub fn run(dir: &Path, cfg: &Config, gentle: bool, cancel: &AtomicBool, emit: &m
             options,
             save_dir: save,
         };
-        let job = shaders::Job {
-            game_dir: dir.to_path_buf(),
-            romfs: PathBuf::from(&chosen.romfs),
-            romfs_base: (!chosen.romfs_base.is_empty()).then(|| PathBuf::from(&chosen.romfs_base)),
-            main: build.exefs.join("main"),
-            jobs,
-            idle: gentle,
-            log: Some(log.clone()),
-            limit: 0,
-            compact: !cfg.loose_shaders,
+        let message = if host::native_game() {
+            let count = host::native_set_up_install(dir, options, cfg.quick_shaders, !cfg.loose_shaders, gentle, build.save_dir.clone(), Some(&log), cancel, &mut |phase, done, total, message| {
+                report(progress(phase, done, total, message));
+            })?;
+            format!("Setup finished: {count} shaders translated.")
+        } else {
+            let job = shaders::Job {
+                game_dir: dir.to_path_buf(),
+                romfs: PathBuf::from(&chosen.romfs),
+                romfs_base: (!chosen.romfs_base.is_empty()).then(|| PathBuf::from(&chosen.romfs_base)),
+                main: build.exefs.join("main"),
+                jobs,
+                idle: gentle,
+                log: Some(log.clone()),
+                limit: 0,
+                compact: !cfg.loose_shaders,
+            };
+            if !run_windows(&tools, cfg.quick_shaders, package_b, &build, &job, cancel, &mut report)? {
+                return Ok(None);
+            }
+            "Setup finished.".to_string()
         };
-        if !run_windows(&tools, cfg.quick_shaders, package_b, &mut build, &job, cancel, &mut report)? {
+        if cancel.load(Ordering::SeqCst) {
             return Ok(None);
         }
+        // last, so that nothing of singleplayer waits for co-op or fails with it
+        if package_b && gamebuild::has_coop(&tools) {
+            let tools = gamebuild::find_tools(&tools, &build.game_dir)?;
+            build.coop = true;
+            if !gamebuild::run_coop(&build, &tools, cancel, |t| report(progress(&format!("coop-{}", t.phase), t.done, t.total, t.message))) {
+                return Ok(None);
+            }
+        }
         finished_build(dir, cfg, &tools)?;
-        Ok(Some("Setup finished.".to_string()))
+        Ok(Some(message))
     })();
 
     let end = match result {
@@ -149,7 +160,7 @@ fn run_windows(
     tools_dir: &Path,
     quick: bool,
     package_b: bool,
-    build: &mut gamebuild::Job,
+    build: &gamebuild::Job,
     job: &shaders::Job,
     cancel: &AtomicBool,
     report: &mut dyn FnMut(Progress),
@@ -200,12 +211,6 @@ fn run_windows(
     report(progress("warmup", 0, 0, message));
     if shaders::prepare(&job.game_dir, tools_dir, cancel)?.is_none() {
         return Ok(false);
-    }
-    // last, so that nothing of singleplayer waits for co-op or fails with it
-    if package_b && gamebuild::has_coop(tools_dir) {
-        let tools = gamebuild::find_tools(tools_dir, &build.game_dir)?;
-        build.coop = true;
-        return Ok(gamebuild::run_coop(build, &tools, cancel, |t| report(progress(&format!("coop-{}", t.phase), t.done, t.total, t.message))));
     }
     Ok(true)
 }

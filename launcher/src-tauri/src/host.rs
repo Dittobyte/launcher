@@ -251,6 +251,8 @@ pub fn native_prepare(game_dir: &Path, gentle: bool) -> Result<Option<String>, S
 /// True while results.tsv holds no more rows than the romfs corpus Set up translated (no run-time block ever arrived) and Play
 /// has not retried the warm-up yet. A cache with no setup.json is not judged.
 pub fn native_needs_warm_up(game_dir: &Path) -> bool {
+    // A partial cache deliberately has fewer rows than the corpus even after the opening was collected.
+    if crate::shaders::quick::active(game_dir) { return false; }
     let blocks = crate::shaders::read_marker(game_dir).blocks;
     if blocks == 0 || crate::shaders::cache_dir(game_dir).join("warmup_tried").is_file() {
         return false;
@@ -433,6 +435,7 @@ pub fn native_setup_tools(game_dir: &Path) -> Result<SetupTools, String> {
 pub fn native_set_up_install(
     dir: &Path,
     options: crate::gamebuild::Options,
+    quick: bool,
     gentle: bool,
     save_dir: Option<PathBuf>,
     log: Option<&crate::shaders::LogFn>,
@@ -471,7 +474,7 @@ pub fn native_set_up_install(
             }
         }
     }
-    native_set_up(dir, cancel, gentle, log, progress)
+    native_set_up(dir, quick, cancel, gentle, log, progress)
 }
 
 /// Linux and macOS: the exefs the game build reads, `[fs] exefs` of the pkp.ini Set up wrote (relative to the game folder).
@@ -485,6 +488,7 @@ pub fn native_exefs(dir: &Path) -> PathBuf {
 /// (spirv_harness), then mark the cache complete. The game build is `native_set_up_install`'s step, before this one.
 pub fn native_set_up(
     game_dir: &Path,
+    quick: bool,
     cancel: &std::sync::atomic::AtomicBool,
     gentle: bool,
     log: Option<&crate::shaders::LogFn>,
@@ -533,6 +537,19 @@ pub fn native_set_up(
         .unwrap_or(0);
     if blocks == 0 {
         return Err("the corpus extractor found no shader blocks".into());
+    }
+
+    let exe = t.harness.with_file_name("spirv_harness");
+    if quick && exe.is_file() && !crate::shaders::is_complete(game_dir) && !crate::shaders::needs_retranslation(game_dir) {
+        use crate::shaders::{quick, Marker};
+        std::fs::copy(corpus.join("unique.tsv"), corpus.join("unique_all.tsv")).map_err(|e| e.to_string())?;
+        let marker = Marker { romfs: romfs.to_string_lossy().into_owned(), blocks, extracted: true, storage: "loose".into(), ..Default::default() };
+        let jobs = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, if gentle { 2 } else { 4 });
+        if !quick::seed(game_dir, &exe, marker, jobs, gentle, cancel, |p| progress(&p.phase, p.done, p.total, &p.message))? {
+            return Err("cancelled".into());
+        }
+        warm_up_run(game_dir, cancel, gentle, log, progress);
+        return Ok(quick::progress(game_dir).map_or(blocks, |v| v.0));
     }
 
     // A cache with translations already (a finished run, an earlier version's cache, one made before the marker was written) gets

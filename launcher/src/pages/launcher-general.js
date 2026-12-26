@@ -42,6 +42,8 @@ export function mountGeneral(host, ctx) {
         select('launcher-motion', [['full', t('On')], ['still', t('On, but backgrounds stay still')], ['off', t('Off')]], currentMotion(), { label: t('Animations') }),
         { detail: t('Choose still backgrounds if moving pictures make you feel unwell. Nothing moves while your system has animations switched off.') },
       )}
+      ${row(t('Quick Start (experimental)'), toggleSwitch('launcher-quick', false, { label: t('Quick Start (experimental)') }),
+        { detail: t('Play while the remaining shaders compile. New areas or effects may briefly stutter. Turn this off to finish setup before playing.') })}
       ${row(t('Minimise while playing'), toggleSwitch('launcher-minimize', false, { label: t('Minimise while playing') }))}
       ${row(t('Show on Discord while playing'), toggleSwitch('launcher-discord', false, { label: t('Show on Discord while playing') }))}
       ${row(
@@ -70,6 +72,7 @@ export function mountGeneral(host, ctx) {
   const minBtn = host.querySelector('#launcher-minimize');
   const discordBtn = host.querySelector('#launcher-discord');
   const notifyBtn = host.querySelector('#launcher-notify');
+  const quickBtn = host.querySelector('#launcher-quick');
   const modsAutoBtn = host.querySelector('#launcher-mods-auto');
   const shownHost = host.querySelector('#lg-shown-games');
   const updatesAlertsHost = host.querySelector('#lg-updates-alerts');
@@ -87,6 +90,10 @@ export function mountGeneral(host, ctx) {
     if (notifyBtn) {
       notifyBtn.setAttribute('aria-checked', cfg.notify_on_done !== false ? 'true' : 'false');
       notifyBtn.disabled = saving.has('notify_on_done');
+    }
+    if (quickBtn) {
+      quickBtn.setAttribute('aria-checked', cfg.quick_shaders ? 'true' : 'false');
+      quickBtn.disabled = saving.has('quick_shaders');
     }
     if (modsAutoBtn) {
       modsAutoBtn.setAttribute('aria-checked', cfg.mods_auto_update ? 'true' : 'false');
@@ -184,6 +191,7 @@ export function mountGeneral(host, ctx) {
         const updated = { ...fresh, [key]: next };
         await api.saveConfig({ config: updated });
         cfg = updated;
+        if (key === 'quick_shaders') await store.refresh();
         toast(t('Saved'), 'ok');
       } catch (e) {
         cfg = { ...cfg, [key]: prev };
@@ -225,6 +233,7 @@ export function mountGeneral(host, ctx) {
       if (sw.id === 'launcher-minimize') return void saveToggle('minimize_on_play', next);
       if (sw.id === 'launcher-discord') return void saveToggle('discord_presence', next);
       if (sw.id === 'launcher-notify') return void saveToggle('notify_on_done', next);
+      if (sw.id === 'launcher-quick') return void saveToggle('quick_shaders', next);
       if (sw.id === 'launcher-mods-auto') return void saveToggle('mods_auto_update', next);
     }
 

@@ -1,5 +1,7 @@
 // Launcher text in this language. The key is the English text the code passes to t(); {placeholders} stay as they are.
 export default {
+  'Quick Start (experimental)': 'Schnellstart (experimentell)',
+  'Play while the remaining shaders compile. New areas or effects may briefly stutter. Turn this off to finish setup before playing.': 'Spiele, während die übrigen Shader kompiliert werden. Neue Gebiete oder Effekte können kurz ruckeln. Schalte dies aus, um die Einrichtung vor dem Spielen abzuschließen.',
   'Global defaults': 'Globale Standardwerte',
   'Settings for': 'Einstellungen für',
   'Use global': 'Globalen Wert verwenden',

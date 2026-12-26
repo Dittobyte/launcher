@@ -17,6 +17,7 @@ const flow = {
   checkId: 0,              // newest check token; older answers are ignored
   loaded: false,           // saved dump_dir and config have been loaded at least once
   saved: '',               // config.dump_dir
+  quick: false,
   gentle: false,           // config.gentle_build
   optimize: false,         // config.optimized_build
   tune: false,             // config.tune_cpu
@@ -155,6 +156,7 @@ export async function loadSaved() {
   try {
     const cfg = await api.getConfig();
     flow.saved = cfg.dump_dir || '';
+    flow.quick = !!cfg.quick_shaders;
     flow.gentle = !!cfg.gentle_build;
     flow.optimize = !!cfg.optimized_build;
     flow.tune = !!cfg.tune_cpu;
@@ -319,6 +321,7 @@ export const pickPackage = () => pickWith(api.pickPackage, { start: null });
 export const pickDlc = () => pickWith(api.pickNsp);
 
 export function saveOption(key, on) {
+  if (key === 'quick_shaders') flow.quick = !!on;
   if (key === 'optimized_build') flow.optimize = !!on;
   if (key === 'tune_cpu') flow.tune = !!on;
   notify();
@@ -352,6 +355,7 @@ export function cancelChange() {
 }
 
 export async function runStartSetup({ coop = false } = {}) {
+  await savingConfig;
   const seenWarnings = !coop && flow.preflight && !flow.preflight.blocked
     ? [...flow.seenWarnings]
     : [];

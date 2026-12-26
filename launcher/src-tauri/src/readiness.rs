@@ -232,7 +232,7 @@ pub fn readiness(cfg: &Config, dir: &Path) -> Probe {
         if !dir.join(crate::settings::PKP_INI).is_file() {
             return refuse(Readiness::of("no_files", format!("pkp.ini was not found in {}. It needs [fs] exefs and [fs] romfs.", dump::fwd(dir))));
         }
-        if !crate::shaders::is_complete(dir) {
+        if !crate::shaders::quick::ready(dir, cfg.quick_shaders) {
             return setup("Press Set up to extract and translate the game's shaders.");
         }
         return Probe { readiness: Readiness::of("ready", ""), paths: None, dump: None };
@@ -265,7 +265,7 @@ pub fn readiness(cfg: &Config, dir: &Path) -> Probe {
         built: if builds_exe { gamebuild::built_state(dir, &tools_dir, cfg.build_options_for(dir)) } else { gamebuild::Built::Current },
         mod_plan_changed: gamebuild::mod_plan_changed(dir),
         needs_retranslation: shaders::needs_retranslation(dir),
-        shaders_complete: shaders::is_complete(dir),
+        shaders_complete: shaders::quick::ready(dir, cfg.quick_shaders),
         started: setup_started(dir),
         base_changed,
     });

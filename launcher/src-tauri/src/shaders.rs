@@ -19,6 +19,9 @@
 //! player makes it smaller (main.rs compact_shaders).
 //! Its only crate-local imports are host.rs (with download.rs) and shader_archive.rs, so `examples/shader_setup.rs` can build them alone.
 
+#[path = "quick_shaders.rs"]
+pub mod quick;
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
@@ -142,6 +145,8 @@ pub struct Marker {
     pub extracted: bool,
     pub blocks: usize,
     pub complete: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub quick: bool,
     /// TRANSLATOR_REV of the finished cache (0: before revisions were recorded)
     pub translator: u32,
     /// "compact" (shader archive) or "loose": decided once, when this cache's first setup starts (Job::compact), so a setup that stops
@@ -284,7 +289,7 @@ pub fn rows_missing(game_dir: &Path) -> Option<(usize, usize)> {
 /// Records a finished cache (the macOS setup translates it itself, outside shaders::run): `is_complete` then says so and
 /// Set up does not run again until the RomFS or the translator changes.
 pub fn mark_complete(game_dir: &Path, romfs: &str, blocks: usize) -> Result<(), String> {
-    let m = Marker { romfs: romfs.to_string(), extracted: true, blocks, complete: true, translator: TRANSLATOR_REV, storage: "loose".into() };
+    let m = Marker { romfs: romfs.to_string(), extracted: true, blocks, complete: true, quick: false, translator: TRANSLATOR_REV, storage: "loose".into() };
     write_marker(game_dir, &m)
 }
 
@@ -797,7 +802,7 @@ fn pack_threads(jobs: usize) -> usize {
 }
 
 /// The whole setup. `report` gets every progress change. Ok(true) = finished (or the limit reached), Ok(false) = cancelled.
-pub fn run(job: &Job, tools: &Tools, cancel: &AtomicBool, mut report: impl FnMut(Progress)) -> Result<bool, String> {
+pub fn run(job: &Job, tools: &Tools, cancel: &AtomicBool, quick: bool, mut report: impl FnMut(Progress)) -> Result<bool, String> {
     let cache = cache_dir(&job.game_dir);
     let corpus = cache.join("corpus");
     let mut stage = stage_dir(&job.game_dir);
@@ -817,6 +822,7 @@ pub fn run(job: &Job, tools: &Tools, cancel: &AtomicBool, mut report: impl FnMut
     if let Some(l) = &job.log {
         l(&format!("shader storage: {}", if compact { "compact (shader archive)" } else { "loose .spv files" }));
     }
+    marker.quick = false;
     marker.complete = false;
     write_marker(&job.game_dir, &marker)?;
     let extract_jobs = job.jobs.clamp(1, EXTRACT_JOBS).to_string();
@@ -893,6 +899,10 @@ pub fn run(job: &Job, tools: &Tools, cancel: &AtomicBool, mut report: impl FnMut
         if let Some(l) = &job.log {
             l(&format!("translator revision {} -> {}: {} shaders translated again", marker.translator, TRANSLATOR_REV, stale.len()));
         }
+    }
+    // The full path owns revision repairs. Its stale set overrides old rows that a fresh queue would count as done.
+    if quick && stale.is_empty() && job.limit == 0 && tools.harness.is_file() {
+        return quick::seed(&job.game_dir, &tools.harness, marker, job.jobs, job.idle, cancel, &mut report);
     }
     let mut todo: Vec<&String> = urows.iter().filter(|r| !done.contains(first_col(r))).collect();
     let limited = job.limit > 0 && todo.len() > job.limit;

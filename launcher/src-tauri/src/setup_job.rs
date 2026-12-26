@@ -102,6 +102,7 @@ pub struct SetupStatus {
     pub progress: shaders::Progress,
     /// setup.json says finished and the cache is there
     pub complete: bool,
+    pub shader_progress: Option<(usize, usize)>,
     /// an earlier setup started (Set up continues it)
     pub started: bool,
     /// pkp.exe is from an older release whose game code this one changes: Set up rebuilds it
@@ -123,12 +124,14 @@ pub fn setup_status(app: AppHandle, state: SetupArg) -> SetupStatus {
         (if running { act.last_change_ms } else { None }, cpu)
     };
     let tools_dir = exe_dir().join("tools");
-    let options = load_config(&app).build_options();
+    let cfg = load_config(&app);
+    let options = cfg.build_options();
     let state = if gamebuild::is_package_b(&tools_dir) { gamebuild::built_state(&dir, &tools_dir, options) } else { gamebuild::Built::Current };
     let started = setup_started(&dir);
     SetupStatus {
         progress,
-        complete: state == gamebuild::Built::Current && shaders::is_complete(&dir),
+        shader_progress: shaders::quick::progress(&dir),
+        complete: state == gamebuild::Built::Current && shaders::quick::ready(&dir, cfg.quick_shaders),
         started,
         rebuild: matches!(state, gamebuild::Built::Stale | gamebuild::Built::Relink),
         last_change_ms,

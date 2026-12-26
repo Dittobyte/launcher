@@ -153,6 +153,9 @@ impl Worker {
         // the package's own build for this platform, run as it is: spirv_harness.exe on Windows, the native apphost elsewhere
         let mut cmd = crate::host::command(exe);
         cmd.arg("--serve").arg("--out").arg(stage).args(["--jobs", &jobs.to_string(), "--no-val"]);
+        if cfg!(target_os = "macos") {
+            cmd.args(["--host", crate::host::harness_host()]);
+        }
         gc_env(&mut cmd, jobs, mode);
         crate::shaders::quiet(&mut cmd, idle);
         let name = exe.to_string_lossy().to_string();
@@ -339,7 +342,7 @@ fn native_command(dll: &Path, input: &Path, stage: &Path, settings: resources::S
 
 /// Batch catches per-block exceptions and still exits 0. An OOM recorded in results.tsv must take the same retry/failure
 /// path as a process-level OOM, rather than letting native setup mark a memory-starved batch complete.
-fn check_native_results(stage: &Path) -> Result<(), Failure> {
+pub(crate) fn check_native_results(stage: &Path) -> Result<(), Failure> {
     use std::io::BufRead;
     let invalid = |message: String| Failure { message, reported: true, memory: false };
     let read_error = |e: std::io::Error| invalid(format!("Cannot read shader translation results: {}", e));

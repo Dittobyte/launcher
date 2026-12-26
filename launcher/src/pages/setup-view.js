@@ -357,6 +357,7 @@ export function mountSetupView(host, ctx, opts = {}) {
     // Patch build option switches in place
     for (const [id, on] of [
       ['setup-opt-small', flow.small],
+      ['setup-opt-quick', flow.quick],
       ['setup-opt-gentle', flow.gentle],
       ['setup-opt-optimize', flow.optimize],
       ['setup-opt-tune', flow.tune],
@@ -647,6 +648,7 @@ export function mountSetupView(host, ctx, opts = {}) {
       const next = optBtn.getAttribute('aria-checked') !== 'true';
       switch (optBtn.dataset.setupOpt) {
         case 'small': saveSmall(next); return;
+        case 'quick': saveOption('quick_shaders', next); return;
         case 'gentle': saveGentle(next); return;
         case 'optimize': saveOption('optimized_build', next); return;
         case 'tune': saveOption('tune_cpu', next); return;

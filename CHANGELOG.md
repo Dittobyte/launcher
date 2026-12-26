@@ -5,7 +5,7 @@ What players notice, newest first. A release's notes are its section here (`.git
 ## 1.0.0
 
 ### The launcher updates itself
-- **A version of its own.** The launcher no longer waits for a new Recompia. It looks for its own update at every start and every 5 minutes, and **Update launcher** appears at the top of every page. Games are still looked for every 30 minutes.
+- **A version of its own.** The launcher no longer waits for a new Recompia. It looks for its own update at every start and every 5 minutes, and the update icon at the top of every page shows a dot when there is one. Games are still looked for every 30 minutes.
 - Updating the launcher takes seconds: no game is built again, and saves, settings and shaders are not touched.
 - Updating Recompia, or going back to an older version of it, leaves the launcher as it is. **Launcher settings** shows the launcher's version, Recompia's **Versions** page shows Recompia's.
 

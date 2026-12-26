@@ -10,4 +10,4 @@ notes=$(awk -v v="$version" '
   inside { print }
 ' CHANGELOG.md)
 [ -n "$(printf '%s' "$notes" | tr -d '[:space:]')" ] || { echo "::error::CHANGELOG.md has no section '## $version'" >&2; exit 1; }
-printf '%s\n\n---\n\nAn installed launcher updates itself: press **Update launcher** at the top. New here? Download [Recompia](https://github.com/Dittobyte/Recompia/releases/latest), which comes with the launcher.\n' "$notes"
+printf '%s\n\n---\n\nAn installed launcher updates itself: press the update icon at the top, then **Update**. New here? Download [Recompia](https://github.com/Dittobyte/Recompia/releases/latest), which comes with the launcher.\n' "$notes"

@@ -8,7 +8,7 @@ An install holds two products, each with its own version, its own releases and i
 | Package | `Dittobyte-Launcher-<version>-<platform>` | `Recompia-<version>-<platform>` |
 | Version | in the program (`tauri.conf.json`, stamped by the release) | `tools/build/version.txt`, else the first entry of `CHANGELOG.txt` (`recompia_version.rs`) |
 | Looked for | at start, then every 5 minutes | at start, then every 30 minutes, with Zonith and Crest |
-| Offered | **Update launcher** at the top of every page, and Launcher settings | Recompia's **Update**, and its **Versions** page |
+| Offered | A pip on the update icon at the top of every page; it opens Launcher settings, with **Update** | Recompia's **Update**, and its **Versions** page |
 | Channels | one | Stable and Experimental |
 | Its files | the launcher, its old-name starter, `tools/pokohex/`, `licenses/launcher/` | everything else |
 

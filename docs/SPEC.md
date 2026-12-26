@@ -75,7 +75,7 @@ and returns to where the player came from.
 | Today | Commands (`api.js`) | New place |
 |---|---|---|
 | Home, Play, status, crash card | `getOverview launcherState play gameStatus openGameFile` | bar + Overview; a crash is a block at the top of Overview |
-| The launcher's own update ([UPDATES.md](UPDATES.md)) | `launcherCheckStatus checkLauncherUpdate installLauncherUpdate` | **Update launcher** in the top bar of every page; Launcher settings > General |
+| The launcher's own update ([UPDATES.md](UPDATES.md)) | `launcherCheckStatus checkLauncherUpdate installLauncherUpdate` | The update icon in the top bar of every page, with a pip when there is one; it opens Launcher settings > General |
 | Recompia's update, channel, versions, builds, notes | `getReleases listBuilds installUpdate installVersion cancelUpdate` | Update in the bar; `What changed` on Overview; sub-page **Versions** (from At a glance > Version) |
 | Set up, game files, DLC, preflight | `pickFolder pickPackage pickNsp validateDump saveDump savedGameBuild importPackage importDlc cancelUnpack startSetup setupStatus cancelSetup preflight` | Overview while the game is not ready; later Settings > Files |
 | Co-op worlds, server, backups | `worldServer* coopSetup` | Recompia in Co-op mode: Overview > Worlds, then a sub-page per world |

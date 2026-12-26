@@ -382,6 +382,20 @@ assert.ok(findBtn, 'top bar has Find button');
 assert.ok(actBtn, 'top bar has Activity button');
 assert.equal(actDot.hidden, true, 'Activity mark hidden when idle and nothing unseen');
 
+// ---- 1b. The launcher's own update: an icon with a mark, which opens its row and installs nothing itself ----
+const ownBtn = topbarHost.querySelector('#topbar-launcher');
+const ownDot = topbarHost.querySelector('#topbar-launcher-dot');
+assert.equal(ownDot.hidden, true, 'no mark while the launcher is up to date');
+topbar.update({ ...store.state, launcherCheck: { update: { tag: 'v9.0.0' } } }, router.route);
+assert.equal(ownDot.hidden, false, 'a launcher update shows the mark');
+assert.ok(ownBtn.getAttribute('aria-label').includes('9.0.0'), 'the icon says which version');
+topbar.update(store.state, router.route);
+const before = { ...router.route };
+ownBtn.click();
+assert.equal(router.route.view, 'launcher', 'the icon opens Launcher settings');
+assert.equal(router.route.launcherSection, 'general');
+router.openGame(before.gameId ?? 'recompia');
+
 // ---- 2. Find anything: open, search Recompia setting, keyboard nav & Enter ----
 findBtn.focus();
 findBtn.click();

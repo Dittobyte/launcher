@@ -93,7 +93,7 @@ export const SETTINGS_PLACES = {
     'cloud_islands', 'cloud_islands_note',
     'steam_note', 'steam_launcher', 'steam_game', 'steam_running',
     'version', 'licence', 'built_with', 'repo', 'command_line', 'licences', 'privacy',
-    'community', 'zonith_art_credit', 'crest_art_credit', 'bug', 'legal',
+    'community', 'zonith_art_credit', 'crest_art_credit', 'ceus_art_credit', 'bug', 'legal',
   ],
   pictures: [
     'griddb_note', 'look_art', 'griddb_key',

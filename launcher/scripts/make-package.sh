@@ -8,10 +8,10 @@
 #
 #   platform   windows-x64, linux-x86_64, linux-aarch64 or macos-aarch64: the file name's end (release_names.rs Suffixes)
 #   in dir     the platform's build: recompia.exe and recompia-stub.exe, Recompia.AppImage and appimage-notices/ (appimage-notices.sh),
-#              or Recompia; and pokohex/ (build-pokohex.sh --extractor)
+#              or Recompia
 #
 # Makes <out dir>/Dittobyte-Launcher-<version>-<platform>.zip (.tar.gz for Linux) with one folder, Dittobyte-Launcher-<version>/:
-# the launcher, the starter under its old name (stub/), tools/pokohex/ and licenses/launcher/.
+# the launcher, the starter under its old name (stub/) and licenses/launcher/.
 set -eu
 usage="usage: make-package.sh <platform> <version> <in dir> <THIRD_PARTY_CRATES.txt> <out dir>"
 platform=${1:?$usage}; version=${2:?$usage}; crates=${4:?$usage}
@@ -23,25 +23,21 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 pkg="$stage/$name"
 licenses="$pkg/licenses/launcher"
-mkdir -p "$pkg/tools" "$licenses"
+mkdir -p "$licenses"
 [ -s "$crates" ] || { echo "no crate notices at $crates (cargo about generate, see release.yml)" >&2; exit 1; }
 
-cp -R "$in/pokohex" "$pkg/tools/pokohex"
 case "$platform" in
     windows-x64)
         install -m 644 "$in/recompia.exe" "$pkg/Recompia.exe"
-        install -m 644 "$in/recompia-stub.exe" "$pkg/PokopiaLauncher.exe"
-        [ -f "$pkg/tools/pokohex/pokohex-extract.exe" ] || { echo "no pokohex-extract.exe in $in/pokohex" >&2; exit 1; } ;;
+        install -m 644 "$in/recompia-stub.exe" "$pkg/PokopiaLauncher.exe" ;;
     linux-x86_64|linux-aarch64)
         install -m 755 "$in/Recompia.AppImage" "$pkg/Recompia.AppImage"
         install -m 755 "$launcher/stub/old-name.sh" "$pkg/PokopiaLauncher.AppImage"
-        chmod 755 "$pkg/tools/pokohex/pokohex-extract"
         [ -f "$in/appimage-notices/SOURCES.txt" ] || { echo "no AppImage library notices in $in (appimage-notices.sh)" >&2; exit 1; }
         cp -R "$in/appimage-notices" "$licenses/appimage" ;;
     macos-aarch64)
         install -m 755 "$in/Recompia" "$pkg/Recompia"
-        install -m 755 "$launcher/stub/old-name.sh" "$pkg/PokopiaLauncher"
-        chmod 755 "$pkg/tools/pokohex/pokohex-extract" ;;
+        install -m 755 "$launcher/stub/old-name.sh" "$pkg/PokopiaLauncher" ;;
     *) echo "unknown platform $platform" >&2; exit 1 ;;
 esac
 
@@ -53,7 +49,7 @@ cp "$launcher/../LICENSE" "$licenses/LICENSE.txt"
 cp "$crates" "$licenses/THIRD_PARTY_CRATES.txt"
 
 # an update skips a file that is not the launcher's, so one in here would silently never arrive
-stray=$(cd "$pkg" && find . -type f ! -path './tools/pokohex/*' ! -path './licenses/launcher/*' ! -name 'Recompia*' ! -name 'PokopiaLauncher*')
+stray=$(cd "$pkg" && find . -type f ! -path './licenses/launcher/*' ! -name 'Recompia*' ! -name 'PokopiaLauncher*')
 [ -z "$stray" ] || { echo "not a launcher file: $stray" >&2; exit 1; }
 
 case "$platform" in

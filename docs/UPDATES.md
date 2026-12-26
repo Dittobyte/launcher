@@ -10,12 +10,15 @@ An install holds two products, each with its own version, its own releases and i
 | Looked for | at start, then every 5 minutes | at start, then every 30 minutes, with Zonith and Crest |
 | Offered | A pip on the update icon at the top of every page; it opens Launcher settings, with **Update** | Recompia's **Update**, and its **Versions** page |
 | Channels | one | Stable and Experimental |
-| Its files | the launcher, its old-name starter, `tools/pokohex/`, `licenses/launcher/` | everything else |
+| Its files | the launcher, its old-name starter, `licenses/launcher/` | everything else |
 
 - **Neither touches the other's files.** Recompia's package carries the newest launcher so that one download is a whole install, but an
   update of Recompia, or a step back to an older one, passes the launcher's files over (`release_names.rs is_launchers`,
   `update_apply.rs`).
 - **One press, never by itself.** An update is offered and the player starts it. One update runs at a time, whichever product it is.
+- **The save editor is the exception.** Pokopia Editor is not one of the two products: once the player opened it for the first time, the
+  launcher installs its newer releases without asking (`editor_cmds.rs`), with the check of the games and before it opens, never while it
+  is open.
 - **The checks.** `schedule.rs` decides when (no clock, tested), `update_schedule.rs` runs them, `update_check.rs` asks GitHub with the ETag
   of the last answer, so an unchanged answer costs nothing. A failed check waits longer each time; the last failure is shown with
   **Try again**. After sleep or when the window comes back to the front, an old answer is asked for again.

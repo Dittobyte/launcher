@@ -14,13 +14,10 @@ Pages: Instrument Sans, Nunito, Fredoka, Baloo 2 and Outfit (OFL 1.1), Lucide (I
   @tauri-apps/api (MIT or Apache-2.0).
 Mods: the Modtopia core (MIT).
 Code adapted from pokopia-native (MIT).
-Save editor: PokoHex (GPL-3.0) and BCnEncoder.Net (MIT or Unlicense; the data tool pokohex-extract).
+The layout of the game's save, for the count of creatures at home: PokoHex (GPL-3.0).
 Linux: the libraries inside the AppImage, under the LGPL-2.0, LGPL-2.1, LGPL-3.0 and GPL-2.0 (LICENSE.AppImage-libraries.*.txt) and
   the other licences in appimage/copyright/.
 
 Source code
   The launcher: the release tag in https://github.com/Dittobyte/launcher.
-  PokoHex: PokoHex-source-<commit>.tar.gz on the same release: its source at the commit the save editor is built from, with
-    launcher.patch (the changes made to it) and build-pokohex.sh, the script that applies them and builds the editor and
-    pokohex-extract.
   AppImage libraries: the Ubuntu source packages named in appimage/SOURCES.txt, and on request as that file states.

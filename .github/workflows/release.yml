@@ -29,7 +29,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.v.outputs.version }}
-      pokohex_source: ${{ steps.v.outputs.pokohex_source }}
     env:
       ASKED: ${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
@@ -39,7 +38,6 @@ jobs:
       - name: Version
         id: v
         run: |
-          echo "pokohex_source=PokoHex-source-$(tr -d ' \r\n' < launcher/pokohex/PIN | cut -c1-12).tar.gz" >> "$GITHUB_OUTPUT"
           if [ -z "$ASKED" ]; then echo "version=0.0.0" >> "$GITHUB_OUTPUT"; exit 0; fi
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::a version is published from main only (this run: $GITHUB_REF)"; exit 1; }
           printf '%s' "$ASKED" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' > /dev/null || { echo "::error::'$ASKED' is not <x.y.z>"; exit 1; }
@@ -69,10 +67,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: windows-x64, runner: windows-2025, rid: win-x64 }
-          - { platform: linux-x86_64, runner: ubuntu-22.04, rid: linux-x64 }
-          - { platform: linux-aarch64, runner: ubuntu-22.04-arm, rid: linux-arm64 }
-          - { platform: macos-aarch64, runner: macos-latest, rid: osx-arm64 }
+          - { platform: windows-x64, runner: windows-2025 }
+          - { platform: linux-x86_64, runner: ubuntu-22.04 }
+          - { platform: linux-aarch64, runner: ubuntu-22.04-arm }
+          - { platform: macos-aarch64, runner: macos-latest }
     name: build (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -102,13 +100,7 @@ jobs:
           cache: npm
           cache-dependency-path: launcher/package-lock.json
 
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-
-      # the editor goes into the launcher's pages, so before the launcher is built; its data tool goes into the package
-      - name: Save editor (PokoHex)
-        run: sh launcher/scripts/build-pokohex.sh --extractor ${{ matrix.rid }} out/pokohex
+      - run: mkdir -p out
 
       - name: Version in the files
         if: inputs.version != ''
@@ -191,8 +183,7 @@ jobs:
           compression-level: 1
           retention-days: 3
 
-  # What every package carries besides the build: the licence texts of the Rust crates, and beside the packages the source of the
-  # GPL save editor at the commit it was built from.
+  # What every package carries besides the build: the licence texts of the Rust crates.
   notices:
     needs: version
     runs-on: ubuntu-24.04
@@ -207,17 +198,6 @@ jobs:
           cargo about generate --locked -c launcher/about.toml --manifest-path launcher/src-tauri/Cargo.toml \
               launcher/about.hbs -o out/THIRD_PARTY_CRATES.txt
           test -s out/THIRD_PARTY_CRATES.txt
-
-      - name: Source of the save editor
-        env:
-          ARCHIVE: ${{ needs.version.outputs.pokohex_source }}
-        run: |
-          top="${ARCHIVE%.tar.gz}"
-          mkdir -p "stage/$top/PokoHex"
-          git -c core.autocrlf=false clone -q https://github.com/berichan/PokoHex src
-          git -C src archive --format=tar "$(tr -d ' \r\n' < launcher/pokohex/PIN)" | tar -x -C "stage/$top/PokoHex"
-          cp launcher/pokohex/PIN launcher/pokohex/launcher.patch launcher/scripts/build-pokohex.sh "stage/$top/"
-          tar -C stage -czf "out/$ARCHIVE" "$top"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -242,7 +222,6 @@ jobs:
           for p in windows-x64 linux-x86_64 linux-aarch64 macos-aarch64; do
             sh launcher/scripts/make-package.sh "$p" "$VERSION" "in/build-$p" in/notices/THIRD_PARTY_CRATES.txt rel
           done
-          cp in/notices/PokoHex-source-*.tar.gz rel/
           # "<hex> *<name>": the line format update.rs reads (sum_for)
           (cd rel && sha256sum -b -- * > ../SHA256SUMS.txt) && mv SHA256SUMS.txt rel/
           cat rel/SHA256SUMS.txt

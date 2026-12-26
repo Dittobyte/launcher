@@ -24,6 +24,8 @@ mod dlss_cmds;
 mod download;
 mod dump;
 mod dump_cmds;
+mod editor_app;
+mod editor_cmds;
 mod error;
 mod events;
 mod exe_icon;
@@ -104,9 +106,6 @@ mod repair_cmds;
 mod rollback;
 mod runtime_api;
 mod savebackup;
-mod saveedit;
-mod saveedit_cmds;
-mod saveedit_data;
 mod saveimport;
 mod saves;
 mod settings;
@@ -182,8 +181,6 @@ fn main() {
     states::install(tauri::Builder::default().plugin(tauri_plugin_dialog::init()))
         // a swap cut off by closing the window would have to wait for the next start to be undone
         .on_window_event(window::on_event)
-        // the save editor's game data (saveedit_data.rs), read only, from the game folder's pokohex_data
-        .register_uri_scheme_protocol(saveedit_data::PROTOCOL, |ctx, request| saveedit_data::respond(&game_dir(ctx.app_handle()), &request))
         // the themes (themes.rs): their pictures, read only, from the player's themes folder or the community packs' folder
         .register_uri_scheme_protocol(themes::PROTOCOL, |_, request| themes::respond(&request))
         .register_uri_scheme_protocol(griddb::PROTOCOL, |_, request| griddb::respond(&request))
@@ -212,6 +209,7 @@ fn main() {
                     let (root, game) = (exe_dir(), game_dir(&handle));
                     update::clean_start(&root, &update::old_files(&launcher, &game));
                     rename_migrate::on_start(&handle, &launcher);
+                    editor_app::remove_previous_editor(&root, &game);
                     st.set_cleaning(false);
                     branding::on_start(&load_config(&handle));
                 });
@@ -304,10 +302,9 @@ fn main() {
             backup_cmds::backup_now,
             backup_cmds::backup_restore,
             backup_cmds::open_backup_dir,
-            saveedit_cmds::save_edit_read,
-            saveedit_cmds::save_edit_write,
-            saveedit_cmds::save_edit_data_ready,
-            saveedit_cmds::save_edit_prepare,
+            editor_cmds::editor_status,
+            editor_cmds::editor_open,
+            editor_cmds::editor_cancel,
             branding_cmds::apply_branding,
             themes_cmds::list_themes,
             griddb_cmds::griddb_hero,

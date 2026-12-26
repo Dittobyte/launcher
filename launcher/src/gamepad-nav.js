@@ -9,7 +9,7 @@
 // old value. It works beside touch and the mouse: the focus ring only shows while a pad is being used. The logic that needs no
 // page is in gamepad-nav-model.js.
 //
-// A frame of the launcher's own (same origin) marked data-pad-frame, such as the Save Editor's, is navigated like the page: moving onto it
+// A frame of the launcher's own (same origin) marked data-pad-frame is navigated like the page: moving onto it
 // goes to its first control, the pad then moves among its controls, past its edge on to the launcher's, and B steps out of it to the
 // page's entry in the sidebar (B never leaves a page from inside a frame, which may hold unsaved work).
 import { BTN, readPad, newlyDown, repeatStep, pickNext, cycle, nativePad, padFamily, padLabel } from './gamepad-nav-model.js';

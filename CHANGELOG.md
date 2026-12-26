@@ -2,6 +2,14 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.1.0
+
+### New save editor
+- **Save Editor** now opens [Pokopia Editor](https://github.com/cycalo/Pokopia-Editor) by cycalo, which supports Recompia and game version 3.0.0: bag, residents, moves, wardrobe, collection, quests and your islands in 2D and 3D. It replaces PokoHex, which is no longer updated.
+- It is downloaded from GitHub the first time you open it (45 to 85 MB) and updates by itself after that.
+- It opens in its own window with the save of the profile you play. A backup is made first, under **Saves > Backups**. Close the editor before you press Play.
+- Not available on Linux on ARM: the editor has no version for it.
+
 ## Unreleased
 
 - Missed the Chansey Plant giveaway? Recompia has reopened `P0K0P1AGARDENS` indefinitely. At a PC, choose **Get Items > Mystery Gifts > Get with Code/Password** to claim one Chansey Plant per save.

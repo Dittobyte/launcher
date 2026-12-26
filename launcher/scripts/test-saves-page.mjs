@@ -2,7 +2,6 @@
 // Run: node scripts/test-saves-page.mjs   (from launcher/)
 import { register } from 'node:module';
 import { webcrypto } from 'node:crypto';
-import vm from 'node:vm';
 
 const LOADER_SRC = `
 const ASSET_RE = /\\.(css|png|webp|svg|jpe?g|gif|ico|woff2?)(\\?.*)?$/i;
@@ -450,13 +449,12 @@ check(model.backupDetailText({ count: 2, bytes: 17825792, last: { created: '2026
 check(model.backupEntryMeta({ kind: 'before-edit', bytes: 1048576, profile: 'Player' }) === 'Before a save edit · 1.0 MB · Player', 'backupEntryMeta');
 check(model.profileDetailLine({ id: 'default', name: 'Player' }, 'default', { default: 13104 }) === 'Playing · Play time: 3 h 38 min', 'profileDetailLine active');
 check(model.profileDetailLine({ id: 'p1', name: 'Guest' }, 'default', {}) === '', 'profileDetailLine inactive no playtime');
-check(model.isPokoHexHtml('<title>PokoHex</title><script src="_framework/blazor.webassembly.js"></script>'), 'isPokoHexHtml real');
-check(!model.isPokoHexHtml('<title>Dittobyte</title><div id="app"></div>'), 'isPokoHexHtml rejects SPA fallback');
-check(model.parseEditorFrameState({ dirtyFlag: null, statusText: 'Unsaved changes', writeDisabled: false, busy: false }).dirty === true, 'parseEditorFrameState dirty via status');
-check(model.parseEditorFrameState({ dirtyFlag: null, statusText: 'Ungespeicherte Änderungen', writeDisabled: false, busy: false }).dirty === true, 'parseEditorFrameState dirty DE');
-check(model.parseEditorFrameState({ dirtyFlag: true, statusText: 'No pending changes', writeDisabled: false, busy: false }).dirty === true, 'parseEditorFrameState dirtyFlag wins');
-check(model.parseEditorFrameState({ dirtyFlag: false, statusText: 'No pending changes', writeDisabled: false, busy: false }).loaded === true, 'parseEditorFrameState loaded clean');
-check(model.preparePercent({ done: 50, total: 200 }) === 25 && model.preparePercent(null) === null, 'preparePercent');
+check(model.editorView({}).kind === 'loading', 'editorView loading');
+check(model.editorView({ status: { supported: false } }).kind === 'unsupported', 'editorView unsupported');
+check(model.editorView({ status: { supported: true }, job: { state: 'download', pct: 45.2 } }).pct === 45, 'editorView download');
+check(model.editorView({ status: { supported: true, installed: 'v1' }, open: true }).kind === 'open', 'editorView open');
+check(model.editorView({ status: { supported: true, installed: null } }).download === true, 'editorView ready to download');
+check(model.editorView({ status: { supported: true, installed: 'v1' }, gameBusy: true }).disabled === true, 'editorView waits for the game');
 const testSrc = makeSource({ pkp: { 'fs.save_dir': 'save', 'backup.interval_minutes': '5', 'backup.keep': '20' }, controls: {}, controls_exists: true }, {});
 check(model.saveSettingsValues(testSrc).backup_minutes === '5' && model.saveSettingsValues(testSrc).backup_keep === '20', 'saveSettingsValues timed');
 const defaultSrc = makeSource({ pkp: { 'fs.save_dir': 'save' }, controls: {}, controls_exists: true }, {});
@@ -477,13 +475,9 @@ check(model.saveDirWarning({ path: 'D:/Empty', exists: true, has_save: false })?
 
 // ---- 2. Mock Tauri IPC + trace command order ----
 const { mockIPC } = await import('@tauri-apps/api/mocks');
-const { listen } = await import('@tauri-apps/api/event');
 const calls = [];
-let mockReady = false;
-let prepareShouldFail = false;
-let mockSaveFingerprint = 'fp-v1';
-let mockSaveChangedOnDisk = false;
-const editorDirtyEvents = [];
+let mockEditor = { supported: true, installed: null, open: false, job: null };
+let editorOpens = async () => true;
 let mockProfiles = { active: 'default', profiles: [{ id: 'default', name: 'Player', uid: '', nickname: 'Player', net_uid: '' }] };
 let mockPlayTimes = { default: 13104 };
 let mockPkp = { 'fs.save_dir': '', 'backup.keep': '10' };
@@ -547,18 +541,10 @@ mockIPC((cmd, args) => {
     case 'save_sources': return [{ label: 'Eden', path: 'C:/Eden/save/0000' }];
     case 'import_save': return { source: args.source, files: 12, backup: 'C:/Games/Recompia/save.before-1', target: 'C:/Games/Recompia/save' };
     case 'pick_folder': return 'D:/Picked/Save';
-    case 'save_edit_data_ready': return mockReady;
-    case 'save_edit_prepare':
-      if (prepareShouldFail) throw 'Missing tools/pokohex';
-      mockReady = true;
-      return null;
-    case 'save_edit_read': return { files: [{ path: 'G00/CMNDAT.BIN', data: 'AA==' }], bags: [], fingerprint: mockSaveFingerprint };
-    case 'save_edit_write':
-      if (mockSaveChangedOnDisk || (args.fingerprint && args.fingerprint !== mockSaveFingerprint)) {
-        throw { code: 'save_changed', message: 'The save on disk changed since you opened it in the editor. Nothing was written. Reload the save to edit the latest version.' };
-      }
-      mockSaveFingerprint = 'fp-v2';
-      return { files: args.files.length, safety: null, fingerprint: mockSaveFingerprint };
+    case 'editor_status': return structuredClone(mockEditor);
+    case 'editor_open': return editorOpens();
+    case 'editor_cancel': return null;
+    case 'open_link': return null;
     case 'world_server_worlds': return structuredClone(mockWorlds);
     case 'world_server_open_dir': return null;
     case 'saved_game_build': return '';
@@ -566,10 +552,6 @@ mockIPC((cmd, args) => {
     default: return null;
   }
 }, { shouldMockEvents: true });
-
-await listen('editor-dirty', (ev) => {
-  editorDirtyEvents.push(Boolean(ev.payload?.dirty));
-});
 
 const { store } = await import('../src/store.js');
 const savesPage = await import('../src/pages/recompia-saves.js');
@@ -798,180 +780,60 @@ function openDialogs() {
   host.remove();
 }
 
-// ---- 5. Recompia Save Editor: built without editor, prepare + retry, dirty & leave guard ----
+// ---- 5. Recompia Save Editor: download, open, errors, game running, no build for this system ----
 {
-  // 5a. Built without editor (SPA fallback HTML)
-  globalThis.fetch = async () => ({ ok: true, text: async () => '<html><title>Dittobyte</title><div id="app"></div></html>' });
-  const host = fakeDocument.createElement('div');
-  fakeDocument.body.appendChild(host);
-  const dispose = await editorPage.render(host, { on: () => () => {}, beforeLeave: () => () => {} });
-  check(host.textContent.includes('built without the save editor'), 'Built without editor message shown when SPA fallback returned');
-  dispose();
-  host.remove();
+  const open = async () => {
+    const host = fakeDocument.createElement('div');
+    fakeDocument.body.appendChild(host);
+    const subs = [];
+    const off = store.subscribe((s, why) => subs.forEach((fn) => fn(s, why)));
+    const dispose = await editorPage.render(host, { on: (fn) => subs.push(fn) });
+    await tick();
+    return { host, close: () => { dispose(); off(); host.remove(); } };
+  };
 
-  // 5b. Bundled + first preparation failure + Try again -> succeeds and mounts frame
-  globalThis.fetch = async () => ({ ok: true, text: async () => '<html><title>PokoHex</title><script src="_framework/blazor.webassembly.js"></script></html>' });
-  mockReady = false;
-  prepareShouldFail = true;
-  const host2 = fakeDocument.createElement('div');
-  fakeDocument.body.appendChild(host2);
-  let guardFn = null;
-  let playGuardFn = null;
-  const dispose2 = await editorPage.render(host2, {
-    get state() { return store.state; },
-    on: () => () => {},
-    beforeLeave: (fn) => { guardFn = fn; return () => {}; },
-    beforePlay: (fn) => { playGuardFn = fn; return () => {}; },
-  });
-  await tick();
-  check(host2.textContent.includes('Missing tools/pokohex') && !!host2.querySelector('#saveedit-retry'), 'Prepare error shows error and Try again button');
+  const first = await open();
+  const btn = () => first.host.querySelector('#ed-open');
+  check(first.host.querySelector('#ed-title').textContent === 'Edit save: Player', 'The title names the active profile');
+  check(btn().textContent.includes('Download and open'), 'An editor that is not installed is offered as a download');
 
-  prepareShouldFail = false;
-  host2.querySelector('#saveedit-retry').click();
+  // the download shows while editor_open runs, and Cancel stops it
+  let finish;
+  editorOpens = () => new Promise((r) => { finish = r; });
+  btn().click();
   await tick();
-  const iframe = host2.querySelector('iframe.ed-frame');
-  check(!!iframe && iframe.hasAttribute('data-pad-frame'), 'Retry prepare mounts PokoHex iframe with data-pad-frame');
-  check(typeof window.pokohexHost?.read === 'function' && typeof window.pokohexHost?.write === 'function', 'window.pokohexHost bridge installed');
+  check(btn().disabled, 'A second click waits for the first');
+  store.patch({ editorJob: { state: 'download', pct: 45 } }, 'editor');
+  check(first.host.querySelector('#ed-download').textContent.includes('45%'), 'The download shows its share');
+  first.host.querySelector('#ed-cancel').click();
+  await tick();
+  check(calls.some((c) => c.cmd === 'editor_cancel'), 'Cancel stops the download');
 
-  // Simulate PokoHex iframe document + cross-realm pokohex.setDirty/confirm + host read/write
-  const frameDoc = new FakeElement('html');
-  frameDoc.head = new FakeElement('head');
-  frameDoc.body = new FakeElement('body');
-  frameDoc.documentElement = frameDoc;
-  frameDoc.appendChild(frameDoc.head);
-  frameDoc.appendChild(frameDoc.body);
-  frameDoc.getElementById = (id) => frameDoc.querySelector(`#${id}`);
-  frameDoc.createElement = (tag) => new FakeElement(tag);
-  frameDoc.body.innerHTML = `<main class="application" aria-busy="false">
-    <div class="menubar"><button class="host-button">Load</button><button class="host-button">Write</button></div>
-    <footer class="statusbar"><span>Loaded</span><span>No pending changes</span></footer>
-  </main>`;
-  let nativeConfirmCalled = false;
-  const frameWin = vm.runInNewContext(`({
-    Function,
-    Boolean,
-    pokohex: {
-      dirty: false,
-      setDirty(value) { this.dirty = value; },
-    },
-    confirm() { onNativeConfirm(); return false; },
-  })`, { onNativeConfirm: () => { nativeConfirmCalled = true; } });
-  const origSetDirty = frameWin.pokohex.setDirty;
-  const origConfirm = frameWin.confirm;
-  iframe.contentDocument = frameDoc;
-  iframe.contentWindow = frameWin;
-  iframe.dispatchEvent(new FakeEvent('load'));
+  mockEditor = { supported: true, installed: 'v1.15.0', open: true, job: null };
+  finish(true);
   await tick();
+  check(!!first.host.querySelector('#ed-running') && !btn(), 'While the editor is open the page says so and offers no second one');
 
-  check(!!frameDoc.getElementById('launcher-look'), 'dress() injected Marquee #launcher-look into PokoHex iframe');
-  check(frameWin.pokohex.setDirty === origSetDirty, 'hookDirtyApi keeps pokohex.setDirty as the exact same function object');
-  check(frameWin.pokohex.setDirty instanceof frameWin.Function, 'pokohex.setDirty remains an iframe-realm Function for Blazor');
-  check(await guardFn() === true, 'Clean editor allows leaving without dialog');
+  mockEditor.open = false;
+  store.patch({ editorOpen: false }, 'editor');
+  check(btn().textContent.includes('Open the save editor'), 'After it closed it can be opened again');
+  check(first.host.querySelector('#ed-version').textContent === 'v1.15.0', 'The installed version is shown');
 
-  // Mark dirty via PokoHex setDirty (which sets this.dirty) -> emits editor-dirty: true (X2)
-  editorDirtyEvents.length = 0;
-  frameWin.pokohex.setDirty(true);
+  editorOpens = async () => { throw 'There is no save to edit yet. Play the game once, or import a save in Settings, then try again.'; };
+  btn().click();
   await tick();
-  check(frameWin.pokohex.dirty === true, 'pokohex.dirty reflects true after setDirty(true)');
-  check(editorDirtyEvents.at(-1) === true, 'X2: dirty transition emits editor-dirty: true');
-  check(host2.querySelector('#ed-status').textContent === 'Unsaved changes', 'Toolbar displays Unsaved changes when dirty');
-  check(!host2.querySelector('#ed-discard').disabled, 'Discard enabled when dirty');
-  check(!host2.querySelector('#ed-write').disabled, 'Write to the game enabled when loaded');
+  check(first.host.querySelector('#ed-error').textContent.includes('no save to edit') && !btn().disabled, 'A refusal is shown and can be tried again');
 
-  // X3: beforePlay guard asks before launching with unsaved edits
-  check(typeof playGuardFn === 'function', 'X3: save editor registers ctx.beforePlay');
-  const playCancelPromise = playGuardFn();
-  await tick();
-  const playDlg = openDialogs()[0];
-  check(!!playDlg && playDlg.textContent.includes('Play with unsaved save edits?'), 'X3: beforePlay opens confirmation when dirty');
-  playDlg.querySelector('[data-answer=""]').click();
-  check((await playCancelPromise) === false, 'X3: cancelling beforePlay blocks Play');
+  store.patch({ game: { state: 'running' } }, 'game');
+  check(btn().disabled && first.host.querySelector('.disabled-why').textContent.includes('must be closed'), 'The game must be closed first');
+  store.patch({ game: { state: 'idle' } }, 'game');
+  check(!btn().disabled, 'It can be opened once the game closed');
+  first.close();
 
-  const playAllowPromise = playGuardFn();
-  await tick();
-  openDialogs()[0].querySelector('[data-answer="ok"]').click();
-  check((await playAllowPromise) === true, 'X3: Play anyway allows Play');
-
-  // Discard bypasses PokoHex confirm using an iframe-realm Function (no native confirm popup)
-  let discardConfirmInRealm = false;
-  let discardConfirmResult = false;
-  const loadHostBtn = frameDoc.querySelectorAll('.menubar .host-button')[0];
-  loadHostBtn.addEventListener('click', () => {
-    discardConfirmInRealm = frameWin.confirm instanceof frameWin.Function;
-    discardConfirmResult = frameWin.confirm('Discard changes to the opened save?');
-    window.pokohexHost.read().then(() => frameWin.pokohex.setDirty(false));
-  });
-  host2.querySelector('#ed-discard').click();
-  await tick();
-  const discardDlg = openDialogs()[0];
-  check(!!discardDlg && discardDlg.textContent.includes('Discard changes'), 'Discard opens launcher confirmation dialog');
-  discardDlg.querySelector('[data-answer="ok"]').click();
-  await tick();
-  check(discardConfirmInRealm, 'Discard bypass keeps iframe confirm as an iframe-realm Function for Blazor');
-  check(discardConfirmResult === true && !nativeConfirmCalled, 'Discard bypass returns true without calling native confirm');
-  check(frameWin.confirm === origConfirm, 'Discard restores original iframe confirm after host read');
-  check(frameWin.pokohex.dirty === false && host2.querySelector('#ed-status').textContent === 'No pending changes', 'Discard clears dirty state');
-  check(editorDirtyEvents.at(-1) === false, 'X2: clean transition emits editor-dirty: false');
-  check((await playGuardFn()) === true, 'X3: clean editor allows Play without dialog');
-
-  // Mark dirty again to test leave guard
-  frameWin.pokohex.setDirty(true);
-  await tick();
-
-  // Attempt to leave while dirty -> Cancel keeps user on page; Leave allows leaving
-  const stayPromise = guardFn();
-  await tick();
-  const leaveDlg = openDialogs()[0];
-  check(!!leaveDlg && leaveDlg.textContent.includes('unsaved changes'), 'Leave guard opens confirmation when dirty');
-  leaveDlg.querySelector('[data-answer=""]').click();
-  check((await stayPromise) === false, 'Cancelling leave guard keeps user in editor');
-
-  const leavePromise = guardFn();
-  await tick();
-  openDialogs()[0].querySelector('[data-answer="ok"]').click();
-  check((await leavePromise) === true, 'Confirming leave guard allows leaving');
-
-  // Write via host bridge sends fingerprint, clears dirty state, and updates stored fingerprint
-  frameWin.pokohex.setDirty(true);
-  const writeReply = await window.pokohexHost.write([{ path: 'G00/CMNDAT.BIN', data: 'AA==' }]);
-  check(writeReply.includes('backup was made first'), 'pokohexHost.write confirms backup first');
-  const lastWrite = calls.filter((c) => c.cmd === 'save_edit_write').at(-1);
-  check(!!lastWrite && lastWrite.args.fingerprint === 'fp-v1', 'X3: pokohexHost.write passes opened fingerprint');
-  check(host2.querySelector('#ed-status').textContent === 'No pending changes', 'Write clears dirty status');
-  check(toastRoot.textContent.includes('Saves > Backups') && !toastRoot.textContent.includes('Settings > Saves > Backups'), 'Write toast directs user to Saves > Backups');
-
-  // X3: If save changed on disk, write refuses, shows #ed-changed-warn with Reload save, and stays dirty
-  mockSaveFingerprint = 'fp-newer-on-disk';
-  frameWin.pokohex.setDirty(true);
-  await tick();
-  let conflictErr = null;
-  try {
-    await window.pokohexHost.write([{ path: 'G00/CMNDAT.BIN', data: 'AA==' }]);
-  } catch (e) {
-    conflictErr = e;
-  }
-  check(!!conflictErr && conflictErr.message.includes('changed since you opened it'), 'X3: conflict rejects write with message');
-  check(!host2.querySelector('#ed-changed-warn').hidden, 'X3: save-changed warning banner becomes visible');
-  check(host2.querySelector('#ed-status').textContent === 'Unsaved changes', 'X3: failed write keeps dirty status');
-
-  // Clicking Reload save confirms (when dirty), reloads latest save, and clears warning
-  host2.querySelector('#ed-reload-save').click();
-  await tick();
-  const reloadDlg = openDialogs()[0];
-  check(!!reloadDlg && reloadDlg.textContent.includes('Reload the latest save?'), 'X3: Reload save confirms discarding unsaved edits');
-  reloadDlg.querySelector('[data-answer="ok"]').click();
-  await tick();
-  check(host2.querySelector('#ed-changed-warn').hidden, 'X3: reloading clears save-changed warning');
-  check(host2.querySelector('#ed-status').textContent === 'No pending changes', 'X3: reloading clears dirty state');
-
-  // Mark dirty before unmount to confirm cleanup resets editor-dirty: false (X2)
-  frameWin.pokohex.setDirty(true);
-  await tick();
-  check(editorDirtyEvents.at(-1) === true, 'X2: dirty before cleanup');
-  dispose2();
-  check(editorDirtyEvents.at(-1) === false, 'X2: cleanup resets editor-dirty: false');
-  check(!window.pokohexHost, 'Cleanup removes window.pokohexHost');
-  host2.remove();
+  mockEditor = { supported: false, installed: null, open: false, job: null };
+  const none = await open();
+  check(!!none.host.querySelector('#ed-unsupported') && !none.host.querySelector('#ed-open'), 'A system without a build says so');
+  none.close();
 }
 
 // ---- 6. Router leave guard integration ----

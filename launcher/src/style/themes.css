@@ -259,7 +259,7 @@ body:not(.pointer-nav) .nav button:focus-visible::after,
   border-radius: 18px;
 }
 
-[data-soft] :is(.tech-details-pre, .modal-list li, .md pre, .saves-result, .ver-notes, .setup-tree, .setup-error-pre, .setup-cand-detail, .world-log, .lp-recent-btn, .ach-pic, .ach-licence, .pv, .md-warn, .md-test, .md-banner, .shell-countdown, .ed-frame-wrap) {
+[data-soft] :is(.tech-details-pre, .modal-list li, .md pre, .saves-result, .ver-notes, .setup-tree, .setup-error-pre, .setup-cand-detail, .world-log, .lp-recent-btn, .ach-pic, .ach-licence, .pv, .md-warn, .md-test, .md-banner, .shell-countdown) {
   border-radius: 14px;
 }
 

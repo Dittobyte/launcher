@@ -50,8 +50,8 @@ impl Product {
     }
 }
 
-/// The folders only the launcher's own package brings, beside its launcher files (`Host::launchers`): the save editor's data tool,
-/// built from the same source as the editor inside the launcher, and the launcher's licence notices.
+/// The folders only the launcher's own package brings, beside its launcher files (`Host::launchers`): the launcher's licence
+/// notices, and `tools/pokohex`, the data tool of the save editor packages up to 1.0.1 had (an older Recompia package still holds it).
 const LAUNCHER_DIRS: [&str; 2] = ["tools/pokohex", "licenses/launcher"];
 
 /// Whose launcher names: a parameter rather than cfg alone, so every host's tests run everywhere.

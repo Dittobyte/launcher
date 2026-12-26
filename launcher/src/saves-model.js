@@ -132,46 +132,14 @@ export function importResultState(report) {
     : { kind: 'ok', text: t('Imported {count} files. There was no previous save.', { count: report.files }), path: '' };
 }
 
-// PokoHex localized status strings (from launcher/pokohex/launcher.patch EditorText)
-export const POKOHEX_UNSAVED_TEXTS = new Set([
-  'Unsaved changes',
-  '未保存の変更',
-  'Ungespeicherte Änderungen',
-  'Cambios sin guardar',
-  'Modifications non enregistrées',
-  'Modifiche non salvate',
-  '저장하지 않은 변경 사항',
-  '未保存的更改',
-  '未儲存的變更',
-]);
-
-export const POKOHEX_CLEAN_TEXTS = new Set([
-  'No pending changes',
-  '未保存の変更はありません',
-  'Keine ausstehenden Änderungen',
-  'No hay cambios pendientes',
-  'Aucune modification en attente',
-  'Nessuna modifica in sospeso',
-  '저장할 변경 사항 없음',
-  '没有待处理的更改',
-  '沒有待處理的變更',
-]);
-
-/** Distinguishes a real PokoHex bundle from Vite dev's SPA index.html fallback. */
-export const isPokoHexHtml = (html) => typeof html === 'string' && /pokohex|blazor/i.test(html);
-
-/** Derives save editor toolbar state from PokoHex frame signals. */
-export function parseEditorFrameState({ dirtyFlag = null, statusText = '', writeDisabled = true, busy = false } = {}) {
-  const trimmed = String(statusText ?? '').trim();
-  const statusDirty = POKOHEX_UNSAVED_TEXTS.has(trimmed);
-  const statusClean = POKOHEX_CLEAN_TEXTS.has(trimmed);
-  const dirty = dirtyFlag !== null ? Boolean(dirtyFlag) : statusDirty;
-  const loaded = statusDirty || statusClean || (!writeDisabled && !busy);
-  return { loaded, dirty, busy: Boolean(busy) };
-}
-
-/** Preparation progress bar percentage (0..100), or null when indeterminate. */
-export function preparePercent(progress) {
-  if (!progress?.total) return null;
-  return Math.max(0, Math.min(100, Math.round((100 * (Number(progress.done) || 0)) / progress.total)));
+/**
+ * What the Save Editor page shows: { kind: 'loading' | 'unsupported' | 'download' | 'open' | 'ready' }, with `pct` (null: unknown) for a
+ * download and, when ready, `download` (not installed yet), `gameBusy` and `disabled` for its button.
+ */
+export function editorView({ status, job = null, open = false, opening = false, gameBusy = false } = {}) {
+  if (!status) return { kind: 'loading' };
+  if (!status.supported) return { kind: 'unsupported' };
+  if (open) return { kind: 'open' };
+  if (job) return { kind: 'download', pct: job.pct == null ? null : Math.max(0, Math.min(100, Math.round(job.pct))) };
+  return { kind: 'ready', download: !status.installed, gameBusy, disabled: opening || gameBusy };
 }

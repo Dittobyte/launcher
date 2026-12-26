@@ -17,7 +17,8 @@ use crate::gh_product::{self, GhRelease, Latest, Progress};
 
 const LIST_LIMIT: u64 = 4 << 20;
 
-/// What the game does with an unpacked release: (the package's top folder, the cancel flag). Runs on the job's thread.
+/// What the game does with a downloaded release: (the unpacked package's top folder, or the file of an asset that is no archive; the
+/// cancel flag). Runs on the job's thread.
 pub type Place = Box<dyn FnOnce(&Path, &AtomicBool) -> Result<(), String> + Send>;
 
 pub struct GhProduct {
@@ -205,30 +206,42 @@ impl GhProduct {
     /// Downloads, checks and unpacks `l` on a thread of its own, then hands the package to `place`. `claim` is this product's job; it
     /// ends with the thread. Ends with a `done`, `error` or `cancelled` progress.
     pub fn download(&'static self, app: AppHandle, claim: Claim, l: Latest, place: Place) -> Result<(), String> {
-        let root = self.dir()?;
+        self.dir()?;
         self.emit(&app, Progress::download(0, l.size));
         std::thread::spawn(move || {
             let started = Instant::now();
-            let end = match self.run(&app, &root, &l, place) {
-                Ok(()) => Progress::end("done", None),
-                Err(e) if self.cancelled() => {
-                    diagnostic!("{}: download stopped: {e}", self.id);
-                    Progress::end("cancelled", None)
-                }
-                Err(e) => Progress::end("error", Some(e)),
+            let state = match self.download_now(&app, claim, &l, place) {
+                Ok(()) => "done",
+                Err(_) if self.cancelled() => "cancelled",
+                Err(_) => "error",
             };
             let elapsed = started.elapsed();
-            let state = end.state.clone();
-            // the page asks for the status as soon as it hears the end, and gets none while the job is claimed
-            drop(claim);
-            self.emit(&app, end);
-            match state.as_str() {
+            match state {
                 "done" => crate::notify::task_ended(&app, self.name, "Download finished.", "", elapsed, false, false),
                 "error" => crate::notify::task_ended(&app, self.name, "The {name} download did not finish.", self.name, elapsed, true, false),
                 _ => {}
             }
         });
         Ok(())
+    }
+
+    /// `download` on the caller's thread, without the notification at its end: for a program the launcher keeps current by itself.
+    pub fn download_now(&'static self, app: &AppHandle, claim: Claim, l: &Latest, place: Place) -> Result<(), String> {
+        let root = self.dir()?;
+        self.emit(app, Progress::download(0, l.size));
+        let ended = self.run(app, &root, l, place);
+        let end = match &ended {
+            Ok(()) => Progress::end("done", None),
+            Err(e) if self.cancelled() => {
+                diagnostic!("{}: download stopped: {e}", self.id);
+                Progress::end("cancelled", None)
+            }
+            Err(e) => Progress::end("error", Some(e.clone())),
+        };
+        // the page asks for the status as soon as it hears the end, and gets none while the job is claimed
+        drop(claim);
+        self.emit(app, end);
+        ended
     }
 
     fn run(&self, app: &AppHandle, root: &Path, l: &Latest, place: Place) -> Result<(), String> {
@@ -247,10 +260,14 @@ impl GhProduct {
             return Err(crate::update::CANCELLED.into());
         }
         self.emit(app, Progress::unpack());
-        let _ = std::fs::remove_dir_all(dir.join("unpacked"));
-        crate::update::extract(&dir, &l.asset, "unpacked", &self.cancel).map_err(|e| e.replace("the update", &format!("{} {}", self.name, l.tag)))?;
-        let top = gh_product::single_top(&dir.join("unpacked")).ok_or_else(|| format!("{} {} did not unpack as expected: its archive should hold one folder.", self.name, l.tag))?;
-        place(&top, &self.cancel)?;
+        let package = if gh_product::is_archive(&l.asset) {
+            let _ = std::fs::remove_dir_all(dir.join("unpacked"));
+            crate::update::extract(&dir, &l.asset, "unpacked", &self.cancel).map_err(|e| e.replace("the update", &format!("{} {}", self.name, l.tag)))?;
+            gh_product::single_top(&dir.join("unpacked")).ok_or_else(|| format!("{} {} did not unpack as expected: its archive should hold one folder.", self.name, l.tag))?
+        } else {
+            dir.join(&l.asset)
+        };
+        place(&package, &self.cancel)?;
         // the package is in place: the archive and what is left of it go
         if let Err(e) = std::fs::remove_dir_all(&dir) {
             diagnostic!("{}: {} not cleaned up: {e}", self.id, fwd(&dir));

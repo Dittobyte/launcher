@@ -30,7 +30,7 @@ pub async fn backup_now(app: AppHandle) -> Result<savebackup::Outcome, String> {
 
 #[tauri::command]
 pub async fn backup_restore(app: AppHandle, name: String) -> Result<savebackup::Restored, String> {
-    ensure_idle(&app, &[Need::Game("The game is running. Close it first, then restore a backup."), Need::Update])?;
+    ensure_idle(&app, &[Need::Game("The game is running. Close it first, then restore a backup."), Need::Editor, Need::Update])?;
     let dir = game_dir(&app);
     tauri::async_runtime::spawn_blocking(move || savebackup::restore(&dir, &name)).await.map_err(|e| e.to_string())?
 }

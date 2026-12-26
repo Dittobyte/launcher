@@ -22,20 +22,6 @@ const CLOSE_RECHECK: Duration = Duration::from_millis(400);
 /// Whether we requested user attention and should clear it once the window regains focus (Linux WMs may not clear it automatically).
 static ATTENTION_REQUESTED: AtomicBool = AtomicBool::new(false);
 
-/// Whether the save editor page currently holds unsaved edits (reported by the page via `"editor-dirty"`).
-static EDITOR_DIRTY: AtomicBool = AtomicBool::new(false);
-
-/// Why a restart must wait while the save editor holds unsaved edits.
-pub const EDITOR_UNSAVED: &str = "The save editor has unsaved changes. Write or discard them first.";
-
-pub fn set_editor_dirty(dirty: bool) {
-    EDITOR_DIRTY.store(dirty, Ordering::SeqCst);
-}
-
-pub fn editor_dirty() -> bool {
-    EDITOR_DIRTY.load(Ordering::SeqCst)
-}
-
 /// A handheld's logical screen is smaller than the default window: there the window starts maximized, which also keeps it clear of the
 /// taskbar. On a larger screen the window opens where the player left it (`saved`), else at the default size from tauri.conf.json.
 pub fn fit_window(window: &tauri::WebviewWindow, saved: Option<WindowPlace>) -> tauri::Result<()> {
@@ -116,11 +102,6 @@ struct CloseAckPayload {
 struct CloseAnswerPayload {
     id: u64,
     close: bool,
-}
-
-#[derive(Deserialize)]
-struct EditorDirtyPayload {
-    dirty: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -280,7 +261,7 @@ fn collect_close_reasons(f: CloseFlags) -> Vec<&'static str> {
     reasons
 }
 
-/// What background work, running game, unsaved save edits, or hosted world currently needs confirmation before closing the window.
+/// What background work, running game, open save editor, or hosted world currently needs confirmation before closing the window.
 pub fn active_close_reasons(window: &tauri::Window) -> Vec<&'static str> {
     let recompia_running = window
         .play()
@@ -302,11 +283,11 @@ pub fn active_close_reasons(window: &tauri::Window) -> Vec<&'static str> {
         game: recompia_running
             || crate::zonith_cmds::game_running()
             || crate::crest_cmds::game_running(),
-        editor: editor_dirty(),
+        editor: crate::editor_cmds::is_open(),
     })
 }
 
-/// Registers the page's `"close-ack"`, `"close-answer"`, and `"editor-dirty"` event listeners once at startup (main.rs).
+/// Registers the page's `"close-ack"` and `"close-answer"` event listeners once at startup (main.rs).
 pub fn init(app: &AppHandle) {
     let handle_ack = app.clone();
     handle_ack.listen("close-ack", |ev| {
@@ -315,12 +296,6 @@ pub fn init(app: &AppHandle) {
             if g.ack(p.id) {
                 CLOSE.cv.notify_all();
             }
-        }
-    });
-
-    app.listen("editor-dirty", |ev| {
-        if let Ok(p) = serde_json::from_str::<EditorDirtyPayload>(ev.payload()) {
-            set_editor_dirty(p.dirty);
         }
     });
 
@@ -356,6 +331,7 @@ fn perform_close(window: tauri::Window) {
     window.updates().cancel();
     crate::zonith_cmds::zonith_cancel();
     crate::crest_cmds::crest_cancel();
+    crate::editor_cmds::editor_cancel();
     let _ = window.set_progress_bar(ProgressBarState { status: Some(ProgressBarStatus::None), progress: None });
 
     let ws = window.world_server().inner().clone();
@@ -778,10 +754,6 @@ mod tests {
             }),
             vec!["setup", "world", "storage", "update", "download", "game", "editor"]
         );
-        set_editor_dirty(true);
-        assert!(editor_dirty());
-        set_editor_dirty(false);
-        assert!(!editor_dirty());
     }
 
     #[test]

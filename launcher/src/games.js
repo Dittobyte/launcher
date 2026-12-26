@@ -63,8 +63,17 @@ export const LOOKS = {
     // the tall card in Games: SteamGridDB grid 754983 (1024 x 1024), the same scene with more sky and land
     card: { url: 'https://cdn2.steamgriddb.com/grid/3c408c1adcb3ac8680cd97e5d38b9db7.jpg', artist: 'CluckenDip' },
   },
-  // Ceus uses its supplied wordmark and colour until the player chooses a picture.
-  ceus: { name: 'Ceus', ownColours: true, griddbGame: 5286404, arts: [] },
+  ceus: {
+    name: 'Ceus', ownColours: true, griddbGame: 5286404,
+    arts: [
+      // SteamGridDB heroes 120596, 87994, 146397 and 47308. The mountain scene also fits the tall card below.
+      hero('d35e0935c836b356c4b7c405367f3439', 'Viator_', '55% 55%'),
+      hero('d8c9863e35b9a909ec83bf8ea3deb74f', 'ProtonProp', '68% 45%'),
+      hero('a2435779fa188030439d2f0c7287f669', 'Thestalos', '50% 40%'),
+      hero('7fe6a2549dd3c145826cec43c82231f2', 'Hexprian', '50% 50%'),
+    ],
+    card: { url: 'https://cdn2.steamgriddb.com/grid/da2243acc3d8425976293259259ffe1e.png', artist: 'Javierr.hilarioo' },
+  },
   crest: {
     name: 'Crest', griddbGame: 5501959,
     arts: [

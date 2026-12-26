@@ -37,8 +37,10 @@ export const ceus = {
   art: {
     hero: HERO?.url ?? null,
     heroArtist: HERO?.artist ?? '',
-    heroPosition: '50% 22%',
-    cardPosition: '33% 50%',
+    heroPosition: HERO.position,
+    card: LOOKS.ceus.card.url,
+    cardArtist: LOOKS.ceus.card.artist,
+    cardPosition: '50% 50%',
     griddbGame: LOOKS.ceus.griddbGame,
     curated: { bg: LOOKS.ceus.arts },
     logoScale: 0.9,

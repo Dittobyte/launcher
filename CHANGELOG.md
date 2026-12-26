@@ -6,7 +6,7 @@ What players notice, newest first. A release's notes are its section here (`.git
 
 ### Ceus
 - Install, set up, update and play Ceus on Windows and Linux. Manage game files, settings, mods and saves from its tabs.
-
+- Choose from four Ceus backgrounds under Settings > Pictures.
 
 ### New save editor
 - **Save Editor** is now [Pokopia Editor](https://github.com/cycalo/Pokopia-Editor) by cycalo, which knows game version 3.0.0: bag, residents, moves, wardrobe, collection, quests, and your islands on a 2D and a 3D map. It replaces PokoHex, which is no longer updated.

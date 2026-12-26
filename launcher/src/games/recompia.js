@@ -2,6 +2,7 @@
 import markUrl from '../art/mark.png';
 import logoUrl from '../art/logo.png';
 import heroUrl from '../art/recompia-hero.webp';
+import classicHeroUrl from '../art/classic-meadow.webp';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
@@ -77,6 +78,7 @@ export const recompia = {
   colourSoft: '#d9f0ff',
   art: {
     hero: heroUrl,
+    classicHero: classicHeroUrl,
     heroPosition: '50% 58%',
     slimPosition: '50% 67%',
     cardPosition: '81% 50%',

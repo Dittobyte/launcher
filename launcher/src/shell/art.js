@@ -3,6 +3,7 @@
 // Changes notify all mounted surfaces via onArtLoaded so updates appear immediately everywhere without a restart.
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { api } from '../api.js';
+import { isClassic } from '../look-model.js';
 import { isSteamGridDbUrl, positionCss } from '../pages/game-pictures-model.js';
 import { esc } from '../ui/index.js';
 
@@ -109,7 +110,7 @@ function fetchGriddbAsset(url, gameId) {
 function defaultSourceFor(game, slot) {
   if (!game) return null;
   switch (slot) {
-    case 'bg': return game.art?.hero ?? null;
+    case 'bg': return (isClassic() && game.art?.classicHero) || (game.art?.hero ?? null);
     case 'card': return game.art?.card ?? game.art?.hero ?? null;
     case 'logo': return game.art?.logo ?? game.logo ?? null;
     case 'icon': return game.art?.icon ?? game.icon ?? null;

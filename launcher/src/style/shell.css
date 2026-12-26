@@ -423,6 +423,11 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   display: contents;
 }
 
+/* Only the classic look shows a picture for Games. */
+.sws .lib-ic {
+  display: none;
+}
+
 /* Game bar (tabs left, mode / update / play right) */
 .ctl {
   display: flex;

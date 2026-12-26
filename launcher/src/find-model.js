@@ -480,6 +480,7 @@ export function launcherSettingsEntries(actions = {}) {
       run: open('about'),
     },
     item('language', secGen, '#launcher-language', t('Language'), 'Language', 'locale translation deutsch japanese english'),
+    item('look', secGen, '#launcher-look button', t('Look'), 'Look', 'classic old legacy previous launcher theme design style sidebar interface colours colors'),
     item('minimize', secGen, '#launcher-minimize', t('Minimise while playing'), 'Minimise while playing', 'minimize hide window'),
     item('discord', secGen, '#launcher-discord', t('Show on Discord while playing'), 'Show on Discord while playing', `rich presence status ${synonymsFor('discord')}`),
     item('notify', secGen, '#launcher-notify', t('Notify when setup or an update finishes'), 'Notify when setup or an update finishes', 'notifications alert desktop background setup update'),

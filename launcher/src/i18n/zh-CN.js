@@ -1843,4 +1843,7 @@ export default {
   '{1} runs microcode {2}. These CPUs can become unstable, and crash Windows under long heavy loads like the shader translation (1 to 2 hours on every core), until the motherboard\'s BIOS carries Intel\'s microcode fix (0x12B or newer). Update the BIOS from your motherboard maker first, and turn on "Slower, keeps the PC usable" below.': '{1} 运行的微码为 {2}。在主板 BIOS 包含 Intel 的微码修复（0x12B 或更新）之前，这些 CPU 在着色器转换这类长时间高负载（所有核心 1 到 2 小时）下可能变得不稳定，并导致 Windows 崩溃。请先从主板厂商处更新 BIOS，并开启下方的“较慢，但仍可正常使用电脑”。',
   '{1} has microcode that could not be read. These CPUs can become unstable, and crash Windows under long heavy loads like the shader translation (1 to 2 hours on every core), until the motherboard\'s BIOS carries Intel\'s microcode fix (0x12B or newer). Update the BIOS from your motherboard maker first, and turn on "Slower, keeps the PC usable" below.': '{1} 的微码无法读取。在主板 BIOS 包含 Intel 的微码修复（0x12B 或更新）之前，这些 CPU 在着色器转换这类长时间高负载（所有核心 1 到 2 小时）下可能变得不稳定，并导致 Windows 崩溃。请先从主板厂商处更新 BIOS，并开启下方的“较慢，但仍可正常使用电脑”。',
   'Install downloads Zonith\'s setup app. Next, its setup window unpacks your game files, builds the game, and prepares shaders.': '点击“安装”会下载 Zonith 的设置程序。随后它的设置窗口会解包你的游戏文件、构建游戏并准备着色器。',
+  'Look': '外观',
+  'Classic': '经典',
+  'Classic brings back the layout and colours of the older launcher. Everything else stays the same.': '“经典”会恢复旧版启动器的布局和颜色，其他一切不变。',
 };

@@ -50,7 +50,7 @@ export function mountTopbar(host, router, { onOpenFind, onOpenActivity, mac = is
         <i class="dot" data-top-dot hidden aria-hidden="true"></i>
       </span>
     </button>`).join('');
-    sws.innerHTML = `<button type="button" data-top-lib data-focus-key="top-lib">${esc(t('Games'))}</button>${items}`;
+    sws.innerHTML = `<button type="button" data-top-lib data-focus-key="top-lib"><span class="lib-ic" aria-hidden="true">${icon('house')}</span><span class="lib-nm">${esc(t('Games'))}</span></button>${items}`;
   }
 
   function update(state, route) {

@@ -1,0 +1,520 @@
+/* Classic look, part 1: colours, side rail, page tabs over the picture, Overview and Games.
+   Everything is under :root[data-look="classic"], so the new look never changes with it. Windows contrast themes keep
+   the shared rules from controls.css: colours here are plain backgrounds the system replaces. */
+:root[data-look="classic"] {
+  --font: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --text-title: 26px;
+  --text-section: 16px;
+  --text-body: 14px;
+
+  --bg: #08201f;
+  --surface: #12332f;
+  --bar: #0b2624;
+  --ink: #f6f7fc;
+  --dim: #cdd6de;
+  --line: #ffffff1f;
+  --border: #ffffff33;
+  --hover: #ffffff24;
+  --hover-subtle: #ffffff14;
+  --soft: #ffffff24;
+
+  --acc: #7ee8c1;
+  --acc-ink: #06231a;
+  --acc-on-card: #a9f3d8;
+  --off: #6f8a8a;
+  --focus: #e4fff4;
+  --danger: #ff9095;
+  --danger-on-card: #ffc7ce;
+  --danger-bg: #3d1a24e6;
+  --danger-border: #ff909580;
+  --warn: #ffc47e;
+  --warn-bg: #3a2b1ae6;
+  --warn-border: #ffc47e66;
+  --ok: #7ee8c1;
+
+  --glass: #0c2c2bb8;
+  --glass-line: #ffffff1c;
+  --rail-w: 92px;
+  --tile: 52px;
+  --tabs-h: 56px;
+  --winbtns-w: 138px;
+  --topbar-h: 48px;
+  --page-max: 1200px;
+  --edge-x: max(var(--pad-x), calc((100vw - var(--rail-w) - var(--page-max)) / 2));
+}
+
+[data-look="classic"] body {
+  background: linear-gradient(#0a1a1fad, #0a1a1fad), url("../art/classic-meadow-soft.webp") center / cover no-repeat, var(--bg);
+}
+
+[data-look="classic"] #app {
+  padding-left: var(--rail-w);
+}
+
+/* Side rail: the top bar turned upright. No filter or transform on it: the window buttons and the drag strip inside are
+   fixed to the window. */
+[data-look="classic"] .topbar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--rail-w);
+  padding: 10px 0 8px;
+  flex-direction: column;
+  gap: 8px;
+  background: #060816d9;
+  border-right: 1px solid var(--glass-line);
+}
+
+[data-look="classic"] .topbar .brand {
+  padding: 4px 0;
+}
+
+[data-look="classic"] .sws {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-self: stretch;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 0;
+  overflow: hidden auto;
+}
+
+[data-look="classic"] .sws button,
+[data-look="classic"] .sws.many button {
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-height: 0;
+  width: 100%;
+  padding: 3px 4px;
+  border: 0;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+[data-look="classic"] .sws button:hover {
+  background: none;
+}
+
+[data-look="classic"] .sws .q,
+[data-look="classic"] .sws .lib-ic {
+  width: var(--tile);
+  height: var(--tile);
+  padding: 7px;
+  border-radius: 16px;
+  background: #ffffff17;
+  box-shadow: inset 0 0 0 1px var(--glass-line);
+  transition: background-color 0.14s, box-shadow 0.14s;
+}
+
+[data-look="classic"] .sws .lib-ic {
+  display: grid;
+  place-items: center;
+}
+
+[data-look="classic"] .sws .lib-ic svg {
+  width: 24px;
+  height: 24px;
+}
+
+[data-look="classic"] .sws .q-fallback {
+  border-radius: 10px;
+}
+
+[data-look="classic"] .sws button:hover .q,
+[data-look="classic"] .sws button:hover .lib-ic {
+  background: #ffffff2b;
+}
+
+[data-look="classic"] .sws button[aria-current="true"] .q,
+[data-look="classic"] .sws button[aria-current="true"] .lib-ic {
+  box-shadow: 0 0 0 2px var(--acc), 0 6px 18px -6px var(--acc);
+}
+
+[data-look="classic"] .sws button[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: calc(var(--tile) / 2 - 11px);
+  width: 4px;
+  height: 28px;
+  border-radius: 0 4px 4px 0;
+  background: var(--acc);
+}
+
+[data-look="classic"] .sws button:focus-visible,
+[data-look="classic"] .pad-nav .sws button:focus {
+  outline-offset: -3px;
+  border-radius: 14px;
+}
+
+[data-look="classic"] .sws .nm,
+[data-look="classic"] .sws .lib-nm {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-look="classic"] .sws .top-status,
+[data-look="classic"] .sws:not(.many) .top-status:has(> [data-top-pct]:not([hidden])) {
+  position: absolute;
+  top: 0;
+  right: calc((var(--rail-w) - var(--tile)) / 2 - 8px);
+  width: auto;
+}
+
+[data-look="classic"] .sws .up {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--acc);
+  color: var(--acc-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+[data-look="classic"] .sws .dot:not(.err) {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #060816;
+}
+
+[data-look="classic"] .topbar-tools {
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-look="classic"] .topbar-task {
+  width: calc(var(--rail-w) - 12px);
+  padding: 5px 4px;
+  font-size: 11px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: center;
+  text-align: center;
+}
+
+[data-look="classic"] .topbar-tools .topbar-tool-btn,
+[data-look="classic"] .topbar-tools .topbar-settings {
+  width: 40px;
+  height: 38px;
+  min-height: 38px;
+  border-radius: 12px;
+}
+
+[data-look="classic"] .topbar-settings[aria-current="true"] {
+  color: var(--acc);
+}
+
+/* The window still moves by its top edge; tabs and buttons lie above this strip. */
+[data-look="classic"] .topbar-drag {
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: var(--rail-w);
+  right: var(--winbtns-w);
+  height: var(--topbar-h);
+}
+
+[data-look="classic"] .win {
+  position: fixed;
+  z-index: 3;
+  top: 0;
+  right: 0;
+  height: 40px;
+}
+
+[data-look="classic"] .win button {
+  color: var(--ink);
+}
+
+/* macOS: the traffic lights sit on top of the rail. */
+[data-look="classic"] .topbar.macos {
+  padding: 40px 0 8px;
+}
+
+[data-look="classic"] .topbar.macos .brand {
+  display: none;
+}
+
+[data-look="classic"]:has(.topbar.macos) {
+  --winbtns-w: 0px;
+}
+
+/* Pages without tabs (Games, launcher settings) keep the top strip free for the window buttons. */
+[data-look="classic"] #screen:not(:has(> .ctl))::before {
+  content: "";
+  flex: none;
+  height: var(--topbar-h);
+}
+
+[data-look="classic"] .shell-countdown {
+  order: 2;
+  margin: 0 var(--edge-x) 8px;
+  border: 1px solid var(--acc);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+[data-look="classic"] .shell-countdown-inner {
+  padding: 8px 14px;
+}
+
+/* The game's picture fills the window behind every page: sharp on Overview, soft elsewhere. */
+[data-look="classic"] .stage {
+  order: 3;
+  height: clamp(110px, 36vh, 460px);
+  background: none;
+  overflow: visible;
+  view-transition-name: none !important;
+}
+
+[data-look="classic"] .cbox {
+  view-transition-name: none !important;
+}
+
+[data-look="classic"] .stage-art,
+[data-look="classic"] .stage::after {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+}
+
+[data-look="classic"] .stage::after {
+  opacity: 1;
+  background:
+    linear-gradient(180deg, #0608168c, #06081626 90px, transparent 180px),
+    linear-gradient(90deg, #06101c99, transparent 62%),
+    linear-gradient(0deg, #0610149e, transparent 55%);
+}
+
+[data-look="classic"] .stage.slim {
+  height: 0;
+}
+
+[data-look="classic"] .stage.slim .stage-art {
+  inset: -48px;
+  filter: blur(24px);
+}
+
+[data-look="classic"] .stage.slim .stage-art > img.stage-hero {
+  object-position: var(--hero-pos, 50% 35%);
+}
+
+[data-look="classic"] .stage.slim::after {
+  background: linear-gradient(180deg, #060816b3, #0a1a1fad 120px);
+}
+
+/* The rail already says which game is open; the heading stays for screen readers. */
+[data-look="classic"] .stage.slim .stage-tx {
+  clip-path: inset(50%);
+}
+
+[data-look="classic"] .stage.slim .stage-pics-btn {
+  display: none;
+}
+
+[data-look="classic"] .stage-tx {
+  padding: 0 var(--edge-x) 14px;
+}
+
+[data-look="classic"] .stage h1,
+[data-look="classic"] .cd {
+  font-stretch: 100%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+[data-look="classic"] .stage h1:not(.logo-title) {
+  font-size: clamp(38px, 5vw, 72px);
+  line-height: 1;
+}
+
+[data-look="classic"] .stage-title-logo {
+  height: calc(clamp(70px, 19vh, 200px) * var(--logo-k, 1));
+}
+
+[data-look="classic"] .stage-pics-btn {
+  top: 0;
+  border-radius: 12px;
+  background: #06081680;
+}
+
+/* Page tabs on the top edge */
+[data-look="classic"] .ctl {
+  order: 1;
+  position: relative;
+  z-index: 2;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  min-height: var(--tabs-h);
+  padding: 0 calc(var(--winbtns-w) + 12px) 0 var(--pad-x);
+  background: none;
+  pointer-events: none;
+}
+
+[data-look="classic"] .ctl > :not(.sp) {
+  pointer-events: auto;
+}
+
+[data-look="classic"] .nav {
+  gap: 24px;
+  min-height: var(--tabs-h);
+}
+
+[data-look="classic"] .nav button {
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+  text-shadow: 0 1px 6px #00000080;
+}
+
+[data-look="classic"] .nav button[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset: auto 1px 8px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--acc);
+}
+
+[data-look="classic"] .ctl .btn.primary {
+  min-width: 116px;
+  min-height: 40px;
+}
+
+[data-look="classic"] .bd {
+  order: 5;
+}
+
+/* Overview: tabs on top, then the logo, a big Play button and the cards */
+[data-look="classic"] #screen:has(> .stage:not(.slim)) > .ctl {
+  display: contents;
+}
+
+[data-look="classic"] #screen:has(> .stage:not(.slim)) .nav {
+  order: 1;
+  position: relative;
+  z-index: 2;
+  align-self: flex-start;
+  margin-left: var(--pad-x);
+}
+
+[data-look="classic"] #screen:has(> .stage:not(.slim)) .ctl > .sp {
+  display: none;
+}
+
+[data-look="classic"] #screen:has(> .stage:not(.slim)) .ctl-actions {
+  order: 4;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0 var(--edge-x) 12px;
+}
+
+[data-look="classic"] #screen:has(> .stage:not(.slim)) #ctl-primary { order: 1; }
+[data-look="classic"] #screen:has(> .stage:not(.slim)) #ctl-modes { order: 2; }
+[data-look="classic"] #screen:has(> .stage:not(.slim)) #ctl-secondary { order: 3; }
+
+[data-look="classic"] #screen:has(> .stage:not(.slim)) #ctl-primary .btn.primary {
+  min-width: 220px;
+  min-height: 60px;
+  border-radius: 14px;
+  font-size: 19px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+[data-look="classic"] #screen:has(> .stage:not(.slim)) #ctl-primary .btn.primary:not(:disabled, .soft) {
+  box-shadow: 0 8px 28px -8px var(--acc);
+}
+
+[data-look="classic"] #screen:has(> .stage:not(.slim)) #ctl-primary .btn-sub {
+  text-transform: none;
+}
+
+[data-look="classic"] #screen:has(> .stage:not(.slim)) :is(#ctl-modes .seg, #ctl-secondary .btn) {
+  min-height: 48px;
+  background: var(--glass);
+}
+
+/* Games: rounded cards */
+[data-look="classic"] .cards {
+  gap: 14px;
+  padding-top: 0;
+}
+
+[data-look="classic"] .card,
+[data-look="classic"] .lib-item .cbox,
+[data-look="classic"] .card-open {
+  border-radius: 20px;
+}
+
+[data-look="classic"] .card {
+  box-shadow: 0 10px 30px #00000059;
+}
+
+@media (max-width: 980px) {
+  :root[data-look="classic"] {
+    --rail-w: 76px;
+    --tile: 46px;
+  }
+
+  [data-look="classic"] .nav {
+    gap: 16px;
+  }
+}
+
+@media (max-height: 640px) {
+  :root[data-look="classic"] {
+    --tile: 44px;
+  }
+
+  [data-look="classic"] .sws {
+    gap: 6px;
+  }
+
+  [data-look="classic"] .topbar-tools .topbar-tool-btn,
+  [data-look="classic"] .topbar-tools .topbar-settings {
+    height: 34px;
+    min-height: 34px;
+  }
+}
+
+@media (max-height: 500px) {
+  :root[data-look="classic"] {
+    --tile: 38px;
+    --tabs-h: 46px;
+    --topbar-h: 40px;
+  }
+
+  [data-look="classic"] .topbar:not(.macos) {
+    padding-top: 4px;
+  }
+
+  [data-look="classic"] .topbar .brand {
+    display: none;
+  }
+
+  [data-look="classic"] .sws .q,
+  [data-look="classic"] .sws .lib-ic {
+    padding: 5px;
+    border-radius: 12px;
+  }
+
+  [data-look="classic"] .stage:not(.slim) {
+    height: 72px;
+  }
+
+  [data-look="classic"] .stage-title-logo {
+    height: calc(60px * var(--logo-k, 1));
+  }
+
+  [data-look="classic"] #screen:has(> .stage:not(.slim)) #ctl-primary .btn.primary {
+    min-height: 48px;
+    min-width: 180px;
+    font-size: 16px;
+  }
+
+  [data-look="classic"] #screen:has(> .stage:not(.slim)) :is(#ctl-modes .seg, #ctl-secondary .btn) {
+    min-height: 44px;
+  }
+}

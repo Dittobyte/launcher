@@ -1843,4 +1843,7 @@ export default {
   '{1} runs microcode {2}. These CPUs can become unstable, and crash Windows under long heavy loads like the shader translation (1 to 2 hours on every core), until the motherboard\'s BIOS carries Intel\'s microcode fix (0x12B or newer). Update the BIOS from your motherboard maker first, and turn on "Slower, keeps the PC usable" below.': '{1}은(는) 마이크로코드 {2}(으)로 실행 중입니다. 이 CPU들은 메인보드 BIOS에 Intel의 마이크로코드 수정(0x12B 이상)이 포함될 때까지 셰이더 변환처럼 오래 걸리는 높은 부하(모든 코어에서 1~2시간)에서 불안정해져 Windows가 충돌할 수 있습니다. 먼저 메인보드 제조사에서 BIOS를 업데이트하고, 아래의 "느리지만 PC를 계속 사용할 수 있음"을 켜세요.',
   '{1} has microcode that could not be read. These CPUs can become unstable, and crash Windows under long heavy loads like the shader translation (1 to 2 hours on every core), until the motherboard\'s BIOS carries Intel\'s microcode fix (0x12B or newer). Update the BIOS from your motherboard maker first, and turn on "Slower, keeps the PC usable" below.': '{1}의 마이크로코드를 읽을 수 없었습니다. 이 CPU들은 메인보드 BIOS에 Intel의 마이크로코드 수정(0x12B 이상)이 포함될 때까지 셰이더 변환처럼 오래 걸리는 높은 부하(모든 코어에서 1~2시간)에서 불안정해져 Windows가 충돌할 수 있습니다. 먼저 메인보드 제조사에서 BIOS를 업데이트하고, 아래의 "느리지만 PC를 계속 사용할 수 있음"을 켜세요.',
   'Install downloads Zonith\'s setup app. Next, its setup window unpacks your game files, builds the game, and prepares shaders.': '설치를 누르면 Zonith 설정 앱을 내려받습니다. 그다음 설정 창이 게임 파일의 압축을 풀고, 게임을 빌드하고, 셰이더를 준비합니다.',
+  'Look': '모양',
+  'Classic': '클래식',
+  'Classic brings back the layout and colours of the older launcher. Everything else stays the same.': '클래식을 선택하면 이전 런처의 배치와 색상으로 돌아갑니다. 나머지는 모두 그대로입니다.',
 };

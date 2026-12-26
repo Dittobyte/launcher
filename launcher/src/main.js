@@ -6,10 +6,17 @@ import './style/shell.css';
 import './style/find-activity.css';
 import './style/library.css';
 import './style/overview.css';
+import './style/classic.css';
+import './style/classic-pages.css';
+import { applyLook, setLook } from './look-model.js';
+
+applyLook();
 
 // Dev in a plain browser only: load the mock before starting the shell so Vite strips it from production.
 if (import.meta.env.DEV && !window.__TAURI_INTERNALS__) {
   await import('./dev/mock.js');
+  const look = new URLSearchParams(location.search).get('look');
+  if (look) setLook(look);
 }
 
 // After a one-shot stale-page cache clear (?fresh=1), restore localStorage before shell/i18n.js reads language or co-op mode.
@@ -21,6 +28,7 @@ if (new URLSearchParams(location.search).get('fresh') === '1') {
       for (const [k, v] of Object.entries(saved)) {
         try { localStorage.setItem(k, String(v)); } catch { /* ignore */ }
       }
+      applyLook();
     }
   } catch (e) {
     console.warn('take_preserved_storage', e);

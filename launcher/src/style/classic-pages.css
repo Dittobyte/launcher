@@ -1,0 +1,179 @@
+/* Classic look, part 2: glass cards, round buttons, fields and dialogs on every page. */
+
+/* Buttons and fields */
+[data-look="classic"] .btn {
+  border-color: var(--glass-line);
+  border-radius: 12px;
+}
+
+[data-look="classic"] .btn:not(.primary, .quiet, .danger) {
+  background: var(--soft);
+}
+
+[data-look="classic"] .btn:not(.primary, .quiet, .danger):hover:not(:disabled) {
+  background: #ffffff3d;
+}
+
+[data-look="classic"] .btn.primary:hover:not(:disabled) {
+  background: #98f1d1;
+  color: var(--acc-ink);
+}
+
+[data-look="classic"] :is(.ib, .select, .val, .field, .input, .search) {
+  border-color: var(--glass-line);
+  border-radius: 12px;
+}
+
+[data-look="classic"] .ib.round {
+  border-radius: 50%;
+}
+
+[data-look="classic"] :is(.select, .field, .input, .search) {
+  background: #ffffff1a;
+}
+
+[data-look="classic"] .val {
+  background: #ffffff1a;
+  overflow: hidden;
+}
+
+[data-look="classic"] .seg {
+  padding: 3px;
+  border-color: var(--glass-line);
+  border-radius: 999px;
+  background: #0608164d;
+}
+
+[data-look="classic"] .seg button {
+  border-radius: 999px;
+}
+
+[data-look="classic"] .seg button[aria-pressed="true"] {
+  background: #ffffff33;
+  color: var(--ink);
+}
+
+[data-look="classic"] .btn.quiet {
+  border-color: transparent;
+}
+
+[data-look="classic"] :is(.sw, .toggle .track)::after,
+[data-look="classic"] .sw[aria-checked="true"]::after,
+[data-look="classic"] .toggle input:checked + .track::after {
+  background: #fff;
+}
+
+/* Section pickers inside a page */
+[data-look="classic"] :is(.cats, .game-cats, .lib-filters, .ls-nav) button {
+  border-radius: 999px;
+}
+
+[data-look="classic"] :is(.set-page .cats, .cats, .game-cats, .lib-filters) button[aria-pressed="true"],
+[data-look="classic"] .ls-nav button[aria-current="true"] {
+  background: #ffffff33;
+  color: var(--ink);
+}
+
+[data-look="classic"] :is(.tag, .mod-tag, .ver-tag, .world-tag, .lp-tag, .ls-tag, .pics-tag, .set-badge, .lp-path-chip) {
+  border-radius: 999px;
+  padding-inline: 8px;
+}
+
+[data-look="classic"] .bar,
+[data-look="classic"] .bar > i {
+  border-radius: 999px;
+}
+
+/* Glass cards */
+[data-look="classic"] :is(.rows:not(:empty), .notice, .facts, .ls-card, .ls-panel-box) {
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+  background: var(--glass);
+}
+
+[data-look="classic"] .rows:not(:empty),
+[data-look="classic"] .facts {
+  padding-inline: 16px;
+}
+
+[data-look="classic"] :is(.facts, .ls-card, .ls-panel-box, .notice, dialog) :is(.rows:not(:empty), .facts) {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+[data-look="classic"] :is(.problem, .alert-block, .prob, .ls-prob, .set-banner, .rn) {
+  border-radius: 16px;
+}
+
+[data-look="classic"] :is(.tech-details-pre, .modal-list li, .md pre, .saves-result, .ver-notes, .setup-tree, .setup-error-pre, .world-log) {
+  border-radius: 12px;
+}
+
+/* Overview */
+[data-look="classic"] #screen:has(> .stage:not(.slim)) .two {
+  gap: 0 16px;
+  align-items: start;
+}
+
+[data-look="classic"] #screen:has(> .stage:not(.slim)) .page-host section:not(:empty, section section, .facts section) {
+  padding: 14px 18px;
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+  background: var(--glass);
+}
+
+[data-look="classic"] #screen:has(> .stage:not(.slim)) .page-host section + section {
+  margin-top: 14px;
+}
+
+[data-look="classic"] #screen:has(> .stage:not(.slim)) .facts {
+  padding-top: 14px;
+}
+
+[data-look="classic"] .notices {
+  margin: 0 0 14px;
+}
+
+/* Dialogs and panels */
+[data-look="classic"] :is(dialog.modal, dialog.find-dlg, dialog.act-dlg, dialog.pad-select) {
+  border-color: var(--glass-line);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+[data-look="classic"] dialog::backdrop {
+  background: #060816b3;
+}
+
+[data-look="classic"] .toast {
+  border-color: var(--glass-line);
+  border-radius: 14px;
+}
+
+/* Activity opens beside its button in the rail. */
+[data-look="classic"] dialog.act-dlg {
+  margin: auto auto 14px calc(var(--rail-w) + 10px);
+  max-width: calc(100vw - var(--rail-w) - 24px);
+  max-height: calc(100vh - 28px);
+}
+
+/* Windows contrast themes: glass and shadows are gone there, so the chosen tab and game need a system colour. */
+@media (forced-colors: active) {
+  [data-look="classic"] :is(.nav button[aria-current="page"], .sws button[aria-current="true"])::before {
+    background: Highlight;
+  }
+
+  [data-look="classic"] .sws button[aria-current="true"] :is(.q, .lib-ic) {
+    outline: 2px solid Highlight;
+  }
+
+  [data-look="classic"] .stage-art {
+    display: none;
+  }
+
+  [data-look="classic"] body {
+    background: Canvas;
+  }
+}

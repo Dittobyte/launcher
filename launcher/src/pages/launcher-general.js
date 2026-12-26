@@ -7,7 +7,8 @@ import { REPORT_URL, updateStatusParts } from '../launcher-settings-model.js';
 import { RELEASES_PAGE_URL, checkErrorNotice, diskNewerNotice } from '../updates-model.js';
 import { loadPicker, onPicker, onPickerChange, pickerChannel, pickerHtml, pickerVersion } from './version-picker.js';
 import { pickerNote } from '../version-model.js';
-import { button, errText, esc, metaJoin, patchHtml, problem, row, select, toast, toggleSwitch } from '../ui/index.js';
+import { button, errText, esc, metaJoin, patchHtml, problem, row, segmented, select, toast, toggleSwitch } from '../ui/index.js';
+import { LOOK_CLASSIC, LOOK_NEW, savedLook, setLook } from '../look-model.js';
 import { setReopenRoute } from '../shell/router.js';
 
 export function mountGeneral(host, ctx) {
@@ -27,6 +28,11 @@ export function mountGeneral(host, ctx) {
     <h2>${esc(t('General'))}</h2>
     <div class="rows">
       ${row(t('Language'), select('launcher-language', langOptions, savedLanguage(), { label: t('Language') }))}
+      ${row(
+        t('Look'),
+        segmented('launcher-look', [[LOOK_NEW, t('New')], [LOOK_CLASSIC, t('Classic')]], savedLook(), { label: t('Look'), attrs: { id: 'launcher-look' } }),
+        { detail: t('Classic brings back the layout and colours of the older launcher. Everything else stays the same.') },
+      )}
       ${row(t('Minimise while playing'), toggleSwitch('launcher-minimize', false, { label: t('Minimise while playing') }))}
       ${row(t('Show on Discord while playing'), toggleSwitch('launcher-discord', false, { label: t('Show on Discord while playing') }))}
       ${row(
@@ -171,6 +177,12 @@ export function mountGeneral(host, ctx) {
   };
 
   const onClick = async (e) => {
+    const lookBtn = e.target.closest('[data-seg="launcher-look"]');
+    if (lookBtn) {
+      const look = setLook(lookBtn.dataset.value);
+      for (const b of host.querySelectorAll('[data-seg="launcher-look"]')) b.setAttribute('aria-pressed', String(b.dataset.value === look));
+      return;
+    }
     const sw = e.target.closest('button[role="switch"]');
     if (sw && !sw.disabled) {
       const next = sw.getAttribute('aria-checked') !== 'true';

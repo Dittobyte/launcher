@@ -1843,4 +1843,7 @@ export default {
   '{1} runs microcode {2}. These CPUs can become unstable, and crash Windows under long heavy loads like the shader translation (1 to 2 hours on every core), until the motherboard\'s BIOS carries Intel\'s microcode fix (0x12B or newer). Update the BIOS from your motherboard maker first, and turn on "Slower, keeps the PC usable" below.': '{1} はマイクロコード {2} で動作しています。これらのCPUは、マザーボードのBIOSにIntelのマイクロコード修正（0x12B以降）が含まれるまで、シェーダー変換のような長時間の高負荷（全コアで1〜2時間）で不安定になり、Windowsがクラッシュすることがあります。まずマザーボードメーカーのBIOSを更新し、下の「低速ですが、PCを使い続けられます」をオンにしてください。',
   '{1} has microcode that could not be read. These CPUs can become unstable, and crash Windows under long heavy loads like the shader translation (1 to 2 hours on every core), until the motherboard\'s BIOS carries Intel\'s microcode fix (0x12B or newer). Update the BIOS from your motherboard maker first, and turn on "Slower, keeps the PC usable" below.': '{1} のマイクロコードは読み取れませんでした。これらのCPUは、マザーボードのBIOSにIntelのマイクロコード修正（0x12B以降）が含まれるまで、シェーダー変換のような長時間の高負荷（全コアで1〜2時間）で不安定になり、Windowsがクラッシュすることがあります。まずマザーボードメーカーのBIOSを更新し、下の「低速ですが、PCを使い続けられます」をオンにしてください。',
   'Install downloads Zonith\'s setup app. Next, its setup window unpacks your game files, builds the game, and prepares shaders.': '「インストール」で Zonith のセットアップアプリをダウンロードします。続いてセットアップ画面がゲームファイルを展開し、ゲームをビルドして、シェーダーを準備します。',
+  'Look': '見た目',
+  'Classic': 'クラシック',
+  'Classic brings back the layout and colours of the older launcher. Everything else stays the same.': '「クラシック」にすると、以前のランチャーの配置と色に戻ります。ほかはすべて同じです。',
 };

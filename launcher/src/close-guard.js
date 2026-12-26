@@ -1,4 +1,4 @@
-// Close-window confirmation when setup, shader packing, downloads/updates, a hosted world, a running game, or an open save editor are active.
+// Close-window confirmation when setup, shader packing, downloads/updates, a hosted world, a running game, or unsaved save edits are active.
 // Rust (src-tauri/src/window.rs) holds CloseRequested, emits "close-requested" { id, reasons }, waits briefly
 // for "close-ack" { id } (closing automatically if the page is dead/unloaded), then waits for "close-answer" { id, close }.
 import { emit as tauriEmit, listen as tauriListen } from '@tauri-apps/api/event';
@@ -13,7 +13,7 @@ const REASON_TEXT = {
   update: () => t('The update stops and can be started again next time.'),
   download: () => t('The download stops.'),
   game: () => t('Backups while you play and crash reports stop. The game keeps running.'),
-  editor: () => t('The save editor stays open. Close it before you play.'),
+  editor: () => t('Unsaved changes in the save editor will be lost.'),
 };
 
 function defaultMinimize() {

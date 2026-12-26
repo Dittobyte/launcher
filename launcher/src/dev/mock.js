@@ -4,6 +4,7 @@
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { emit } from '@tauri-apps/api/event';
 import { crestMock } from './mock-crest.js';
+import { closeMockEditor, openMockEditor } from './mock-editor.js';
 
 const params = new URLSearchParams(location.search);
 const scenario = params.get('s') || 'ready';
@@ -623,20 +624,6 @@ async function runRepack(kind) {
   return { finished: true, shaders: total, raw_bytes: 26.3 * 2 ** 30, disk_bytes: 5.2 * 2 ** 30, seconds: 6 };
 }
 
-// The save editor: the first Open downloads it, then it is open for 8 seconds. ?editor=none: a system without a build of it.
-const mockEditor = { installed: null, open: false };
-async function openMockEditor() {
-  if (!mockEditor.installed) {
-    await runTicks('pokopia-editor-progress', (i, n) => ({ state: 'download', done: i, total: n, pct: Math.round((90 * i) / n) }), 20);
-    mockEditor.installed = 'v1.15.0';
-    emit('pokopia-editor-progress', { state: 'done', pct: 100 });
-  }
-  mockEditor.open = true;
-  emit('pokopia-editor-state', { state: 'running', code: null });
-  setTimeout(() => { mockEditor.open = false; emit('pokopia-editor-state', { state: 'exited', code: 0 }); }, 8000);
-  return true;
-}
-
 async function runTicks(event, make, count = 40) {
   for (let i = 1; i <= count; i++) {
     await sleep(150);
@@ -878,9 +865,9 @@ function handle(cmd, args) {
       return 'Removed it from Steam. Start Steam again.';
     case 'backup_status': return { settings: mockBackupSettings(), count: mockBackups.length, bytes: mockBackups.reduce((n, b) => n + b.bytes, 0), last: mockBackups[0] ?? null, ...(mockBackupError ? { last_error: mockBackupError } : {}) };
     case 'backup_list': return structuredClone(mockBackups);
-    case 'editor_status': return { supported: params.get('editor') !== 'none', installed: mockEditor.installed, open: mockEditor.open, job: null };
-    case 'editor_cancel': return null;
-    case 'editor_open': return openMockEditor();
+    case 'editor_open': return openMockEditor(args.page);
+    case 'editor_input': return null;
+    case 'editor_close': return closeMockEditor();
     case 'backup_now': mockBackupError = null; mockBackups.unshift({ version: 1, name: `20261108-15${String(mockBackups.length).padStart(2, '0')}00-manual`, created: '2026-11-08T20:00:00Z', kind: 'manual', key: 'k', profile: 'Player', files: 6, bytes: 17825792, hash: String(mockBackups.length) }); return { result: 'made', entry: mockBackups[0] };
     case 'backup_restore': return { restored: mockBackups.find((b) => b.name === args.name), safety: null };
     case 'open_backup_dir': console.info('[mock] open backups'); return null;

@@ -131,15 +131,3 @@ export function importResultState(report) {
     ? { kind: 'ok', text: t('Imported {count} files. Your previous save is kept in', { count: report.files }), path: report.backup }
     : { kind: 'ok', text: t('Imported {count} files. There was no previous save.', { count: report.files }), path: '' };
 }
-
-/**
- * What the Save Editor page shows: { kind: 'loading' | 'unsupported' | 'download' | 'open' | 'ready' }, with `pct` (null: unknown) for a
- * download and, when ready, `download` (not installed yet), `gameBusy` and `disabled` for its button.
- */
-export function editorView({ status, job = null, open = false, opening = false, gameBusy = false } = {}) {
-  if (!status) return { kind: 'loading' };
-  if (!status.supported) return { kind: 'unsupported' };
-  if (open) return { kind: 'open' };
-  if (job) return { kind: 'download', pct: job.pct == null ? null : Math.max(0, Math.min(100, Math.round(job.pct))) };
-  return { kind: 'ready', download: !status.installed, gameBusy, disabled: opening || gameBusy };
-}

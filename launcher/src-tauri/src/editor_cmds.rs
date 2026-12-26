@@ -1,116 +1,109 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The save editor's commands (editor_app.rs is the pure part). The editor is downloaded the first time it is opened, from its own
-//! GitHub releases, and checked against the SHA-256 GitHub lists. After that it keeps itself current: every opening takes a newer
-//! release first, and the background check of the games installs one too (`update_background`), never while the editor is open.
+//! The save editor inside the Save Editor page (editor_app.rs is the pure part). The editor is a program without a window: it draws
+//! into memory and sends the picture over its stdout, and takes the page's mouse and keyboard on its stdin (launcher/editor/host,
+//! wire.py and stage.py have the messages). This module starts and ends it and passes the messages on; it reads only what the launcher
+//! must know, whether there are unsaved edits and why it stopped.
 //!
 //! It opens the active profile's save and writes it itself, so the launcher keeps everything else away from that save meanwhile
 //! (guard.rs Need::Editor) and makes a before-edit copy first; the copy goes again when the save was not changed.
-//! Events: `pokopia-editor-progress` (gh_product::Progress) while a download runs, `pokopia-editor-state` { state: running | exited, code }.
 
-use serde::Serialize;
-use std::path::PathBuf;
-use std::process::Stdio;
+use serde_json::{json, Value};
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
-use tauri::{AppHandle, Emitter};
+use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
+use std::time::Duration;
+use tauri::ipc::{Channel, InvokeResponseBody};
+use tauri::AppHandle;
 
 use crate::config::game_dir;
-use crate::editor_app::{self, Installed, ASSET_SUFFIX, REPO};
-use crate::gh_product::{self, Latest, Progress};
-use crate::gh_product_job::{Claim, GhProduct};
+use crate::editor_app;
 use crate::guard::{ensure_idle, Need};
 use crate::{saveimport, savebackup};
 
-static EDITOR: GhProduct = GhProduct::new("pokopia-editor", "Pokopia Editor", editor_app::RELEASES_URL);
-static OPEN: AtomicBool = AtomicBool::new(false);
+const GAME_RUNS: &str = "The game is running. Close it first, then edit the save.";
+/// A picture of the page is a few MB at most; more is no message of the editor.
+const MESSAGE_LIMIT: usize = 64 << 20;
+/// How long the editor gets to end by itself.
+const PATIENCE: Duration = Duration::from_secs(4);
 
-const BUSY: &str = "The save editor is being downloaded. Let it finish first.";
+/// The editor that runs, from before it starts until its save is free again.
+#[derive(Default)]
+struct Running {
+    program: Mutex<Option<(Child, Option<ChildStdin>)>>,
+    dirty: AtomicBool,
+    /// the save is on the screen; before that there is nothing to end in good order
+    ready: AtomicBool,
+    closing: AtomicBool,
+    ended: Mutex<bool>,
+    ending: Condvar,
+}
 
-/// The editor this launcher started is open, or about to open.
+static NOW: LazyLock<Mutex<Option<Arc<Running>>>> = LazyLock::new(Default::default);
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn now() -> Option<Arc<Running>> {
+    lock(&NOW).clone()
+}
+
+/// The editor has a save open, or is about to.
 pub fn is_open() -> bool {
-    OPEN.load(SeqCst)
+    now().is_some()
 }
 
-/// Holds `OPEN`; dropped when the editor closes or does not start.
-struct Opened;
-
-impl Opened {
-    fn claim() -> Option<Opened> {
-        (!OPEN.swap(true, SeqCst)).then_some(Opened)
-    }
+/// The open editor holds edits that are not saved.
+pub fn is_dirty() -> bool {
+    now().is_some_and(|r| r.dirty.load(SeqCst))
 }
 
-impl Drop for Opened {
-    fn drop(&mut self) {
-        OPEN.store(false, SeqCst);
-    }
-}
-
-fn version(app: &AppHandle) -> String {
-    app.package_info().version.to_string()
-}
-
-fn installed() -> Option<Installed> {
-    editor_app::installed(&EDITOR.dir().ok()?)
-}
-
-fn latest_of(list: &[gh_product::GhRelease]) -> Option<Latest> {
-    gh_product::latest(list, ASSET_SUFFIX?, "Pokopia Editor", |_| true)
-}
-
-/// `latest` when it is newer than the installed editor.
-fn newer(latest: Option<Latest>, have: &Installed) -> Option<Latest> {
-    latest.filter(|l| crate::releases::is_newer(&l.tag, &have.tag))
-}
-
-#[derive(Serialize)]
-pub struct EditorStatus {
-    /// this system has a build of the editor
-    pub supported: bool,
-    /// the installed release's tag
-    pub installed: Option<String>,
-    pub open: bool,
-    pub job: Option<Progress>,
-}
-
-/// From this PC only, so the page never waits for GitHub.
-#[tauri::command]
-pub fn editor_status() -> EditorStatus {
-    EditorStatus { supported: ASSET_SUFFIX.is_some(), installed: installed().map(|i| i.tag), open: is_open(), job: EDITOR.job() }
-}
-
-fn install(app: &AppHandle, claim: Claim, latest: Latest) -> Result<(), String> {
-    let root = EDITOR.dir()?;
-    let tag = latest.tag.clone();
-    EDITOR.download_now(app, claim, &latest, Box::new(move |package, _| editor_app::install(&root, package, &tag)))
-}
-
-/// The newest editor this launcher can get now: the first one is downloaded, an installed one is updated when GitHub has a newer
-/// release and stays as it is when that fails. None: the player stopped the download.
-fn current(app: &AppHandle) -> Result<Option<Installed>, String> {
-    let claim = EDITOR.claim().ok_or(BUSY)?;
-    let have = installed();
-    if have.is_some() {
-        EDITOR.check_background(REPO, &version(app));
-    }
-    let (list, err) = EDITOR.releases(&version(app), have.is_none());
-    let latest = latest_of(&list);
-    let wanted = match &have {
-        Some(i) => newer(latest, i),
-        None => Some(latest.ok_or_else(|| match err {
-            Some(_) => "Could not reach GitHub to download the save editor. Check the internet connection, then try again.",
-            None => "The save editor has no release for this system right now.",
-        })?),
-    };
-    let Some(wanted) = wanted else { return Ok(have) };
-    match install(app, claim, wanted) {
-        Ok(()) => Ok(Some(installed().ok_or("The save editor could not be installed: its package is not laid out as expected.")?)),
-        Err(_) if EDITOR.cancelled() => Ok(None),
-        Err(e) if have.is_some() => {
-            diagnostic!("save editor: not updated: {e}");
-            Ok(installed())
+impl Running {
+    fn end(self: &Arc<Self>) {
+        let mut slot = lock(&NOW);
+        if slot.as_ref().is_some_and(|r| Arc::ptr_eq(r, self)) {
+            *slot = None;
         }
-        Err(e) => Err(e),
+        drop(slot);
+        *lock(&self.ended) = true;
+        self.ending.notify_all();
     }
+
+    /// Whether it ended within `t`.
+    fn wait(&self, t: Duration) -> bool {
+        let (g, _) = self.ending.wait_timeout_while(lock(&self.ended), t, |e| !*e).unwrap_or_else(|e| e.into_inner());
+        *g
+    }
+}
+
+/// Closes the open editor without saving; returns when its save is free. The page asks the player about unsaved edits first.
+pub fn close() {
+    let Some(r) = now() else { return };
+    r.closing.store(true, SeqCst);
+    if let Some((child, stdin)) = lock(&r.program).as_mut() {
+        *stdin = None; // the end of its input closes it
+        if !r.ready.load(SeqCst) {
+            let _ = child.kill();
+        }
+    }
+    if !r.wait(PATIENCE) {
+        diagnostic!("save editor: did not close by itself");
+        if let Some((child, _)) = lock(&r.program).as_mut() {
+            let _ = child.kill();
+        }
+        r.wait(PATIENCE);
+    }
+}
+
+type Page = Channel<InvokeResponseBody>;
+
+/// A message to the page in the editor's own format: `J` and a JSON object.
+fn tell(page: &Page, message: Value) {
+    let mut body = b"J".to_vec();
+    body.extend(message.to_string().into_bytes());
+    let _ = page.send(InvokeResponseBody::Raw(body));
 }
 
 /// The active profile's save folder.
@@ -123,84 +116,201 @@ fn save_folder(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(save)
 }
 
-/// Opens the active profile's save in the newest editor. False: the player stopped the download it needed first.
+/// Opens the active profile's save. `page` gets the editor's messages, then `{ t: "ended", error }`.
 #[tauri::command]
-pub async fn editor_open(app: AppHandle) -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(move || open(app)).await.map_err(|e| e.to_string())?
+pub async fn editor_open(app: AppHandle, page: Page, language: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || open(app, page, &language)).await.map_err(|e| e.to_string())?
 }
 
-const GAME_RUNS: &str = "The game is running. Close it first, then edit the save.";
+/// The page's messages for the editor, one JSON object per line. Lost when the editor has closed.
+#[tauri::command(async)]
+pub fn editor_input(lines: String) {
+    let Some(r) = now() else { return };
+    if let Some((_, Some(stdin))) = lock(&r.program).as_mut() {
+        let _ = stdin.write_all(lines.as_bytes()).and_then(|_| stdin.write_all(b"\n")).and_then(|_| stdin.flush());
+    };
+}
 
-fn open(app: AppHandle) -> Result<bool, String> {
-    if ASSET_SUFFIX.is_none() {
-        return Err("The save editor has no version for this system.".into());
+#[tauri::command]
+pub async fn editor_close() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(close).await.map_err(|e| e.to_string())
+}
+
+fn open(app: AppHandle, page: Page, language: &str) -> Result<(), String> {
+    close(); // of a page that was loaded again
+    ensure_idle(&app, &[Need::Game(GAME_RUNS), Need::Update])?;
+    let r = Arc::new(Running::default());
+    {
+        let mut slot = lock(&NOW);
+        if slot.is_some() {
+            return Err("The save editor is already open.".into());
+        }
+        *slot = Some(r.clone());
     }
-    ensure_idle(&app, &[Need::Game(GAME_RUNS), Need::Update])?;
-    save_folder(&app)?;
-    let Some(editor) = current(&app)? else { return Ok(false) };
+    let started = start(&app, &r, page, language);
+    if started.is_err() {
+        r.end();
+    }
+    started
+}
 
-    // the download can take minutes: from here on Play, a profile change and a restore are refused, and what started meanwhile is seen
-    let opened = Opened::claim().ok_or("The save editor is already open.")?;
-    ensure_idle(&app, &[Need::Game(GAME_RUNS), Need::Update])?;
-    let save = save_folder(&app)?;
-    let dir = game_dir(&app);
+fn start(app: &AppHandle, r: &Arc<Running>, page: Page, language: &str) -> Result<(), String> {
+    // from here on Play, a profile change and a restore are refused; what began just before is seen now
+    ensure_idle(app, &[Need::Game(GAME_RUNS), Need::Update])?;
+    let dir = game_dir(app);
+    let save = save_folder(app)?;
+    let romfs = editor_app::romfs(&dir)?;
+    let package = editor_app::package(&crate::paths::exe_dir(), &dir)
+        .ok_or("This package has no save editor (tools/pokohex). Extract the release zip again so tools/ is complete.")?;
+    let root = crate::paths::local_data_dir().ok_or("The launcher's data folder is not known.")?.join("save-editor");
+    let program = editor_app::program(&root, &package, || tell(&page, json!({ "t": "unpack" })))?;
+    if r.closing.load(SeqCst) {
+        return Err("The save editor is closed.".into()); // the page was left meanwhile
+    }
     let copy = savebackup::safety_copy(&dir, savebackup::KIND_EDIT)?;
-
-    // host::command: from the AppImage the editor must not inherit the launcher's libraries
-    let mut cmd = crate::host::command(&editor.program);
-    cmd.arg(&save).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    let mut child = match cmd.spawn() {
-        Ok(c) => c,
+    let drop_copy = |copy: &Option<savebackup::Entry>| {
+        if let Some(c) = copy {
+            savebackup::after_edit(&dir, c);
+        }
+    };
+    let (mut child, mut out) = match spawn(&program, &save, &root.join("state"), &romfs, editor_app::language(language)) {
+        Ok(x) => x,
         Err(e) => {
-            if let Some(c) = &copy {
-                savebackup::after_edit(&dir, c);
-            }
+            drop_copy(&copy);
             return Err(format!("Could not start the save editor: {e}"));
         }
     };
-    emit_state(&app, "running", None);
+    let stdin = child.stdin.take();
+    *lock(&r.program) = Some((child, stdin));
+    if r.closing.load(SeqCst) {
+        if let Some((child, _)) = lock(&r.program).as_mut() {
+            let _ = child.kill();
+        }
+    }
+    let r = r.clone();
     std::thread::spawn(move || {
-        let code = child.wait().ok().and_then(|s| s.code());
+        let failure = pass_on(&mut out, &page, &r.dirty, &r.ready);
+        // its output has ended, so it is ending: not waited for under the lock `close` needs to stop it
+        let status = loop {
+            if let Some((child, _)) = lock(&r.program).as_mut() {
+                if let Ok(Some(s)) = child.try_wait() {
+                    break Some(s);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
         if let Some(c) = &copy {
             savebackup::after_edit(&dir, c);
         }
-        drop(opened);
-        emit_state(&app, "exited", code);
+        let error = failure.or_else(|| {
+            let bad = status.filter(|s| !s.success() && !r.closing.load(SeqCst))?;
+            diagnostic!("save editor: ended with {bad}");
+            Some(bad.to_string())
+        });
+        r.end();
+        tell(&page, json!({ "t": "ended", "error": error }));
     });
-    Ok(true)
+    Ok(())
 }
 
-#[derive(Serialize, Clone)]
-struct StateEvent {
-    state: &'static str,
-    code: Option<i32>,
+fn spawn(program: &Path, save: &Path, state: &Path, romfs: &Path, language: &str) -> std::io::Result<(Child, std::process::ChildStdout)> {
+    std::fs::create_dir_all(state)?;
+    let log = std::fs::File::create(state.join("editor.log"))?;
+    // host::command: from the AppImage the editor must not inherit the launcher's libraries
+    let mut cmd = crate::host::command(program);
+    cmd.arg("--save").arg(save).arg("--state").arg(state).arg("--romfs").arg(romfs).args(["--language", language]);
+    cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(log);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let mut child = cmd.spawn()?;
+    let out = child.stdout.take().ok_or_else(|| std::io::Error::other("no output"))?;
+    Ok((child, out))
 }
 
-fn emit_state(app: &AppHandle, state: &'static str, code: Option<i32>) {
-    let _ = app.emit("pokopia-editor-state", StateEvent { state, code });
-}
-
-/// Stops the download.
-#[tauri::command]
-pub fn editor_cancel() {
-    EDITOR.cancel();
-}
-
-/// An installed editor is updated by itself, on a thread of its own: the check of the games that calls this does not wait for it. One
-/// that was never opened is not downloaded.
-pub fn update_background(app: &AppHandle) {
-    let Some(have) = installed().filter(|_| !is_open() && !EDITOR.running()) else { return };
-    let app = app.clone();
-    std::thread::spawn(move || {
-        let Some(claim) = EDITOR.claim() else { return };
-        EDITOR.check_background(REPO, &version(&app));
-        let (list, _) = EDITOR.releases(&version(&app), false);
-        let Some(latest) = newer(latest_of(&list), &have) else { return };
-        if is_open() {
-            return;
+/// Every message of the editor to the page, until its output ends. Returns why it failed when it said so.
+fn pass_on(out: &mut impl Read, page: &Page, dirty: &AtomicBool, ready: &AtomicBool) -> Option<String> {
+    let mut failure = None;
+    while let Some(message) = next_message(out) {
+        if message[0] == b'J' {
+            let m: Value = serde_json::from_slice(&message[1..]).unwrap_or_default();
+            match m["t"].as_str() {
+                Some("edited") => dirty.store(m["edited"] == true, SeqCst),
+                Some("ready") => ready.store(true, SeqCst),
+                Some("failed") => {
+                    failure = Some(m["text"].as_str().unwrap_or_default().to_string());
+                    continue;
+                }
+                _ => {}
+            }
         }
-        if let Err(e) = install(&app, claim, latest) {
-            diagnostic!("save editor: not updated: {e}");
+        let _ = page.send(InvokeResponseBody::Raw(message));
+    }
+    dirty.store(false, SeqCst);
+    failure
+}
+
+/// The next message without its length; None at the end, or when it is none.
+fn next_message(out: &mut impl Read) -> Option<Vec<u8>> {
+    let mut n = [0; 4];
+    out.read_exact(&mut n).ok()?;
+    let n = u32::from_le_bytes(n) as usize;
+    if n == 0 || n > MESSAGE_LIMIT {
+        return None;
+    }
+    let mut message = vec![0; n];
+    out.read_exact(&mut message).ok()?;
+    Some(message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn message(body: &[u8]) -> Vec<u8> {
+        [&(body.len() as u32).to_le_bytes(), body].concat()
+    }
+
+    #[test]
+    fn messages_reach_the_page_and_tell_of_unsaved_edits() {
+        let got = Arc::new(Mutex::new(Vec::new()));
+        let to = got.clone();
+        let page: Page = Channel::new(move |body| {
+            if let InvokeResponseBody::Raw(b) = body {
+                to.lock().unwrap().push(b);
+            }
+            Ok(())
+        });
+        let picture = b"F\0\0\x01\xffpng".as_slice();
+        let edited = br#"J{"t":"edited","edited":true}"#.as_slice();
+        let dirty = AtomicBool::new(false);
+        let stream = [message(picture), message(edited)].concat();
+        // the end of the stream is the end of the edits; before it they count
+        struct Ends<'a>(&'a [u8], &'a AtomicBool, bool);
+        impl Read for Ends<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                if self.0.is_empty() {
+                    self.2 = self.1.load(SeqCst);
+                }
+                self.0.read(buf)
+            }
         }
-    });
+        let mut s = Ends(&stream, &dirty, false);
+        assert_eq!(pass_on(&mut s, &page, &dirty, &AtomicBool::default()), None);
+        assert!(s.2 && !dirty.load(SeqCst));
+        assert_eq!(*got.lock().unwrap(), [picture.to_vec(), edited.to_vec()]);
+
+        let failed = message(br#"J{"t":"failed","text":"no save"}"#);
+        assert_eq!(pass_on(&mut failed.as_slice(), &page, &dirty, &AtomicBool::default()).as_deref(), Some("no save"));
+        assert_eq!(got.lock().unwrap().len(), 2, "the failure goes out once, when it has ended");
+    }
+
+    #[test]
+    fn what_is_no_message_ends_the_reading() {
+        assert_eq!(next_message(&mut u32::MAX.to_le_bytes().as_slice()), None);
+        assert_eq!(next_message(&mut [0u8; 4].as_slice()), None);
+        assert_eq!(next_message(&mut [9, 0, 0, 0, b'J'].as_slice()), None);
+    }
 }

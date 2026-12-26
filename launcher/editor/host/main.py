@@ -106,6 +106,8 @@ def run(a, wire):
     rhi_widget.install()
     ga = import_editor(a.state)
     ga.SETTINGS = settings
+    import gui.pages.bag as bag
+    bag.HERE = os.path.join(os.path.expanduser('~'), 'Documents')    # presets: not in the program's folder, which an update replaces
 
     from stage import Stage
     win = ga.App(a.save)

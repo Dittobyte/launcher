@@ -1,109 +1,133 @@
-// Recompia Save Editor sub-page: opens the active profile's save in Pokopia Editor (GPL-3.0, github.com/cycalo/Pokopia-Editor), a
-// program with its own window. Rust (editor_cmds.rs) downloads it the first time, keeps it current and backs the save up first; this
-// page shows the download, whether the editor is open, and what went wrong.
+// Recompia Save Editor sub-page: the active profile's save in Pokopia Editor (GPL-3.0, github.com/cycalo/Pokopia-Editor), which runs
+// without a window and is drawn here (editor-stage.js). Rust (editor_cmds.rs) unpacks and starts it and backs the save up first. The
+// editor lives as long as this page: leaving it, or pressing Play, closes it, after a question when there are unsaved edits.
 import '../style/saves.css';
+import { Channel } from '@tauri-apps/api/core';
 import { api } from '../api.js';
-import { t } from '../i18n.js';
+import { language, t } from '../i18n.js';
 import { store } from '../store.js';
-import { activeProfileName, editorView, isGameBusy } from '../saves-model.js';
-import { button, errText, esc, problem, progress, toast } from '../ui/index.js';
-
-const PROJECT_URL = 'https://github.com/cycalo/Pokopia-Editor';
+import { mountStage } from '../editor-stage.js';
+import { preparePercent } from '../editor-stage-model.js';
+import { isGameBusy } from '../saves-model.js';
+import { button, confirm, errText, esc, problem, progress } from '../ui/index.js';
 
 export async function render(el, ctx) {
   let gone = false;
-  let status = null;        // editor_status; null until it answered
-  let opening = false;      // an Open click is on its way to Rust
-  let error = '';
-  let profile = '';
+  let stage = null;
+  let run = 0;             // counts the starts: a message of an earlier editor is not this one's
+  let running = false;
+  let dirty = false;
+  let waitsForGame = false;
 
-  function draw() {
+  function stop() {
+    stage?.dispose();
+    stage = null;
+    running = dirty = false;
+  }
+
+  /** A page instead of the editor. */
+  function card({ tone = 'info', body, action = '' }) {
     if (gone) return;
-    const view = editorView({ status, job: store.state.editorJob, open: store.state.editorOpen, opening, gameBusy: isGameBusy(store.state) });
-    const title = profile ? t('Edit save: {name}', { name: profile }) : t('Save Editor');
-    const failed = error
-      ? problem({ tone: 'danger', icon: 'circle-x', title: t('Save Editor'), body: error, cls: 'saves-banner', id: 'ed-error' })
-      : '';
-    const about = `<p class="saves-note">${esc(t('Pokopia Editor by cycalo is downloaded from GitHub the first time and updates by itself after that.'))}${
-      status?.installed ? ` <span class="num" id="ed-version">${esc(status.installed)}</span>` : ''}</p>`;
-    let main;
-    if (view.kind === 'loading') {
-      main = `<p class="saves-empty">${esc(t('Loading'))}</p>`;
-    } else if (view.kind === 'unsupported') {
-      main = problem({ tone: 'info', title: t('Save Editor'), body: t('The save editor has no version for this system.'), cls: 'saves-banner', id: 'ed-unsupported' });
-    } else if (view.kind === 'download') {
-      main = `<div class="task-block" id="ed-download">
-        <p class="task-pc num">${view.pct == null ? '…' : `${view.pct}%`}</p>
-        ${progress(view.pct, { label: t('Downloading the save editor') })}
-        <p class="task-msg">${esc(t('Downloading the save editor'))}</p>
-        <div class="acts">${button(t('Cancel'), { variant: 'sm', id: 'ed-cancel' })}</div>
-      </div>`;
-    } else if (view.kind === 'open') {
-      main = problem({ tone: 'info', title: t('Save Editor'), body: t('The save editor is open. Save your changes there and close it first.'), cls: 'saves-banner', id: 'ed-running' });
-    } else {
-      main = `<p class="saves-note">${esc(t('The save editor opens in its own window with this save. A backup is made first.'))}</p>
-        <div class="acts">
-          ${button(view.download ? t('Download and open') : t('Open the save editor'), {
-            variant: 'primary', icon: view.download ? 'download' : 'pencil', id: 'ed-open', busy: opening, disabled: view.disabled,
-            reason: view.gameBusy ? t('The game must be closed.') : opening ? t('One moment') : '',
-          })}
-          ${button(t('Open on GitHub'), { variant: 'sm', icon: 'external-link', id: 'ed-project' })}
-        </div>
-        ${view.gameBusy ? `<p class="disabled-why">${esc(t('The game must be closed.'))}</p>` : ''}`;
-    }
-    el.innerHTML = `<div class="one"><section id="save-editor">
-      <h2 class="page-title" id="ed-title">${esc(title)}</h2>
-      ${failed}${main}${view.kind === 'unsupported' ? '' : about}
-    </section></div>`;
+    stop();
+    el.innerHTML = `<div class="one">${problem({
+      tone, icon: tone === 'danger' ? 'circle-x' : undefined, title: t('Save Editor'), body, cls: 'saves-banner', id: 'ed-card',
+      actions: action ? button(action, { variant: 'primary', icon: 'pencil', id: 'ed-open' }) : '',
+    })}</div>`;
+    el.querySelector('#ed-open')?.addEventListener('click', start);
   }
 
-  async function refresh() {
+  function wait(text, pct = null) {
+    const box = el.querySelector('#ed-wait');
+    if (!box) return;
+    box.hidden = !text;
+    if (!text) return;
+    box.innerHTML = `<div class="task-block">
+      <p class="task-pc num">${pct == null ? '…' : `${pct}%`}</p>
+      ${progress(pct, { label: text })}
+      <p class="task-msg">${esc(text)}</p>
+      <p class="saves-note">${esc(t('Pokopia Editor by cycalo'))}</p>
+    </div>`;
+  }
+
+  function onMessage(m) {
+    if (m.t === 'unpack') wait(t('Unpacking the save editor. This happens once per version.'));
+    else if (m.t === 'prepare') wait(t("Making the editor's names and pictures from your game files. This happens once per version."), preparePercent(m));
+    else if (m.t === 'starting') wait(t('Starting the save editor'));
+    else if (m.t === 'ready') { wait(''); stage?.focus(); }
+    else if (m.t === 'edited') dirty = Boolean(m.edited);
+    else if (m.t === 'ended') {
+      if (m.error) card({ tone: 'danger', body: t('The save editor stopped: {error}', { error: errText(m.error) }), action: t('Open the save editor') });
+      else card({ body: t('The save editor is closed.'), action: t('Open the save editor') });
+    }
+  }
+
+  async function start() {
+    if (gone || running) return;
+    if (isGameBusy(store.state)) {
+      waitsForGame = true;
+      return card({ body: t('The game is running. Close it first, then edit the save.') });
+    }
+    waitsForGame = false;
+    running = true;
+    const mine = ++run;
+    el.innerHTML = `<div class="ed-root"><div class="ed-stage" id="ed-stage"></div><div class="ed-wait" id="ed-wait"></div></div>`;
+    const view = mountStage(el.querySelector('#ed-stage'), { label: t('Save Editor'), on: onMessage });
+    stage = view;
+    wait(t('Starting the save editor'));
+    const page = new Channel();
+    page.onmessage = (buffer) => { if (mine === run && stage === view) view.receive(buffer); };
     try {
-      const s = await api.editorStatus();
-      if (gone) return;
-      status = s;
-      store.patch({ editorOpen: s.open, editorJob: s.job ?? null }, 'editor');
+      await api.editorOpen({ page, language });
     } catch (e) {
-      error = errText(e);
+      if (mine === run && !gone) card({ tone: 'danger', body: errText(e), action: t('Try again') });
     }
-    draw();
   }
 
-  async function open() {
-    if (opening) return;
-    opening = true;
-    error = '';
-    draw();
-    try {
-      await api.editorOpen();
-    } catch (e) {
-      error = errText(e);
-    }
-    opening = false;
-    await refresh();
+  /** Ends the editor and waits until its save is free. */
+  async function close() {
+    run++;
+    stop();
+    try { await api.editorClose(); } catch (e) { console.error('editor_close', e); }
   }
 
-  const onClick = (e) => {
-    const id = e.target.closest('button')?.id;
-    if (id === 'ed-open') open();
-    else if (id === 'ed-cancel') api.editorCancel().catch((err) => toast(errText(err), 'error'));
-    else if (id === 'ed-project') api.openLink({ url: PROJECT_URL }).catch((err) => toast(errText(err), 'error'));
-  };
-  el.addEventListener('click', onClick);
-
-  let wasBusy = null;
-  ctx?.on?.((s, why) => {
-    const busy = isGameBusy(s);
-    if (why === 'editor' || busy !== wasBusy) draw();
-    wasBusy = busy;
+  ctx?.beforeLeave?.(async () => {
+    if (dirty && !await confirm({
+      title: t('Leave without saving?'),
+      body: t('You have unsaved changes in the save editor. Leaving now will discard them. Your save on disk has not been changed.'),
+      ok: t('Leave'),
+      cancel: t('Cancel'),
+      danger: true,
+      focusCancel: true,
+    })) return false;
+    if (running) await close();
+    return true;
   });
 
-  draw();
-  api.profilesList().then((p) => { profile = activeProfileName(p); draw(); }, () => {});
-  await refresh();
+  ctx?.beforePlay?.(async (opts = {}) => {
+    if (dirty) {
+      if (opts.automatic) return false;
+      if (!await confirm({
+        title: t('Play with unsaved save edits?'),
+        body: t('You have unsaved changes in the save editor. They are lost when the game starts.'),
+        ok: t('Play anyway'),
+        cancel: t('Cancel'),
+        danger: true,
+        focusCancel: true,
+      })) return false;
+    }
+    if (running) {
+      await close();
+      card({ body: t('The save editor is closed.'), action: t('Open the save editor') });
+    }
+    return true;
+  });
 
+  ctx?.on?.((s) => { if (waitsForGame && !isGameBusy(s)) start(); });
+
+  start();
   return () => {
     gone = true;
-    el.removeEventListener('click', onClick);
+    if (running) close();
+    else stop();
   };
 }

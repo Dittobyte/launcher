@@ -225,9 +225,10 @@ class Stage(QObject):
         self.type(str(m['text']))
 
     def on_paste(self, m):
-        self.pasting = True
-        self.app.clipboard().setText(str(m['text']))
-        self.pasting = False
+        if m['text']:       # nothing on it: what the editor itself copied stays
+            self.pasting = True
+            self.app.clipboard().setText(str(m['text']))
+            self.pasting = False
         window = self.app.focusWindow() or self.win.windowHandle()
         for action in (QTest.KeyAction.Press, QTest.KeyAction.Release):
             QTest.keyEvent(action, window, Qt.Key_V, Qt.ControlModifier)

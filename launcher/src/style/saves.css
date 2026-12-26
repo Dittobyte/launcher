@@ -128,6 +128,113 @@
   word-break: break-all;
 }
 
+/* Save Editor sub-page: the editor's picture takes all the room there is */
+.bd:has(.ed-root) {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding-bottom: 14px;
+}
+
+.page-host:has(.ed-root),
+.subpage-body:has(.ed-root) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.ed-root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding-top: 10px;
+  position: relative;
+}
+
+.ed-stage {
+  position: relative;
+  flex: 1;
+  min-height: 280px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.ed-stage canvas,
+.ed-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* over the picture, clear: it takes the mouse and the keyboard */
+.ed-input {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px;
+  touch-action: none;
+  user-select: none;
+}
+
+.pad-nav .ed-stage:focus-within {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+/* a low window: the game's bar and the page's title make room, the way back stays */
+@media (max-height: 860px) {
+  #screen:has(.ed-root) > :is(.ctl, .stage) {
+    display: none;
+  }
+
+  .bd:has(.ed-root) .subpage-head {
+    margin: 0;
+    padding: 4px 0;
+    border: 0;
+  }
+
+  .bd:has(.ed-root) .subpage-head h2 {
+    font-size: var(--text-section);
+  }
+
+  .ed-root {
+    padding-top: 0;
+  }
+}
+
+/* the controller's pointer */
+.ed-pointer {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 35%);
+  box-shadow: 0 0 0 1px #000;
+  pointer-events: none;
+}
+
+.ed-pointer[hidden],
+.ed-wait[hidden] {
+  display: none;
+}
+
+.ed-wait {
+  position: absolute;
+  inset: 0;
+  padding: 24px;
+  background: var(--bg, var(--surface));
+}
+
 /* Narrow / 900x440 responsive adjustments */
 @media (max-width: 960px) {
   .saves-row .row,

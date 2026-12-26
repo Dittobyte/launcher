@@ -6,8 +6,7 @@
 //! - Games: at start and every 30 minutes; Recompia, then Zonith and Crest. `update-check.json`, events `"update-check"`,
 //!   `"zonith-update"`, `"crest-update"`.
 //! Both also check when the window gets the focus, a game closes, the PC wakes or is back online, and ask for attention in the taskbar
-//! once per new version. An update is offered, never installed by itself (docs/SPEC.md); only the save editor, once installed, is kept
-//! current without asking (editor_cmds.rs).
+//! once per new version. An update is offered, never installed by itself (docs/SPEC.md).
 
 use std::fs;
 use std::path::PathBuf;
@@ -47,9 +46,6 @@ static LAUNCHER: LazyLock<Checker> = LazyLock::new(|| {
 static GAMES: LazyLock<Checker> = LazyLock::new(|| Checker::new(Product::Recompia, Cadence::GAMES, "update-check.json", "update-check", check_games));
 
 fn check_games(app: &AppHandle, trigger: Trigger) -> Result<CheckOutcome, CheckFailure> {
-    if !crate::guard::game_running(&app.play()) {
-        crate::editor_cmds::update_background(app);
-    }
     // the page itself loads Zonith's and Crest's lists at start
     if trigger != Trigger::Startup {
         if crate::zonith_cmds::check_background(app) {

@@ -125,11 +125,6 @@ pub fn safe_tag(tag: &str) -> String {
     if t.is_empty() || t.chars().all(|c| c == '.') { "latest".into() } else { t }
 }
 
-/// Whether the asset has to be unpacked; anything else is the program itself.
-pub fn is_archive(asset: &str) -> bool {
-    [".zip", ".tar.gz"].iter().any(|e| asset.ends_with(e))
-}
-
 /// The one folder an unpacked release archive holds (`Crest-0.2.0/`), or None when it holds anything else beside it.
 pub fn single_top(unpacked: &Path) -> Option<PathBuf> {
     let entries: Vec<_> = std::fs::read_dir(unpacked).ok()?.flatten().collect();

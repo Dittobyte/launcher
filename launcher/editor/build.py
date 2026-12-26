@@ -12,6 +12,7 @@ this script does not know stops the build, so a new release never brings game co
 """
 import argparse
 import ast
+import hashlib
 import json
 import os
 import re
@@ -231,7 +232,9 @@ def main():
         shutil.copytree(src, f'{s}/Pokopia-Editor', ignore=without_game_content)
         shutil.copytree(HERE, f'{s}/launcher-editor', ignore=shutil.ignore_patterns('__pycache__'))
         pack(f'{a.out}/source.tar.gz', s, f'save-editor-source-{tag}')
-    write(f'{a.out}/editor.json', json.dumps({'tag': tag}) + '\n')
+    with open(f'{a.out}/editor.tar.gz', 'rb') as f:
+        build = hashlib.file_digest(f, 'sha256').hexdigest()[:12]     # the launcher unpacks another build into another folder
+    write(f'{a.out}/editor.json', json.dumps({'tag': tag, 'build': build}) + '\n')
 
 
 if __name__ == '__main__':

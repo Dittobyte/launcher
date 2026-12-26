@@ -42,7 +42,7 @@ check(conf.identifier === 'org.pkp-recomp.launcher', 'identifier unchanged');
 
   const editor = closePrompt(['editor']);
   check(
-    editor.lines.length === 1 && editor.lines[0] === 'The save editor stays open. Close it before you play.',
+    editor.lines.length === 1 && editor.lines[0] === 'Unsaved changes in the save editor will be lost.',
     'X2: editor wording',
   );
   check(!editor.minimise, 'editor-only prompt omits Minimise');

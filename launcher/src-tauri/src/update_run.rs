@@ -44,7 +44,7 @@ fn other_work(app: &AppHandle) -> Option<String> {
         .or_else(crate::crest_cmds::busy_reason)
         .map(String::from)
         .or_else(|| crate::world_server::is_running(app.world_server().inner()).then(|| "A co-op world server is running. Stop it first, then update.".into()))
-        .or_else(|| crate::editor_cmds::is_open().then(|| crate::guard::EDITOR_OPEN.into()))
+        .or_else(|| crate::editor_cmds::is_dirty().then(|| crate::guard::EDITOR_OPEN.into()))
 }
 
 fn steps(app: &AppHandle, st: &update::UpdateState, plan: &dyn Fn() -> Result<Plan, String>, play_after: bool, log: &setuplog::SetupLog) -> Result<(), String> {

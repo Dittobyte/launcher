@@ -261,7 +261,7 @@ fn collect_close_reasons(f: CloseFlags) -> Vec<&'static str> {
     reasons
 }
 
-/// What background work, running game, open save editor, or hosted world currently needs confirmation before closing the window.
+/// What background work, running game, unsaved save edits, or hosted world currently needs confirmation before closing the window.
 pub fn active_close_reasons(window: &tauri::Window) -> Vec<&'static str> {
     let recompia_running = window
         .play()
@@ -283,7 +283,7 @@ pub fn active_close_reasons(window: &tauri::Window) -> Vec<&'static str> {
         game: recompia_running
             || crate::zonith_cmds::game_running()
             || crate::crest_cmds::game_running(),
-        editor: crate::editor_cmds::is_open(),
+        editor: crate::editor_cmds::is_dirty(),
     })
 }
 
@@ -331,13 +331,16 @@ fn perform_close(window: tauri::Window) {
     window.updates().cancel();
     crate::zonith_cmds::zonith_cancel();
     crate::crest_cmds::crest_cancel();
-    crate::editor_cmds::editor_cancel();
     let _ = window.set_progress_bar(ProgressBarState { status: Some(ProgressBarStatus::None), progress: None });
 
     let ws = window.world_server().inner().clone();
-    if crate::world_server::is_running(&ws) {
+    let world = crate::world_server::is_running(&ws);
+    if world || crate::editor_cmds::is_open() {
         std::thread::spawn(move || {
-            let _ = crate::world_server::stop_server(&ws);
+            crate::editor_cmds::close();
+            if world {
+                let _ = crate::world_server::stop_server(&ws);
+            }
             let _ = window.destroy();
         });
     } else {
@@ -373,6 +376,15 @@ pub fn on_event(window: &tauri::Window, event: &WindowEvent) {
             let reasons = active_close_reasons(window);
             if reasons.is_empty() {
                 save_window_place(window);
+                if crate::editor_cmds::is_open() {
+                    // nothing unsaved in it: it closes first, which also frees the save and drops the copy made of it
+                    api.prevent_close();
+                    let win = window.clone();
+                    std::thread::spawn(move || {
+                        crate::editor_cmds::close();
+                        let _ = win.destroy();
+                    });
+                }
                 return;
             }
             api.prevent_close();

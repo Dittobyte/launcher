@@ -291,7 +291,7 @@ pub fn acquire(version: &str, updated_flag: bool) -> Option<PrimaryGuard> {
 
 /// Why the launcher must not restart right now (game, setup, world server, update, download, shader repack).
 pub fn busy_reason_for_restart(app: &AppHandle) -> Option<String> {
-    if crate::editor_cmds::is_open() {
+    if crate::editor_cmds::is_dirty() {
         return Some(crate::guard::EDITOR_OPEN.into());
     }
     if crate::guard::game_running(&app.play()) {

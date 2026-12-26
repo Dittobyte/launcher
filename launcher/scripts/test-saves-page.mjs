@@ -449,12 +449,6 @@ check(model.backupDetailText({ count: 2, bytes: 17825792, last: { created: '2026
 check(model.backupEntryMeta({ kind: 'before-edit', bytes: 1048576, profile: 'Player' }) === 'Before a save edit · 1.0 MB · Player', 'backupEntryMeta');
 check(model.profileDetailLine({ id: 'default', name: 'Player' }, 'default', { default: 13104 }) === 'Playing · Play time: 3 h 38 min', 'profileDetailLine active');
 check(model.profileDetailLine({ id: 'p1', name: 'Guest' }, 'default', {}) === '', 'profileDetailLine inactive no playtime');
-check(model.editorView({}).kind === 'loading', 'editorView loading');
-check(model.editorView({ status: { supported: false } }).kind === 'unsupported', 'editorView unsupported');
-check(model.editorView({ status: { supported: true }, job: { state: 'download', pct: 45.2 } }).pct === 45, 'editorView download');
-check(model.editorView({ status: { supported: true, installed: 'v1' }, open: true }).kind === 'open', 'editorView open');
-check(model.editorView({ status: { supported: true, installed: null } }).download === true, 'editorView ready to download');
-check(model.editorView({ status: { supported: true, installed: 'v1' }, gameBusy: true }).disabled === true, 'editorView waits for the game');
 const testSrc = makeSource({ pkp: { 'fs.save_dir': 'save', 'backup.interval_minutes': '5', 'backup.keep': '20' }, controls: {}, controls_exists: true }, {});
 check(model.saveSettingsValues(testSrc).backup_minutes === '5' && model.saveSettingsValues(testSrc).backup_keep === '20', 'saveSettingsValues timed');
 const defaultSrc = makeSource({ pkp: { 'fs.save_dir': 'save' }, controls: {}, controls_exists: true }, {});
@@ -476,8 +470,8 @@ check(model.saveDirWarning({ path: 'D:/Empty', exists: true, has_save: false })?
 // ---- 2. Mock Tauri IPC + trace command order ----
 const { mockIPC } = await import('@tauri-apps/api/mocks');
 const calls = [];
-let mockEditor = { supported: true, installed: null, open: false, job: null };
-let editorOpens = async () => true;
+let editorPage$ = null;        // the channel the save editor's messages go to
+let editorOpens = async () => null;
 let mockProfiles = { active: 'default', profiles: [{ id: 'default', name: 'Player', uid: '', nickname: 'Player', net_uid: '' }] };
 let mockPlayTimes = { default: 13104 };
 let mockPkp = { 'fs.save_dir': '', 'backup.keep': '10' };
@@ -488,7 +482,7 @@ let mockBackups = [
 let mockWorlds = [{ name: 'Demo World', path: 'D:/WorldServers/Demo World', has_save: true }];
 
 mockIPC((cmd, args) => {
-  calls.push({ cmd, args: structuredClone(args ?? null) });
+  calls.push({ cmd, args: cmd === 'editor_open' ? { language: args.language } : structuredClone(args ?? null) });
   switch (cmd) {
     case 'read_settings': return { game_dir: 'C:/Games/Recompia', pkp_exists: true, controls_exists: true, pkp: { ...mockPkp }, controls: {} };
     case 'write_settings':
@@ -541,9 +535,9 @@ mockIPC((cmd, args) => {
     case 'save_sources': return [{ label: 'Eden', path: 'C:/Eden/save/0000' }];
     case 'import_save': return { source: args.source, files: 12, backup: 'C:/Games/Recompia/save.before-1', target: 'C:/Games/Recompia/save' };
     case 'pick_folder': return 'D:/Picked/Save';
-    case 'editor_status': return structuredClone(mockEditor);
-    case 'editor_open': return editorOpens();
-    case 'editor_cancel': return null;
+    case 'editor_open': editorPage$ = args.page; return editorOpens(args);
+    case 'editor_input': return null;
+    case 'editor_close': return null;
     case 'open_link': return null;
     case 'world_server_worlds': return structuredClone(mockWorlds);
     case 'world_server_open_dir': return null;
@@ -780,60 +774,95 @@ function openDialogs() {
   host.remove();
 }
 
-// ---- 5. Recompia Save Editor: download, open, errors, game running, no build for this system ----
+// ---- 5. Recompia Save Editor: start, picture, input, unsaved edits on leaving and on Play, errors, game running ----
 {
-  const open = async () => {
-    const host = fakeDocument.createElement('div');
-    fakeDocument.body.appendChild(host);
-    const subs = [];
-    const off = store.subscribe((s, why) => subs.forEach((fn) => fn(s, why)));
-    const dispose = await editorPage.render(host, { on: (fn) => subs.push(fn) });
-    await tick();
-    return { host, close: () => { dispose(); off(); host.remove(); } };
+  const drawn = [];
+  FakeElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 144 });
+  FakeElement.prototype.getContext = () => ({ drawImage: (pic, x, y) => drawn.push([pic.size, x, y]) });
+  globalThis.createImageBitmap = async (blob) => ({ size: blob.size, close() {} });
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+  const J = (m) => new TextEncoder().encode(`J${JSON.stringify(m)}`).buffer;
+  const F = (x, y, w, h, W, H, bytes) => {
+    const out = new Uint8Array(13 + bytes);
+    out[0] = 70;
+    [x, y, w, h, W, H].forEach((n, i) => new DataView(out.buffer).setUint16(1 + 2 * i, n, true));
+    return out.buffer;
   };
+  const tell = async (...ms) => { for (const m of ms) editorPage$.onmessage(m instanceof ArrayBuffer ? m : J(m)); await tick(); };
+  const count = (cmd) => calls.filter((c) => c.cmd === cmd).length;
+  const sent = () => calls.filter((c) => c.cmd === 'editor_input').flatMap((c) => c.args.lines.split('\n').map((l) => JSON.parse(l)));
 
-  const first = await open();
-  const btn = () => first.host.querySelector('#ed-open');
-  check(first.host.querySelector('#ed-title').textContent === 'Edit save: Player', 'The title names the active profile');
-  check(btn().textContent.includes('Download and open'), 'An editor that is not installed is offered as a download');
-
-  // the download shows while editor_open runs, and Cancel stops it
-  let finish;
-  editorOpens = () => new Promise((r) => { finish = r; });
-  btn().click();
+  const host = fakeDocument.createElement('div');
+  fakeDocument.body.appendChild(host);
+  const subs = [];
+  let leaveGuard, playGuard;
+  const off = store.subscribe((st, why) => subs.forEach((fn) => fn(st, why)));
+  const dispose = await editorPage.render(host, { on: (fn) => subs.push(fn), beforeLeave: (fn) => { leaveGuard = fn; }, beforePlay: (fn) => { playGuard = fn; } });
   await tick();
-  check(btn().disabled, 'A second click waits for the first');
-  store.patch({ editorJob: { state: 'download', pct: 45 } }, 'editor');
-  check(first.host.querySelector('#ed-download').textContent.includes('45%'), 'The download shows its share');
-  first.host.querySelector('#ed-cancel').click();
+  check(count('editor_open') === 1 && calls.find((c) => c.cmd === 'editor_open').args.language === 'en', 'The page opens the save at once, in the launcher\'s language');
+  await tell({ t: 'prepare', done: 3, total: 4 });
+  check(host.querySelector('#ed-wait').textContent.includes('75%'), 'Making the names and pictures shows its share');
+  await tell({ t: 'ready' });
+  check(host.querySelector('#ed-wait').hidden, 'Nothing lies over the editor once it is ready');
+
+  await tell(F(0, 48, 200, 48, 200, 144, 7), { t: 'shown' });
+  const canvas = host.querySelector('canvas');
+  check(canvas.width === 200 && canvas.height === 144 && String(drawn.at(-1)) === '7,0,48', 'A part of the picture is drawn at its place');
+  check(sent().some((m) => m.t === 'ack'), 'The picture is acknowledged after it was drawn');
+
+  const input = host.querySelector('textarea');
+  const key = (type, init) => { const e = new FakeEvent(type); Object.assign(e, init); input.dispatchEvent(e); return e; };
+  key('keydown', { key: 's', code: 'KeyS', ctrlKey: true });
   await tick();
-  check(calls.some((c) => c.cmd === 'editor_cancel'), 'Cancel stops the download');
-
-  mockEditor = { supported: true, installed: 'v1.15.0', open: true, job: null };
-  finish(true);
+  check(sent().some((m) => m.t === 'key' && m.key === 's' && m.mod === 'c' && m.k === 'down'), 'Keys reach the editor with their modifiers');
+  key('blur', {});
   await tick();
-  check(!!first.host.querySelector('#ed-running') && !btn(), 'While the editor is open the page says so and offers no second one');
+  check(sent().some((m) => m.t === 'key' && m.key === 's' && m.k === 'up'), 'A key held when the page loses the focus is let go');
 
-  mockEditor.open = false;
-  store.patch({ editorOpen: false }, 'editor');
-  check(btn().textContent.includes('Open the save editor'), 'After it closed it can be opened again');
-  check(first.host.querySelector('#ed-version').textContent === 'v1.15.0', 'The installed version is shown');
+  check(await playGuard({ automatic: true }) === true && count('editor_close') === 1, 'Play closes an editor without unsaved edits');
+  check(!!host.querySelector('#ed-open'), 'It can be opened again after that');
+  host.querySelector('#ed-open').click();
+  await tick();
+  check(count('editor_open') === 2, 'Open starts it again');
 
+  await tell({ t: 'ready' }, { t: 'edited', edited: true });
+  check(await playGuard({ automatic: true }) === false, 'An automatic start does not drop unsaved edits');
+  const answer = async (guard, yes) => {
+    const done = guard();
+    await tick();
+    openDialogs()[0].querySelector(`[data-answer="${yes ? 'ok' : ''}"]`).click();
+    return done;
+  };
+  check(await answer(playGuard, false) === false && count('editor_close') === 1, 'Cancel keeps the editor open when Play is pressed');
+  check(await answer(leaveGuard, false) === false && count('editor_close') === 1, 'Cancel stays on the page');
+  await tell({ t: 'edited', edited: false });
+  check(await leaveGuard() === true && count('editor_close') === 2, 'Leaving without unsaved edits closes the editor and does not ask');
+  dispose();
+
+  // a new page: errors, and the game
   editorOpens = async () => { throw 'There is no save to edit yet. Play the game once, or import a save in Settings, then try again.'; };
-  btn().click();
+  const dispose2 = await editorPage.render(host, { on: (fn) => subs.push(fn), beforeLeave() {}, beforePlay() {} });
   await tick();
-  check(first.host.querySelector('#ed-error').textContent.includes('no save to edit') && !btn().disabled, 'A refusal is shown and can be tried again');
+  check(host.querySelector('#ed-card').textContent.includes('no save to edit') && !!host.querySelector('#ed-open'), 'A refusal is shown and can be tried again');
+  editorOpens = async () => null;
+  host.querySelector('#ed-open').click();
+  await tick();
+  await tell({ t: 'ready' }, { t: 'ended', error: 'exit code: 3' });
+  check(host.querySelector('#ed-card').textContent.includes('exit code: 3'), 'An editor that stopped by itself says why');
+  dispose2();
 
   store.patch({ game: { state: 'running' } }, 'game');
-  check(btn().disabled && first.host.querySelector('.disabled-why').textContent.includes('must be closed'), 'The game must be closed first');
+  const opens = count('editor_open');
+  const dispose3 = await editorPage.render(host, { on: (fn) => subs.push(fn), beforeLeave() {}, beforePlay() {} });
+  await tick();
+  check(count('editor_open') === opens && host.querySelector('#ed-card').textContent.includes('Close it first'), 'It does not open while the game runs');
   store.patch({ game: { state: 'idle' } }, 'game');
-  check(!btn().disabled, 'It can be opened once the game closed');
-  first.close();
-
-  mockEditor = { supported: false, installed: null, open: false, job: null };
-  const none = await open();
-  check(!!none.host.querySelector('#ed-unsupported') && !none.host.querySelector('#ed-open'), 'A system without a build says so');
-  none.close();
+  await tick();
+  check(count('editor_open') === opens + 1, 'It opens once the game has closed');
+  dispose3();
+  await tick();
+  off();
+  host.remove();
 }
 
 // ---- 6. Router leave guard integration ----

@@ -233,8 +233,8 @@ build of your own goes in the release folder next to `tools/`. The game stays th
 - **The checks before Set up** read statvfs, `/proc` and `libvulkan.so.1`.
 - **Desktop:** Link Play lists addresses from getifaddrs and `/proc/net/route` (Tailscale and ZeroTier as overlays; bridges,
   veth and VPN interfaces skipped), and the firewall hint names firewalld; save import looks in `~/.local/share/eden` and
-  `~/.config/Ryujinx`; files and links open with `xdg-open`; on NVIDIA the launcher sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` (a
-  blank window otherwise).
+  `~/.config/Ryujinx`; files and links open with `xdg-open`; on NVIDIA the page's pictures are copied
+  through ordinary memory (`web_renderer.rs`; `WEBKIT_DISABLE_DMABUF_RENDERER=0` shares graphics memory instead).
 - **AppImage:** `tools/` is looked up next to the `.AppImage` file (`$APPIMAGE`), and the programs the launcher starts get the
   environment without the variables the AppImage runtime points into its mount.
 - **Building** needs Rust, Node.js and the webkit2gtk-4.1, gtk3 and libsoup3 development packages. Built on Ubuntu 22.04 the

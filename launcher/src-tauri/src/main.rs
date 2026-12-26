@@ -140,6 +140,8 @@ mod update_schedule;
 mod update_game;
 mod update_run;
 mod update_cmds;
+#[cfg(target_os = "linux")]
+mod web_renderer;
 mod window;
 mod world_album;
 mod world_server;
@@ -175,11 +177,8 @@ fn main() {
         diagnostic!("--profile: {why}");
         readiness::refuse_start_profile(why);
     }
-    // WebKitGTK's DMA-BUF renderer leaves the window blank or kills it ("Error 71 (Protocol error)") on NVIDIA's driver
     #[cfg(target_os = "linux")]
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && std::path::Path::new("/sys/module/nvidia").exists() {
-        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
-    }
+    web_renderer::set_up();
     states::install(tauri::Builder::default().plugin(tauri_plugin_dialog::init()))
         // a swap cut off by closing the window would have to wait for the next start to be undone
         .on_window_event(window::on_event)

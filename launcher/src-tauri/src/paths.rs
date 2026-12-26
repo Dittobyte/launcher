@@ -6,8 +6,13 @@ use std::path::{Path, PathBuf};
 use crate::config::Config;
 
 /// Tauri's app_local_data_dir (dirs::data_local_dir joined with the bundle identifier), known without an AppHandle so the
-/// window and the command line modes find the same themes.
+/// window and the command line modes find the same themes. Debug builds only: PKP_LAUNCHER_LOCAL keeps a test run out of the player's.
 pub fn local_data_dir() -> Option<PathBuf> {
+    if cfg!(debug_assertions) {
+        if let Some(dir) = std::env::var_os("PKP_LAUNCHER_LOCAL") {
+            return Some(dir.into());
+        }
+    }
     dirs::data_local_dir().map(|dir| dir.join(crate::config::APP_IDENTIFIER))
 }
 

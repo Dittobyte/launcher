@@ -28,6 +28,7 @@ pub const PROFILE_GAME_RUNNING: &str = "The game is running. Close it first, the
 pub fn profiles_guard(app: &AppHandle) -> Result<PathBuf, String> {
     ensure_idle(app, &[
         Need::Game(PROFILE_GAME_RUNNING),
+        Need::Editor,
         Need::Setup("Setup is running. Wait for it to finish, then change your mods."),
         Need::Update,
         Need::Storage,

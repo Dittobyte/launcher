@@ -3,13 +3,22 @@
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
 ## Unreleased
-
 - Install, set up, update and play Ceus on Windows and Linux. Manage game files, settings, mods and saves from its tabs.
 
+## 1.1.0
+
+### New save editor
+- **Save Editor** is now [Pokopia Editor](https://github.com/cycalo/Pokopia-Editor) by cycalo, which knows game version 3.0.0: bag, residents, moves, wardrobe, collection, quests, and your islands on a 2D and a 3D map. It replaces PokoHex, which is no longer updated.
+- It is built into the launcher and opens on the same page: no download, no second window.
+- The first time it opens it makes its names and pictures from your own game files, which takes about 15 seconds.
+- A backup is made before it opens, under **Saves > Backups**. It works with mouse, touch, keyboard and controller.
+- New versions of the editor come with launcher updates.
+
+### Recompia
 - Missed the Chansey Plant giveaway? Recompia has reopened `P0K0P1AGARDENS` indefinitely. At a PC, choose **Get Items > Mystery Gifts > Get with Code/Password** to claim one Chansey Plant per save.
 - Recompia Events now accepts free public codes under Mystery Gifts > Get with Code/Password and fixes a crash when loading saved gifts offline.
-- Co-op servers and players now use the active Solo profile for mod settings on supported builds. World and player save accounts stay the same.
-- Recompia setup now explains which mods can work in co-op and which stay off.
+- On supported Recompia builds, co-op uses your active Solo profile for mod selection and settings. Your world and player saves stay unchanged.
+- Recompia Setup explains which mods work in co-op and which stay off. For example, everyone must match the host's Bigger Stacks size, but each player can choose a different Pokémon in Play as Pokémon.
 
 ## 1.0.1
 

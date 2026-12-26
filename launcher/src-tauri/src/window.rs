@@ -22,20 +22,6 @@ const CLOSE_RECHECK: Duration = Duration::from_millis(400);
 /// Whether we requested user attention and should clear it once the window regains focus (Linux WMs may not clear it automatically).
 static ATTENTION_REQUESTED: AtomicBool = AtomicBool::new(false);
 
-/// Whether the save editor page currently holds unsaved edits (reported by the page via `"editor-dirty"`).
-static EDITOR_DIRTY: AtomicBool = AtomicBool::new(false);
-
-/// Why a restart must wait while the save editor holds unsaved edits.
-pub const EDITOR_UNSAVED: &str = "The save editor has unsaved changes. Write or discard them first.";
-
-pub fn set_editor_dirty(dirty: bool) {
-    EDITOR_DIRTY.store(dirty, Ordering::SeqCst);
-}
-
-pub fn editor_dirty() -> bool {
-    EDITOR_DIRTY.load(Ordering::SeqCst)
-}
-
 /// A handheld's logical screen is smaller than the default window: there the window starts maximized, which also keeps it clear of the
 /// taskbar. On a larger screen the window opens where the player left it (`saved`), else at the default size from tauri.conf.json.
 pub fn fit_window(window: &tauri::WebviewWindow, saved: Option<WindowPlace>) -> tauri::Result<()> {
@@ -116,11 +102,6 @@ struct CloseAckPayload {
 struct CloseAnswerPayload {
     id: u64,
     close: bool,
-}
-
-#[derive(Deserialize)]
-struct EditorDirtyPayload {
-    dirty: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -305,11 +286,11 @@ pub fn active_close_reasons(window: &tauri::Window) -> Vec<&'static str> {
             || crate::zonith_cmds::game_running()
             || crate::crest_cmds::game_running()
             || crate::ceus_cmds::game_running(),
-        editor: editor_dirty(),
+        editor: crate::editor_cmds::is_dirty(),
     })
 }
 
-/// Registers the page's `"close-ack"`, `"close-answer"`, and `"editor-dirty"` event listeners once at startup (main.rs).
+/// Registers the page's `"close-ack"` and `"close-answer"` event listeners once at startup (main.rs).
 pub fn init(app: &AppHandle) {
     let handle_ack = app.clone();
     handle_ack.listen("close-ack", |ev| {
@@ -318,12 +299,6 @@ pub fn init(app: &AppHandle) {
             if g.ack(p.id) {
                 CLOSE.cv.notify_all();
             }
-        }
-    });
-
-    app.listen("editor-dirty", |ev| {
-        if let Ok(p) = serde_json::from_str::<EditorDirtyPayload>(ev.payload()) {
-            set_editor_dirty(p.dirty);
         }
     });
 
@@ -363,9 +338,13 @@ fn perform_close(window: tauri::Window) {
     let _ = window.set_progress_bar(ProgressBarState { status: Some(ProgressBarStatus::None), progress: None });
 
     let ws = window.world_server().inner().clone();
-    if crate::world_server::is_running(&ws) {
+    let world = crate::world_server::is_running(&ws);
+    if world || crate::editor_cmds::is_open() {
         std::thread::spawn(move || {
-            let _ = crate::world_server::stop_server(&ws);
+            crate::editor_cmds::close();
+            if world {
+                let _ = crate::world_server::stop_server(&ws);
+            }
             let _ = window.destroy();
         });
     } else {
@@ -401,6 +380,15 @@ pub fn on_event(window: &tauri::Window, event: &WindowEvent) {
             let reasons = active_close_reasons(window);
             if reasons.is_empty() {
                 save_window_place(window);
+                if crate::editor_cmds::is_open() {
+                    // nothing unsaved in it: it closes first, which also frees the save and drops the copy made of it
+                    api.prevent_close();
+                    let win = window.clone();
+                    std::thread::spawn(move || {
+                        crate::editor_cmds::close();
+                        let _ = win.destroy();
+                    });
+                }
                 return;
             }
             api.prevent_close();
@@ -782,10 +770,6 @@ mod tests {
             }),
             vec!["setup", "world", "storage", "update", "download", "game", "editor"]
         );
-        set_editor_dirty(true);
-        assert!(editor_dirty());
-        set_editor_dirty(false);
-        assert!(!editor_dirty());
     }
 
     #[test]

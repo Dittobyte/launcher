@@ -1,0 +1,91 @@
+# Keeps the launcher's save editor current: when Pokopia Editor has a new release, it is built and started on every platform, pinned in
+# launcher/editor/PIN, and published as a new patch version of the launcher (release.yml). Nothing is published when a build fails; an
+# issue says so once, and that release is not tried again while the issue is open.
+name: Save editor update
+
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: editor-update
+  cancel-in-progress: false
+
+jobs:
+  look:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      actions: read
+    outputs:
+      tag: ${{ steps.look.outputs.tag }}
+      pin: ${{ steps.look.outputs.pin }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # what is on main goes out with it, so main must have passed its own checks; otherwise the next run looks again
+          state=$(gh run list -R "$GITHUB_REPOSITORY" --workflow checks.yml --branch main --limit 1 --json conclusion -q '.[0].conclusion')
+          [ "$state" = success ] || { echo "::warning::not now: the last launcher checks on main: ${state:-not finished}"; exit 0; }
+          python3 .github/scripts/editor_update.py look
+
+  build:
+    needs: look
+    if: needs.look.outputs.tag != ''
+    uses: ./.github/workflows/editor.yml
+    with:
+      pin: ${{ needs.look.outputs.pin }}
+
+  publish:
+    needs: [look, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write     # the commit with the new PIN
+      actions: write      # starts release.yml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Commit and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PIN: ${{ needs.look.outputs.pin }}
+        run: |
+          set -euo pipefail
+          # main can have moved while this was building
+          state=$(gh run list -R "$GITHUB_REPOSITORY" --workflow checks.yml --branch main --limit 1 --json conclusion -q '.[0].conclusion')
+          [ "$state" = success ] || { echo "::warning::not now: the last launcher checks on main: ${state:-not finished}"; exit 0; }
+          version=$(python3 .github/scripts/editor_update.py write)
+          sh .github/scripts/release-notes.sh "$version" > /dev/null
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "$version: Pokopia Editor ${PIN%% *}"
+          git push origin HEAD:main
+          gh workflow run release.yml -R "$GITHUB_REPOSITORY" --ref main -f version="$version"
+
+  failed:
+    needs: [look, build, publish]
+    if: failure() && needs.look.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.look.outputs.tag }}
+        run: |
+          gh issue create -R "$GITHUB_REPOSITORY" --title "Pokopia Editor $TAG could not be taken over" \
+            --body "The save editor stays at the release in launcher/editor/PIN. What failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+
+          Close this issue to have it tried again."

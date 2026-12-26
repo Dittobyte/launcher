@@ -8,10 +8,10 @@
 #
 #   platform   windows-x64, linux-x86_64, linux-aarch64 or macos-aarch64: the file name's end (release_names.rs Suffixes)
 #   in dir     the platform's build: recompia.exe and recompia-stub.exe, Recompia.AppImage and appimage-notices/ (appimage-notices.sh),
-#              or Recompia; and pokohex/ (build-pokohex.sh --extractor)
+#              or Recompia; and editor/, the save editor (launcher/editor/build.py): editor.tar.gz and editor.json
 #
 # Makes <out dir>/Dittobyte-Launcher-<version>-<platform>.zip (.tar.gz for Linux) with one folder, Dittobyte-Launcher-<version>/:
-# the launcher, the starter under its old name (stub/), tools/pokohex/ and licenses/launcher/.
+# the launcher, the starter under its old name (stub/), the save editor in tools/pokohex/ (editor_app.rs) and licenses/launcher/.
 set -eu
 usage="usage: make-package.sh <platform> <version> <in dir> <THIRD_PARTY_CRATES.txt> <out dir>"
 platform=${1:?$usage}; version=${2:?$usage}; crates=${4:?$usage}
@@ -23,25 +23,25 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 pkg="$stage/$name"
 licenses="$pkg/licenses/launcher"
-mkdir -p "$pkg/tools" "$licenses"
+mkdir -p "$licenses" "$pkg/tools/pokohex"
+for f in editor.tar.gz editor.json; do
+    [ -s "$in/editor/$f" ] || { echo "no save editor in $in/editor (launcher/editor/build.py)" >&2; exit 1; }
+    install -m 644 "$in/editor/$f" "$pkg/tools/pokohex/$f"
+done
 [ -s "$crates" ] || { echo "no crate notices at $crates (cargo about generate, see release.yml)" >&2; exit 1; }
 
-cp -R "$in/pokohex" "$pkg/tools/pokohex"
 case "$platform" in
     windows-x64)
         install -m 644 "$in/recompia.exe" "$pkg/Recompia.exe"
-        install -m 644 "$in/recompia-stub.exe" "$pkg/PokopiaLauncher.exe"
-        [ -f "$pkg/tools/pokohex/pokohex-extract.exe" ] || { echo "no pokohex-extract.exe in $in/pokohex" >&2; exit 1; } ;;
+        install -m 644 "$in/recompia-stub.exe" "$pkg/PokopiaLauncher.exe" ;;
     linux-x86_64|linux-aarch64)
         install -m 755 "$in/Recompia.AppImage" "$pkg/Recompia.AppImage"
         install -m 755 "$launcher/stub/old-name.sh" "$pkg/PokopiaLauncher.AppImage"
-        chmod 755 "$pkg/tools/pokohex/pokohex-extract"
         [ -f "$in/appimage-notices/SOURCES.txt" ] || { echo "no AppImage library notices in $in (appimage-notices.sh)" >&2; exit 1; }
         cp -R "$in/appimage-notices" "$licenses/appimage" ;;
     macos-aarch64)
         install -m 755 "$in/Recompia" "$pkg/Recompia"
-        install -m 755 "$launcher/stub/old-name.sh" "$pkg/PokopiaLauncher"
-        chmod 755 "$pkg/tools/pokohex/pokohex-extract" ;;
+        install -m 755 "$launcher/stub/old-name.sh" "$pkg/PokopiaLauncher" ;;
     *) echo "unknown platform $platform" >&2; exit 1 ;;
 esac
 

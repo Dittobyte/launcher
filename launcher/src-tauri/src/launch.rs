@@ -31,7 +31,7 @@ struct Notice {
 /// What a singleplayer start needs before the game runs: nothing busy, setup finished, the game's paths in
 /// pkp.ini. The caller holds `hold_swap` (see `play`) until its game has started. Returns the game folder and the launcher's config.
 pub fn prepare(app: &AppHandle) -> Result<(std::path::PathBuf, crate::config::Config), String> {
-    ensure_idle(app, &[Need::Swap, Need::Storage])?;
+    ensure_idle(app, &[Need::Editor, Need::Swap, Need::Storage])?;
     let cfg = load_config(app);
     let dir = game_dir_of(&cfg);
     play_run::prepare(&dir, &cfg, |message| tell(app, message))?;

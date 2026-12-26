@@ -38,7 +38,7 @@ pub const KIND_AUTO: &str = "auto";
 pub const KIND_EXIT: &str = "exit";
 pub const KIND_MANUAL: &str = "manual";
 pub const KIND_SAFETY: &str = "before-restore";
-/// Safety copy made just before the save editor writes the save (saveedit.rs); kept like a before-restore copy.
+/// Safety copy made just before the save editor opens the save (editor_cmds.rs); kept like a before-restore copy.
 pub const KIND_EDIT: &str = "before-edit";
 
 /// Safety copies (made before the launcher replaces the save) are always made, even when unchanged, and never pruned.
@@ -452,6 +452,22 @@ pub fn safety_copy(game_dir: &Path, kind: &str) -> Result<Option<Entry>, String>
     }
 }
 
+/// After the save editor closed: `copy` is the safety copy made before it opened. When the save is still the same the copy is deleted
+/// again; when it was edited, what a killed game left of a commit goes, as after a restore.
+pub fn after_edit(game_dir: &Path, copy: &Entry) {
+    let (sd, key) = locate(game_dir);
+    if key != copy.key || !safe_name(&copy.name) {
+        return;
+    }
+    let acc = sd.join("account");
+    let same = digest(&acc.join(&key), Some(&acc.join(format!("{key}.meta")))).is_ok_and(|(hash, ..)| hash == copy.hash);
+    if same {
+        let _ = fs::remove_dir_all(root_of(game_dir, &key).join(&copy.name));
+    } else {
+        drop_commit_leftovers(&acc, &key);
+    }
+}
+
 /// The time part of the folder names swap_in's callers stage beside the live save.
 pub fn swap_stamp() -> String {
     chrono::Utc::now().format("%Y%m%d%H%M%S").to_string()
@@ -483,7 +499,13 @@ pub fn swap_in(sd: &Path, key: &str, incoming: &Path, meta: Option<&Path>) -> Re
         let _ = fs::copy(m, acc.join(format!("{}.meta", key)));
     }
     let _ = fs::remove_dir_all(&replaced);
-    if let Ok(rd) = fs::read_dir(&acc) {
+    drop_commit_leftovers(&acc, key);
+    Ok(())
+}
+
+/// Removes what a killed game left of its commit, so the runtime does not finish that old commit over a save that was changed since.
+fn drop_commit_leftovers(acc: &Path, key: &str) {
+    if let Ok(rd) = fs::read_dir(acc) {
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().into_owned();
             if n == format!("{}.commit", key) || n.starts_with(&format!("{}.journal.", key)) || n.starts_with(&format!("{}.work.", key)) {
@@ -492,7 +514,6 @@ pub fn swap_in(sd: &Path, key: &str, incoming: &Path, meta: Option<&Path>) -> Re
             }
         }
     }
-    Ok(())
 }
 
 // ---- while the game runs --------------------------------------------------------------------------------------------------------

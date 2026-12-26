@@ -50,8 +50,9 @@ impl Product {
     }
 }
 
-/// The folders only the launcher's own package brings, beside its launcher files (`Host::launchers`): the save editor's data tool,
-/// built from the same source as the editor inside the launcher, and the launcher's licence notices.
+/// The folders only the launcher's own package brings, beside its launcher files (`Host::launchers`): the save editor
+/// (editor_app.rs; the folder has the name of the editor before it, so a launcher that knew only that one takes the new one's files in
+/// its update), and the launcher's licence notices.
 const LAUNCHER_DIRS: [&str; 2] = ["tools/pokohex", "licenses/launcher"];
 
 /// Whose launcher names: a parameter rather than cfg alone, so every host's tests run everywhere.

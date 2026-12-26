@@ -10,7 +10,7 @@ An install holds two products, each with its own version, its own releases and i
 | Looked for | at start, then every 5 minutes | at start, then every 30 minutes, with Zonith, Crest and Ceus |
 | Offered | A pip on the update icon at the top of every page; it opens Launcher settings, with **Update** | Recompia's **Update**, and its **Versions** page |
 | Channels | one | Stable and Experimental |
-| Its files | the launcher, its old-name starter, `tools/pokohex/`, `licenses/launcher/` | everything else |
+| Its files | the launcher, its old-name starter, the save editor in `tools/pokohex/`, `licenses/launcher/` | everything else |
 
 - **Neither touches the other's files.** Recompia's package carries the newest launcher so that one download is a whole install, but an
   update of Recompia, or a step back to an older one, passes the launcher's files over (`release_names.rs is_launchers`,
@@ -47,3 +47,11 @@ Under the launcher's local data folder, `ceus/versions/<tag>/` holds the package
 The release is a draft until every platform's package and the checksums are on it. It needs the repository secret `RATINGS_TOKEN`.
 
 Recompia needs no release for this, and nothing is changed there. Its next release takes the newest launcher release by itself.
+
+## The save editor
+
+Pokopia Editor is part of the launcher's package, so a new release of it reaches players as a launcher update. That happens without
+anyone: `editor-update.yml` looks every three hours, builds and starts the new release on every platform, writes it into
+`launcher/editor/PIN` and `CHANGELOG.md` as the next patch version, and starts **Release**. What is on `main` goes out with it, so `main`
+must be fit to release; it waits while the last **Launcher checks** there have not passed. When a build fails, nothing is published and an issue
+says so; closing the issue has it tried again.

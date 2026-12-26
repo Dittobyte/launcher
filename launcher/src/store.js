@@ -167,7 +167,6 @@ export const store = {
     updateError: null,
     unpack: null,         // last unpack-progress while a game package (.nup or .nx) unpacks
     dlss: null,           // last dlss-progress while DLSS downloads
-    saveEditData: null,   // last save-edit-data-progress while the save editor's names and pictures are made from the game files
     storage: null,        // shader_storage: how the translated shaders are kept (loose files or the shader archive), null until asked
     repack: null,         // { kind: 'compact'|'expand', done, total } while the shader files are being repacked
     starting: false,      // a start click is on its way to Rust
@@ -233,7 +232,6 @@ export const store = {
       on('launcher-update-check', (chk) => chk && set({ launcherCheck: chk }, 'launcher-update')),
       on('zonith-update', () => store.refreshZonith(false)),
       on('dlss-progress', (p) => store.state.dlss && set({ dlss: p }, 'task')),
-      on('save-edit-data-progress', (p) => set({ saveEditData: p }, 'saveedit')),
       on('unpack-progress', (p) => store.state.unpack && set({ unpack: p }, 'task')),
       on('zonith-progress', onZonithProgress),
       // before the first status: a fresh one carries `running` (the flag is set before the event)

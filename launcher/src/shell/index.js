@@ -4,7 +4,6 @@ import { defaultGame, getGame, getGames } from '../games/index.js';
 import { store } from '../store.js';
 import { ceusStore } from '../ceus-store.js';
 import { crestStore } from '../crest-store.js';
-import { emit } from '@tauri-apps/api/event';
 import { gamePhase } from '../action.js';
 import { onShownGames } from '../shown-games-model.js';
 import { startCloseGuard } from '../close-guard.js';
@@ -224,7 +223,6 @@ export async function startShell() {
   });
 
   // Confirm closing the window while setup, packing, downloads/updates, or a hosted world runs
-  Promise.resolve(emit('editor-dirty', { dirty: false })).catch(() => {});   // a reloaded page has no unsaved edits; Rust would remember the old ones
   startCloseGuard({ finishing: () => gamePhase(store.state.game) === 'finishing' }).catch((e) => console.error('close-guard', e));
 
   // Load saved last game and player pictures (non-blocking if backend fails)

@@ -73,3 +73,20 @@ jobs:
           path: out
           compression-level: 0
           retention-days: 3
+
+  # Players have newer systems and graphics drivers than the one it is built on.
+  newer-linux:
+    needs: editor
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: editor-linux-x86_64
+      - name: The build starts on a newer Linux, with 3D
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends xvfb xauth libegl1 libgl1 libgl1-mesa-dri libxkbcommon0 libfontconfig1 fonts-dejavu-core
+          tar xzf editor.tar.gz
+          xvfb-run -a editor/editor --check

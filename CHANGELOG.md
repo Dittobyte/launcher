@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.1.1
+
+- **Save Editor** on Linux: opening the 3D map no longer closes the editor. When the graphics driver cannot draw it, the map stays 2D.
+
 ## 1.1.0
 
 ### Ceus

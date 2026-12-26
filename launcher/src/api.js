@@ -180,7 +180,7 @@ export const api = {
   worldServerCreateFromSave: (args) => invoke('world_server_create_from_save', args),   // { name, sourceDir, profileId }
   worldServerV2Saves: (args = {}) => invoke('world_server_v2_saves', args),   // { dir }: null = this Recompia folder
   worldServerGame: () => invoke('world_server_game'),   // '2.0.1a' | '3.0.0' | null: the co-op programs' game version
-  worldServerCopyForNewerGame: (args) => invoke('world_server_copy_for_newer_game', args),   // { worldDir }
+  worldServerCopyForNewerGame: (args) => invoke('world_server_copy_for_newer_game', args),   // { worldDir, profileId }
   worldServerHasStarter: () => invoke('world_server_has_starter'),
   worldServerCreateNew: (args) => invoke('world_server_create_new', args),              // { name }
   worldServerInitWorld: (args) => invoke('world_server_init_world', args),              // { worldDir, profileId? }

@@ -134,11 +134,14 @@ pub fn own_v2_saves(game_dir: &Path) -> Vec<V2Save> {
 /// The account folder that holds the world in a save or world folder: `preferred` when it has one, else the one saved last.
 pub fn world_account(dir: &Path, preferred: &str) -> Option<String> {
     let world = |key: &str| dir.join("account").join(key).join("G00").join("CMNDAT.BIN");
-    if world(preferred).is_file() {
+    if saveimport::uid_key(preferred).is_some() && world(preferred).is_file() {
         return Some(preferred.to_string());
     }
     let keys = fs::read_dir(dir.join("account")).ok()?.flatten().map(|e| e.file_name().to_string_lossy().to_string());
-    keys.filter_map(|k| Some((fs::metadata(world(&k)).ok()?.modified().ok()?, k))).max().map(|(_, k)| k)
+    // A .work or .journal directory may be newer, but the server can only open an account UID.
+    keys.filter(|k| saveimport::uid_key(k).is_some() && world(k).is_file())
+        .filter_map(|k| Some((fs::metadata(world(&k)).ok()?.modified().ok()?, k)))
+        .max().map(|(_, k)| k)
 }
 
 /// The ID of the character in an account folder; None without one. It has the same place in every version of the file, 3.0.0 included.
@@ -249,10 +252,14 @@ mod tests {
         let dir = temp("account");
         assert_eq!(world_account(&dir, "k"), None);
         put(dir.join("account/system/S00/SYDAT.BIN"), b"x");
-        put(dir.join("account/v2/G00/CMNDAT.BIN"), b"x");
-        assert_eq!(world_account(&dir, "system").as_deref(), Some("v2"));
-        put(dir.join("account/k/G00/CMNDAT.BIN"), b"x");
-        assert_eq!(world_account(&dir, "k").as_deref(), Some("k"));
+        let v2 = saveimport::account_key_of(UID);
+        let own = saveimport::account_key_of(saveimport::DEFAULT_UID);
+        put(dir.join(format!("account/{v2}.work.1/G00/CMNDAT.BIN")), b"x");
+        assert_eq!(world_account(&dir, &own), None);
+        put(dir.join(format!("account/{v2}/G00/CMNDAT.BIN")), b"x");
+        assert_eq!(world_account(&dir, &own), Some(v2));
+        put(dir.join(format!("account/{own}/G00/CMNDAT.BIN")), b"x");
+        assert_eq!(world_account(&dir, &own), Some(own));
         // the name of the folder turns back into the uid it was made from
         assert_eq!(saveimport::uid_key(&saveimport::account_key_of(UID)).as_deref(), Some(UID));
         let _ = fs::remove_dir_all(&dir);

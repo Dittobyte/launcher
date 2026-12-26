@@ -1,5 +1,7 @@
 // Launcher text in this language. The key is the English text the code passes to t(); {placeholders} stay as they are.
 export default {
+  'Quick Start (experimental)': '빠른 시작(실험 기능)',
+  'Play while the remaining shaders compile. New areas or effects may briefly stutter. Turn this off to finish setup before playing.': '나머지 셰이더를 컴파일하는 동안 플레이합니다. 새로운 지역이나 효과가 나타날 때 잠시 끊길 수 있습니다. 플레이 전에 설정을 완료하려면 끄세요.',
   'Global defaults': '전체 기본값',
   'Settings for': '설정 대상',
   'Use global': '전체 설정 사용',

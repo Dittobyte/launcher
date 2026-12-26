@@ -121,7 +121,7 @@ fn main() {
         idle: false,
         log: None,
     };
-    if let Err(e) = shaders::run(&job, &tools, &cancel, |p| tick(&p.phase, &p.message)) {
+    if let Err(e) = shaders::run(&job, &tools, &cancel, false, |p| tick(&p.phase, &p.message)) {
         fail(e)
     }
     tick("end", "");

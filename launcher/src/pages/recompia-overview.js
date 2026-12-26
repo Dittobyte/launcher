@@ -277,6 +277,7 @@ export function render(host, ctx) {
     <div id="ov-main">
       <div id="ov-alerts"></div>
       <div id="ov-live" hidden></div>
+      <p class="dim num" id="ov-shaders" hidden></p>
       <div id="ov-setup" hidden></div>
       <div id="ov-notices"></div>
       <div id="ov-body"></div>
@@ -469,7 +470,25 @@ export function render(host, ctx) {
     patchHtml(alertsEl, html, { fallback: alertFocusFallback });
   }
 
+  const shaderLine = host.querySelector('#ov-shaders');
+  let shaderTimer;
+  function showShaders(value) {
+    shaderLine.hidden = !value;
+    if (value) shaderLine.textContent = t('Shaders') + ' ' + Math.floor(100 * value[0] / value[1]) + '%';
+  }
   function syncSetupMount(s) {
+    const partial = s.setup?.complete && s.setup?.shader_progress;
+    if (!partial || gamePhase(s.game) !== 'running') {
+      clearInterval(shaderTimer);
+      shaderTimer = null;
+      showShaders(partial);
+    } else if (!shaderTimer) {
+      showShaders(partial);
+      shaderTimer = setInterval(async () => {
+        const status = await api.setupStatus().catch(() => null);
+        if (alive && shaderTimer && status) showShaders(status.shader_progress);
+      }, 5000);
+    }
     const notReady = isNotReadyOverview(s);
     layoutEl.className = notReady ? 'one' : 'two';
     factsEl.hidden = notReady;
@@ -751,6 +770,7 @@ export function render(host, ctx) {
   loadFacts();
 
   return () => {
+    clearInterval(shaderTimer);
     alive = false;
     coopView?.dispose?.();
     disposeSetup?.();

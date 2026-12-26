@@ -185,6 +185,17 @@ impl Run {
             .and_then(|clock| sync_game_runtime(&dir).map(|()| clock))
             .map_err(start_error)?;
         let mut cmd = game_command(&exe, &dir, clock, without_mods, safe_graphics, "pkp.log");
+        let quick = if cfg.quick_shaders && shaders::quick::active(&dir) {
+            let translator = shader_translator(&dir).ok_or("Quick Start needs the shader translator. Run full setup.")?;
+            match shaders::quick::Session::start(&dir, translator, &mut cmd, crate::preflight::free_bytes) {
+                Ok(session) => Some(session),
+                Err(e) => {
+                    cmd.env_remove("NXRT_NVN_QUICK_LIVE");
+                    diagnostic!("Quick Start: using the one-shot translator after worker failure: {e}");
+                    None
+                }
+            }
+        } else { None };
         let player_session = match crate::player_session::Session::start(&dir, &mut cmd, true) {
             Ok(session) => session,
             Err(e) => {
@@ -213,6 +224,9 @@ impl Run {
         let result = wait_with_memory_guard(&mut child, stderr.as_ref());
         if let Some(stderr) = &stderr {
             stderr.finish(&result.as_ref().map_or_else(|e| e.to_string(), |s| s.to_string()));
+        }
+        if let Some(session) = quick {
+            if let Err(e) = session.finish() { diagnostic!("Quick Start: {e}"); }
         }
         cloud_account.finish();
         finish();

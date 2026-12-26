@@ -85,7 +85,7 @@ pub fn run(dir: &Path, cfg: &Config, gentle: bool, cancel: &AtomicBool, emit: &m
         settings::ensure_play_paths(dir, &chosen.exefs, &chosen.romfs, &chosen.romfs_base, &report_dump.aoc_dir)?;
         let save = Some(saveimport::locate(dir).0);
         if host::native_game() {
-            let count = host::native_set_up_install(dir, options, gentle, save, Some(&log), cancel, &mut |phase, done, total, message| {
+            let count = host::native_set_up_install(dir, options, cfg.quick_shaders, gentle, save, Some(&log), cancel, &mut |phase, done, total, message| {
                 report(progress(phase, done, total, message));
             })?;
             finished_build(dir, cfg, &tools)?;
@@ -115,7 +115,7 @@ pub fn run(dir: &Path, cfg: &Config, gentle: bool, cancel: &AtomicBool, emit: &m
             limit: 0,
             compact: !cfg.loose_shaders,
         };
-        if !run_windows(&tools, package_b, &mut build, &job, cancel, &mut report)? {
+        if !run_windows(&tools, cfg.quick_shaders, package_b, &mut build, &job, cancel, &mut report)? {
             return Ok(None);
         }
         finished_build(dir, cfg, &tools)?;
@@ -146,6 +146,7 @@ fn paused() -> Progress {
 
 fn run_windows(
     tools_dir: &Path,
+    quick: bool,
     package_b: bool,
     build: &mut gamebuild::Job,
     job: &shaders::Job,
@@ -169,7 +170,7 @@ fn run_windows(
         log(&format!("the shader table has {have} rows for {blocks} shaders: the ones without a row are translated again"));
     }
     let done = same && lost.is_none() && shaders::is_complete(&job.game_dir);
-    if !done && !shaders::run(job, &tools, cancel, &mut *report)? {
+    if !done && !shaders::run(job, &tools, cancel, quick, &mut *report)? {
         return Ok(false);
     }
     // a cache finished before the setup read the link data gets its shaders in one short step (#964). A top-up: the cache plays

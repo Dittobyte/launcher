@@ -422,6 +422,14 @@ check(recompia.slimHeader(store.state), 'setup-check uses slim header');
 check(recompia.primary(store.state).hideOnOverview === true, 'setup-check hides duplicate Set up in bar');
 
 // Toggle options in place without losing focus
+const quickSw = host.querySelector('#setup-opt-quick');
+check(quickSw?.getAttribute('aria-checked') === 'false', 'full shader setup is the default');
+quickSw.click();
+await tick();
+check(mockCfg.quick_shaders && quickSw.getAttribute('aria-checked') === 'true', 'Quick Start persists');
+quickSw.click();
+await tick();
+check(mockCfg.quick_shaders === false, 'can return to full shader setup');
 const gentleSw = host.querySelector('#setup-opt-gentle');
 check(!!gentleSw && gentleSw.getAttribute('aria-checked') === 'false', 'gentle switch defaults off');
 gentleSw.focus();

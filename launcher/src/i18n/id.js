@@ -1,5 +1,7 @@
 // Launcher text in this language. The key is the English text the code passes to t(); {placeholders} stay as they are.
 export default {
+  'Quick Start (experimental)': 'Mulai cepat (eksperimental)',
+  'Play while the remaining shaders compile. New areas or effects may briefly stutter. Turn this off to finish setup before playing.': 'Main sambil menunggu kompilasi shader lainnya. Area atau efek baru mungkin tersendat sebentar. Nonaktifkan untuk menyelesaikan penyiapan sebelum bermain.',
   '5': '5',
   '10': '10',
   '20': '20',

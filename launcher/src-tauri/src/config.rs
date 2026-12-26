@@ -46,6 +46,7 @@ pub struct Config {
     pub online_salt: String,
     /// Set up with fewer cores at idle priority (preflight.rs jobs_for)
     pub gentle_build: bool,
+    pub quick_shaders: bool,
     /// "Optimized build" on the Set up page (gamebuild::Options): profile-guided, made once on this PC. Off unless the player switches it on.
     pub optimized_build: bool,
     /// "Tune for this CPU" on the Set up page (gamebuild::Options): the build runs only on this processor. Off unless the player switches it on.
@@ -108,6 +109,7 @@ impl Default for Config {
             online_name: String::new(),
             online_salt: String::new(),
             gentle_build: false,
+            quick_shaders: false,
             optimized_build: false,
             tune_cpu: false,
             loose_shaders: false,

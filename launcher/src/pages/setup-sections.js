@@ -201,6 +201,11 @@ export function preflightBlockBannerHtml(pre, flow, { canOpenSettings = true } =
 export function optionsSectionHtml(s, flow, { showSmall }) {
   const note = playTestNoteText(flow.playTestNote);
   const items = [];
+  items.push(row(
+    t('Quick Start (experimental)'),
+    toggleSwitch('setup-opt-quick', flow.quick, { attrs: { 'data-setup-opt': 'quick' } }),
+    { detail: t('Play while the remaining shaders compile. New areas or effects may briefly stutter. Turn this off to finish setup before playing.') },
+  ));
   if (showSmall) {
     items.push(row(
       t('Packed shader files (about 20 GB smaller)'),

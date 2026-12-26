@@ -31,6 +31,10 @@ mod harness;
 #[allow(dead_code)]
 #[path = "../src/host.rs"]
 mod host;
+#[cfg(target_os = "linux")]
+#[allow(dead_code)]
+#[path = "../src/web_renderer.rs"]
+mod web_renderer;
 #[allow(dead_code, clippy::all)]
 #[path = "../src/ini.rs"]
 mod ini;

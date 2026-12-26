@@ -683,6 +683,8 @@ pub fn zig(tools_dir: &Path) -> PathBuf {
 /// changes. After tinfoil-chewer/pokopia-recomp-linux (GPL-3.0) launcher/src-tauri/src/linux.rs `host_env`.
 pub fn command<S: AsRef<std::ffi::OsStr>>(program: S) -> Command {
     let mut cmd = Command::new(program);
+    #[cfg(target_os = "linux")]
+    crate::web_renderer::restore_for_child(&mut cmd);
     // No .pyc files anywhere: the lifter and the extractor run from inside the .app on macOS, and a __pycache__ written into the
     // bundle breaks its code signature (codesign --verify then reports "file added", and macOS refuses to open the app).
     cmd.env("PYTHONDONTWRITEBYTECODE", "1");

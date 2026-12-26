@@ -254,7 +254,7 @@ export function coopSectionHtml(flow) {
         { detail: copy.detail },
       )}
       ${coop.state === 'none' ? '' : row(t('Mods in co-op'), '', {
-        detail: t('Mods that only change your visuals, sound or interface can work. Shared gameplay mods like Bigger Stacks require a server build that supports them and matching mod versions and settings. Unsupported mods like weather mods stay off. Your Solo settings stay the same.'),
+        detail: t('Co-op uses the active Solo profile’s mods. Local visual, sound and interface mods can work. Everyone needs Play as Pokémon 1.9.11 to use it, but each player can choose a different species. Bigger Stacks, Gathering Boost and Run Speed need server support and matching versions and settings for everyone. Weather mods stay off. Solo settings stay unchanged.'),
       })}
     </div>
     ${errLine}

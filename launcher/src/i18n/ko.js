@@ -1183,7 +1183,7 @@ export default {
   'The last try failed: {error}': '지난 시도가 실패했습니다: {error}',
   'Update co-op': '협동 업데이트',
   'Mods in co-op': '협동 모드의 모드 사용',
-  'Mods that only change your visuals, sound or interface can work. Shared gameplay mods like Bigger Stacks require a server build that supports them and matching mod versions and settings. Unsupported mods like weather mods stay off. Your Solo settings stay the same.': '내 그래픽, 소리, 인터페이스만 바꾸는 모드는 작동할 수 있습니다. Bigger Stacks처럼 모두의 게임에 영향을 주는 모드는 서버 버전이 해당 모드를 지원하고 모드 버전과 설정이 일치해야 합니다. 날씨 모드처럼 지원되지 않는 모드는 비활성화됩니다. 솔로 설정은 바뀌지 않습니다.',
+  'Co-op uses the active Solo profile’s mods. Local visual, sound and interface mods can work. Everyone needs Play as Pokémon 1.9.11 to use it, but each player can choose a different species. Bigger Stacks, Gathering Boost and Run Speed need server support and matching versions and settings for everyone. Weather mods stay off. Solo settings stay unchanged.': '협동 플레이는 현재 선택한 솔로 프로필의 모드를 사용합니다. 내 화면, 소리, 인터페이스만 바꾸는 모드는 작동할 수 있습니다. Play as Pokémon을 사용하려면 모두 1.9.11 버전이 필요하지만 각자 다른 종을 선택할 수 있습니다. Bigger Stacks, Gathering Boost, Run Speed는 서버가 지원하고 모두의 버전과 설정이 같아야 합니다. 날씨 모드는 비활성화됩니다. 솔로 설정은 바뀌지 않습니다.',
   'Set up co-op': '협동 설정',
   'Stop the world server first.': '먼저 월드 서버를 중지하세요.',
   'Max players must be between 1 and {max}': '최대 플레이어 수는 1에서 {max} 사이여야 합니다',

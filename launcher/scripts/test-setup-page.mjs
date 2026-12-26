@@ -546,7 +546,9 @@ ctx.cleanup();
 
 for (const state of ['missing', 'old', 'ready', 'none']) {
   const section = coopSectionHtml({ coop: { state } });
-  check(section.includes('Bigger Stacks') === (state !== 'none'), `co-op mod guidance for ${state}`);
+  for (const mod of ['Play as Pokémon 1.9.11', 'Bigger Stacks', 'Gathering Boost', 'Run Speed']) {
+    check(section.includes(mod) === (state !== 'none'), `${mod} guidance for ${state}`);
+  }
 }
 
 // 7. Ready state on recompia-setup.js sub-page: Set up again + Co-op setup

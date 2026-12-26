@@ -97,6 +97,19 @@ tracker.observe({ ...s0, crest: { job: { state: 'error', message: 'Timeout' } } 
 assert.equal(tracker.items[0].gameId, 'crest');
 assert.equal(tracker.items[0].action?.id, 'retry-crest-download');
 
+// Ceus setup after an update belongs to Ceus even while Crest is also preparing.
+const ceusBuild = { installed: { tag: 'v0.28.0' }, rebuild: true, prepare: { state: 'running', pct: 40 } };
+const withCeus = deriveRunningTasks({ ...busyState, ceus: ceusBuild }, GAMES);
+assert.equal(withCeus.find((x) => x.id === 'ceus:prepare')?.cancel?.id, 'cancel-ceus');
+assert.equal(withCeus.find((x) => x.id === 'crest:prepare')?.cancel?.id, 'cancel-crest');
+tracker.observe({ ...s0, ceus: ceusBuild });
+tracker.observe({ ...s0, ceus: { ...ceusBuild, prepare: { state: 'error', message: 'Timeout' } } });
+assert.equal(tracker.items[0].gameId, 'ceus');
+assert.equal(tracker.items[0].action?.id, 'retry-ceus-prepare');
+tracker.observe({ ...s0, ceus: ceusBuild });
+tracker.observe({ ...s0, ceus: { ...ceusBuild, ready: true, rebuild: false, prepare: { state: 'done' } } });
+assert.equal(tracker.items[0].action?.id, 'play-ceus');
+
 // Shader packing via activityEvent
 tracker.observe({ ...s0, activityEvent: { seq: 1, kind: 'repack', tone: 'ok', title: 'Shader files packed: 20 GB freed' } });
 assert.equal(tracker.items[0].kind, 'repack');

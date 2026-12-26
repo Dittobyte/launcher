@@ -425,7 +425,7 @@ const RECOMPIA = gameIds((g) => g.product === 'recompia');
 const THEMED = gameIds(themed);
 
 /** One credit row per fixed look whose art is not ours (games.js LOOKS), in the games that show it (none yet: no row). */
-const lookCredits = () => Object.entries(LOOKS).map(([look, l]) => ({
+const lookCredits = () => Object.entries(LOOKS).filter(([, l]) => l.arts.length).map(([look, l]) => ({
   id: `${look}_art_credit`, games: gameIds((g) => g.look === look), label: l.name, type: 'info', value: () => lookCredit(l.arts[0]),
 }));
 

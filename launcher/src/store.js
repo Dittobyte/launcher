@@ -182,6 +182,10 @@ export const store = {
     zonith: null,         // zonith_status with the last zonith-progress as `job` (zonith-model.js), null until it loads
     zonithStarting: false,   // a Zonith Play or Install click is on its way to Rust
     zonithPlayError: null,   // last Play failure for Zonith (kept on Overview until next Play or dismissed)
+    ceus: null,            // ceus_status with the latest download, setup and play events (ceus-store.js)
+    ceusStarting: false,
+    ceusPlayError: null,
+    ceusCrash: null,
     activityEvent: null,     // last discrete store event (backup made, mod update, shader repack outcome) for Activity
     zonithCrash: null,       // { code } when Zonith exited abnormally (cleared on next Play or dismiss)
     autoPlay: null,          // play-when-done state (in-memory only, never persisted)

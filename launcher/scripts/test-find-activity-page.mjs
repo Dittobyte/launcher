@@ -291,10 +291,14 @@ Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: tr
 
 // ---- Mock Tauri IPC ----
 const invoked = [];
+const events = new Map();
+let ceusStatus = { supported: true, installed: { tag: 'v0.28.0' }, ready: true, update: false };
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (cmd, args = {}) => {
     invoked.push({ cmd, args });
     switch (cmd) {
+      case 'plugin:event|listen': events.set(args.event, args.handler); return events.size;
+      case 'ceus_status': return { ...ceusStatus };
       case 'get_config': return { game: 'recompia', mods_auto_update: false };
       case 'save_config': return null;
       case 'mods_list':
@@ -329,6 +333,7 @@ globalThis.__TAURI_INTERNALS__ = {
       case 'cancel_setup':
       case 'zonith_cancel':
       case 'crest_cancel':
+      case 'ceus_cancel':
       case 'get_releases':
       case 'zonith_status':
       case 'crest_status':
@@ -339,7 +344,7 @@ globalThis.__TAURI_INTERNALS__ = {
         return null;
     }
   },
-  transformCallback: () => 0,
+  transformCallback: (fn) => fn,
 };
 
 const { store } = await import('../src/store.js');
@@ -497,6 +502,31 @@ actDlg.querySelector('[data-act-cancel="pause-setup"]').click();
 actDlg.querySelector('[data-act-cancel="cancel-zonith"]').click();
 assert.equal(invoked.some((x) => x.cmd === 'cancel_setup'), true);
 assert.equal(invoked.some((x) => x.cmd === 'zonith_cancel'), true);
+
+// Cached status, startup release check, and a scheduled check do not install anything.
+const { ceusStore } = await import('../src/ceus-store.js');
+await ceusStore.start();
+assert.deepEqual(invoked.filter(x => x.cmd === 'ceus_status').map(x => x.args.refresh), [false, true]);
+ceusStatus = { ...ceusStatus, latest: { tag: 'v0.28.1' }, update: true };
+await events.get('ceus-update')({ payload: null });
+assert.equal(store.state.ceus.update, true);
+assert.equal(invoked.some(x => x.cmd === 'ceus_download'), false);
+
+// Update and play carries the request over to a required rebuild. Cancelling disarms it.
+const { isPlayWhenDone } = await import('../src/play-when-done.js');
+await ceusStore.download({ playAfter: true });
+await events.get('ceus-progress')({ payload: { state: 'download', pct: 12 } });
+ceusStatus = { ...ceusStatus, installed: ceusStatus.latest, update: false, ready: false, rebuild: true };
+await events.get('ceus-progress')({ payload: { state: 'done' } });
+assert.equal(invoked.some(x => x.cmd === 'ceus_prepare' && x.args.rebuild), true);
+assert.equal(isPlayWhenDone('ceus:prepare'), true);
+assert.equal(isPlayWhenDone('ceus:download'), false);
+await events.get('ceus-prepare')({ payload: { state: 'running', pct: 45 } });
+actDlg.querySelector('[data-act-cancel="cancel-ceus"]').click();
+assert.equal(invoked.some((x) => x.cmd === 'ceus_cancel'), true);
+await events.get('ceus-prepare')({ payload: { state: 'cancelled' } });
+assert.equal(isPlayWhenDone('ceus:prepare'), false);
+assert.equal(invoked.some(x => x.cmd === 'ceus_play'), false);
 
 activity.close();
 

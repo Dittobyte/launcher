@@ -62,6 +62,8 @@ export async function reportProblem(gameId) {
     }
   } else if (gameId === 'zonith') {
     await api.zonithOpenDir().catch(() => {});
+  } else if (gameId === 'ceus') {
+    await api.ceusOpenDir().catch(() => {});
   } else if (gameId === 'crest') {
     await api.crestOpenDir().catch(() => {});
   }

@@ -11,6 +11,7 @@ export const RECOVERY_STORAGE_KEY = 'dittobyte.recovery.v1';
 export const ISSUE_URLS = {
   recompia: 'https://github.com/Dittobyte/Recompia/issues/new?template=bug_report.yml',
   zonith: 'https://github.com/Dittobyte/Zonith/issues/new',
+  ceus: 'https://github.com/Dittobyte/Ceus/issues/new',
   crest: 'https://github.com/Dittobyte/Crest/issues/new',
 };
 

@@ -6,6 +6,7 @@ import { fromBackend } from './backend-text.js';
 import { canCancelUpdate, gamePhase, memoryText, needsFinish, setupOverallPct, setupStepText } from './action.js';
 import { busy as zonithBusy, playable as zonithPlayable, updateAction as zonithUpdateAction } from './zonith-model.js';
 import { crestTask, playable as crestPlayable, preparing as crestPreparing } from './crest-model.js';
+import { ceusTask, playable as ceusPlayable, preparing as ceusPreparing } from './ceus-model.js';
 
 const MAX_ITEMS = 50;
 
@@ -24,7 +25,6 @@ export function deriveRunningTasks(s, games = []) {
   const tasks = [];
   const recompiaName = gameNameOf(games, 'recompia', 'Recompia');
   const zonithName = gameNameOf(games, 'zonith', 'Zonith');
-  const crestName = gameNameOf(games, 'crest', 'Crest');
 
   if (s.update) {
     const phase = s.update.phase;
@@ -131,20 +131,25 @@ export function deriveRunningTasks(s, games = []) {
     });
   }
 
-  const ct = crestTask(s.crest);
-  if (ct) {
-    const isPrep = crestPreparing(s.crest);
+  for (const [gameId, name, task, preparing] of [
+    ['crest', 'Crest', crestTask, crestPreparing],
+    ['ceus', 'Ceus', ceusTask, ceusPreparing],
+  ]) {
+    const state = s[gameId];
+    const active = task(state);
+    if (!active) continue;
+    const isPrep = preparing(state);
     tasks.push({
-      id: isPrep ? 'crest:prepare' : 'crest:download',
+      id: gameId + (isPrep ? ':prepare' : ':download'),
       kind: isPrep ? 'setup' : 'download',
-      gameId: 'crest',
-      gameName: crestName,
-      label: ct.label,
-      detail: isPrep ? fromBackend(s.crest?.prepare?.message) || '' : '',
-      pct: ct.pct,
-      short: ct.pct == null ? '' : `${ct.pct}%`,
-      cancel: { id: 'cancel-crest', label: t('Cancel'), icon: 'x' },
-      open: { gameId: 'crest', tab: 'overview' },
+      gameId,
+      gameName: gameNameOf(games, gameId, name),
+      label: active.label,
+      detail: isPrep ? fromBackend(state.prepare.message) || '' : '',
+      pct: active.pct,
+      short: active.pct == null ? '' : String(active.pct) + '%',
+      cancel: { id: 'cancel-' + gameId, label: t('Cancel'), icon: 'x' },
+      open: { gameId, tab: 'overview' },
     });
   }
 
@@ -215,6 +220,9 @@ export function createActivityTracker({ now = () => Date.now(), games = () => []
     repackActive: false,
     repackKind: null,
     zonithJobState: null,
+    ceusJobState: null,
+    ceusPrepareState: null,
+    ceusPlayError: null,
     crestJobState: null,
     crestPrepareState: null,
     crashSig: '',
@@ -298,6 +306,13 @@ export function createActivityTracker({ now = () => Date.now(), games = () => []
         });
         break;
       }
+      case 'ceus-exit':
+        push({
+          kind: 'crash', gameId: 'ceus', gameName: gName('ceus', 'Ceus'), tone: 'error',
+          title: t('The game stopped unexpectedly'), detail: ev.detail || '', at: ev.at,
+          action: { id: 'play-ceus', label: t('Try again'), icon: 'play' },
+        });
+        break;
       case 'crest-exit': {
         push({
           kind: 'crash',
@@ -498,80 +513,45 @@ export function createActivityTracker({ now = () => Date.now(), games = () => []
     }
     prev.zonithJobState = zState;
 
-    // 6. Crest download/unpack transitions
-    const cjState = s.crest?.job?.state ?? null;
-    if (['download', 'unpack'].includes(prev.crestJobState) && cjState && !['download', 'unpack'].includes(cjState)) {
-      if (cjState === 'done') {
-        const canPlay = crestPlayable(s.crest);
+    // 6-7. Both games download a release and then prepare the player's game files.
+    for (const [gameId, name, playable] of [['crest', 'Crest', crestPlayable], ['ceus', 'Ceus', ceusPlayable]]) {
+      const game = s[gameId];
+      const gameName = gName(gameId, name);
+      const completed = () => playable(game)
+        ? { id: 'play-' + gameId, label: t('Play'), icon: 'play' }
+        : { id: 'open-game', label: t('Open'), icon: 'chevron-right', payload: { gameId } };
+      const retry = (what) => ({ id: 'retry-' + gameId + '-' + what, label: t('Try again'), icon: 'refresh-cw' });
+      const jobState = game?.job?.state ?? null;
+      const downloading = ['download', 'unpack'].includes(prev[gameId + 'JobState']);
+      if (downloading && ['done', 'error', 'cancelled'].includes(jobState)) {
+        const done = jobState === 'done';
+        const error = jobState === 'error';
+        const success = gameId === 'crest' ? t('Crest downloaded') : t('Downloaded');
+        const failure = gameId === 'crest' ? t('The Crest download did not finish') : t('The {name} download did not finish.', { name });
         push({
-          kind: 'download',
-          gameId: 'crest',
-          gameName: gName('crest', 'Crest'),
-          tone: 'ok',
-          title: t('Crest downloaded'),
-          action: canPlay
-            ? { id: 'play-crest', label: t('Play'), icon: 'play' }
-            : { id: 'open-game', label: t('Open'), icon: 'chevron-right', payload: { gameId: 'crest' } },
-        });
-      } else if (cjState === 'error') {
-        push({
-          kind: 'download',
-          gameId: 'crest',
-          gameName: gName('crest', 'Crest'),
-          tone: 'error',
-          title: t('The Crest download did not finish'),
-          detail: s.crest?.job?.message || '',
-          action: { id: 'retry-crest-download', label: t('Try again'), icon: 'refresh-cw' },
-        });
-      } else if (cjState === 'cancelled') {
-        push({
-          kind: 'download',
-          gameId: 'crest',
-          gameName: gName('crest', 'Crest'),
-          tone: 'info',
-          title: t('Download cancelled'),
-          action: { id: 'retry-crest-download', label: t('Try again'), icon: 'refresh-cw' },
+          kind: 'download', gameId, gameName,
+          tone: done ? 'ok' : error ? 'error' : 'info',
+          title: done ? success : error ? failure : t('Download cancelled'),
+          detail: error ? fromBackend(game.job.message) || '' : '',
+          action: done ? completed() : retry('download'),
         });
       }
-    }
-    prev.crestJobState = cjState;
+      prev[gameId + 'JobState'] = jobState;
 
-    // 7. Crest setup (prepare) transitions
-    const cpState = s.crest?.prepare?.state ?? null;
-    if (prev.crestPrepareState === 'running' && cpState && cpState !== 'running') {
-      if (cpState === 'done') {
+      const setupState = game?.prepare?.state ?? null;
+      if (prev[gameId + 'PrepareState'] === 'running' && ['done', 'error', 'cancelled'].includes(setupState)) {
+        const done = setupState === 'done';
+        const error = setupState === 'error';
         push({
-          kind: 'setup',
-          gameId: 'crest',
-          gameName: gName('crest', 'Crest'),
-          tone: 'ok',
-          title: t('Setup finished'),
-          action: crestPlayable(s.crest)
-            ? { id: 'play-crest', label: t('Play'), icon: 'play' }
-            : { id: 'open-game', label: t('Open'), icon: 'chevron-right', payload: { gameId: 'crest' } },
-        });
-      } else if (cpState === 'error') {
-        push({
-          kind: 'setup',
-          gameId: 'crest',
-          gameName: gName('crest', 'Crest'),
-          tone: 'error',
-          title: t('Setup stopped with an error'),
-          detail: fromBackend(s.crest?.prepare?.message) || '',
-          action: { id: 'retry-crest-prepare', label: t('Try again'), icon: 'refresh-cw' },
-        });
-      } else if (cpState === 'cancelled') {
-        push({
-          kind: 'setup',
-          gameId: 'crest',
-          gameName: gName('crest', 'Crest'),
-          tone: 'warn',
-          title: t('Setup paused'),
-          action: { id: 'retry-crest-prepare', label: t('Try again'), icon: 'refresh-cw' },
+          kind: 'setup', gameId, gameName,
+          tone: done ? 'ok' : error ? 'error' : 'warn',
+          title: done ? t('Setup finished') : error ? t('Setup stopped with an error') : t('Setup paused'),
+          detail: error ? fromBackend(game.prepare.message) || '' : '',
+          action: done ? completed() : retry('prepare'),
         });
       }
+      prev[gameId + 'PrepareState'] = setupState;
     }
-    prev.crestPrepareState = cpState;
 
     // 8. Recompia crashes (recorded once per crash; reading in Activity never removes it from Overview)
     if (s.game?.state === 'exited' && s.game.crashed) {
@@ -622,18 +602,17 @@ export function createActivityTracker({ now = () => Date.now(), games = () => []
     }
     prev.zonithPlayError = s.zonithPlayError ?? null;
 
-    if (s.crestPlayError && s.crestPlayError !== prev.crestPlayError) {
-      push({
-        kind: 'play-error',
-        gameId: 'crest',
-        gameName: gName('crest', 'Crest'),
-        tone: 'error',
-        title: t('Could not start the game'),
-        detail: s.crestPlayError,
-        action: { id: 'play-crest', label: t('Try again'), icon: 'play' },
-      });
+    for (const [gameId, name] of [['crest', 'Crest'], ['ceus', 'Ceus']]) {
+      const key = gameId + 'PlayError';
+      if (s[key] && s[key] !== prev[key]) {
+        push({
+          kind: 'play-error', gameId, gameName: gName(gameId, name),
+          tone: 'error', title: t('Could not start the game'), detail: s[key],
+          action: { id: 'play-' + gameId, label: t('Try again'), icon: 'play' },
+        });
+      }
+      prev[key] = s[key] ?? null;
     }
-    prev.crestPlayError = s.crestPlayError ?? null;
 
     // 10. Co-op world server stopped
     const coopRunning = !!s.coop?.status?.running;

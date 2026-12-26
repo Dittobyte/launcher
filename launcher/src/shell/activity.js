@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { getGames } from '../games/index.js';
 import { store } from '../store.js';
+import { ceusStore } from '../ceus-store.js';
 import { crestStore } from '../crest-store.js';
 import { coopStore } from '../pages/world-state.js';
 import { createActivityTracker, deriveRunningTasks, formatActivityTime } from '../activity-model.js';
@@ -145,6 +146,7 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
       case 'cancel-unpack': return store.cancelUnpack().catch((e) => toast(errText(e), 'error'));
       case 'cancel-repack': return store.cancelRepack();
       case 'cancel-zonith': return store.zonithCancel();
+      case 'cancel-ceus': return ceusStore.cancel();
       case 'cancel-crest': return crestStore.cancel();
     }
   }
@@ -170,6 +172,14 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
         });
       case 'play-zonith':
         return closeAndGo(() => store.zonithPlay());
+      case 'play-ceus':
+        return closeAndGo(async () => {
+          if (await router.runBeforePlay()) ceusStore.play();
+        });
+      case 'retry-ceus-download':
+        return closeAndGo(() => ceusStore.download());
+      case 'retry-ceus-prepare':
+        return closeAndGo(() => ceusStore.prepare());
       case 'play-crest':
         return closeAndGo(() => crestStore.play());
       case 'retry-setup':

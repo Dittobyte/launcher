@@ -1,0 +1,15 @@
+# Checks NOTICES.md the way the launcher reads it, so a typo shows as a red cross on the commit instead of a notice nobody sees.
+name: Notices
+on:
+  push:
+    paths: [NOTICES.md, launcher/src/remote-notices-model.js, .github/workflows/notices.yml]
+  pull_request:
+    paths: [NOTICES.md]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node launcher/scripts/check-notices.mjs

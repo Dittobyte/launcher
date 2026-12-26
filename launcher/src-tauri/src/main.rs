@@ -91,6 +91,7 @@ mod readiness;
 use pokopia_relay as relay;
 mod relay_cmds;
 mod release_names;
+mod remote_notices;
 mod releases;
 mod rename_migrate;
 mod repair;
@@ -336,6 +337,7 @@ fn main() {
             mods_cmds::mods_set_setting,
             mods_cmds::mods_remove,
             mods_cmds::mods_catalog,
+            remote_notices::remote_notices,
             ratings_cmds::mods_ratings,
             ratings_cmds::mods_rate,
             mods_cmds::mods_install,

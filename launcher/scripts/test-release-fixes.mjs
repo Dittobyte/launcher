@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { applyEdits, makeSource, presetSideEffects, readField, writeField, FIELDS } from '../src/settings-schema.js';
 import { updateErrorText } from '../src/updates-model.js';
 import { notifyTexts } from '../src/notify-texts.js';
+import { buttonSignature } from '../src/shell/click-guard.js';
 import { setupOverallPct, setupStepText } from '../src/action.js';
 
 // a preset for a device also sets the frame rate limit and the render resolution
@@ -35,4 +36,11 @@ for (const text of sent) assert.ok(text in notifyTexts(), `notify-texts.js has "
 const p = { state: 'running', phase: 'compile', done: 284, total: 284 };
 assert.equal(setupStepText(p), 'Step 1 of 3');
 assert.equal(setupOverallPct(p), 31);
+
+// a ticking percentage never makes a button look like a new one (its clicks would be dropped); another action does
+const btn = (attrs, textContent) => ({ nodeType: 1, tagName: 'BUTTON', textContent, getAttribute: (k) => attrs[k] ?? null });
+const tab = (pct) => btn({ 'data-top-game': 'recompia', 'aria-label': `Recompia, Downloading update ${pct}%` }, `Recompia ${pct}%`);
+assert.equal(buttonSignature(tab(14)), buttonSignature(tab(15)));
+assert.equal(buttonSignature(btn({}, 'Setting up 5%')), buttonSignature(btn({}, 'Setting up 6%')));
+assert.notEqual(buttonSignature(btn({}, 'Pause')), buttonSignature(btn({}, 'Cancel')));
 console.log('release fixes: ok');

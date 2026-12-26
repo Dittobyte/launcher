@@ -1,0 +1,64 @@
+# Checks the launcher on every pull request and push: texts, commands, build, page tests, then the Rust side on Linux and for Windows.
+# Recompia checks the same code again with its own runtime when it takes a new commit (launcher.pin there).
+name: Launcher checks
+
+on:
+  pull_request:
+    paths: ['launcher/**', 'runtime/**', 'docs/command-line.md', '.github/workflows/checks.yml']
+  push:
+    branches: [main]
+    paths: ['launcher/**', 'runtime/**', 'docs/command-line.md', '.github/workflows/checks.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: launcher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: launcher/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run check-api
+      - run: node scripts/check-i18n.mjs
+      - name: Page tests
+        run: |
+          bad=0
+          for f in scripts/test-*.mjs; do
+            timeout 120 node "$f" > out.txt 2>&1 || { bad=1; echo "::error::$f"; tail -n 40 out.txt; }
+          done
+          exit $bad
+
+  rust:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: launcher/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        working-directory: .
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libudev-dev file gcc-mingw-w64-x86-64
+          rustup target add x86_64-pc-windows-gnu
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            launcher/src-tauri/target
+          key: rust-${{ hashFiles('launcher/src-tauri/Cargo.lock') }}
+          restore-keys: rust-
+      - run: mkdir -p ../dist && touch ../dist/index.html
+      - run: cargo test
+      - run: cargo check --target x86_64-pc-windows-gnu --all-targets

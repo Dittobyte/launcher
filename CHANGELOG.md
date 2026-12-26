@@ -4,6 +4,7 @@ What players notice, newest first. A release's notes are its section here (`.git
 
 ## Unreleased
 
+- Recompia Events now accepts free public codes under Mystery Gifts > Get with Code/Password and fixes a crash when loading saved gifts offline.
 - Recompia setup now explains which mods can work in co-op and which stay off.
 
 ## 1.0.1

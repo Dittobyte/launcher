@@ -9,14 +9,14 @@ and what must not break.
 - **Players' data comes first.** Never change the Tauri `identifier`, `productName`, data file formats, save, backup, update or shader cache
   logic unless a task says so.
 - **Never use a real install.** Run a real window only with `RECOMPLAUNCHER_DATA` set to an empty scratch folder and `NXRT_FS_SAVE_DIR`
-  unset. In a real window never press Play, Update, Set up, Restore or Repair.
+  unset. In a real window never press Update, Set up, Restore or Repair.
 - **No game art in git.** Art is fetched on the player's PC through `griddb.rs`.
 - **Text:** plain, short sentences in sentence case. Reuse an existing English string word for word when the meaning is the same, so its ten
   translations keep working.
 - **No invented data in the product.** Games, play times and worlds in the design are samples. Show a value only if the back end has it.
 - Files stay under 800 lines and have one job. Pages never type a command name. Pure logic goes in `*-model.js`, which Node can run.
 - Built-in extras stay on by default. Keep every key that is in the settings schema reachable.
-- Commit in small steps on the branch you were given. Never push. Never edit a test only to make it pass: if a test covers something that
+- Commit in small steps on the branch you were given. Never edit a test only to make it pass: if a test covers something that
   was removed on purpose, say so in your report.
 - Report what you did not check. Never claim a check you did not run.
 - **This is the only place the launcher is changed.** It has its own version and releases

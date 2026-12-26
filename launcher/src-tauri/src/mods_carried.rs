@@ -35,9 +35,9 @@ const CARRIED: &[Carried] = &[
     },
     Carried {
         id: crate::mods_lock::EVENTS.id,
-        version: "0.1.0",
-        file: "recompia_events-0.1.0.pkmod",
-        bytes: include_bytes!("../carried/recompia_events-0.1.0.pkmod"),
+        version: "0.2.0",
+        file: "recompia_events-0.2.0.pkmod",
+        bytes: include_bytes!("../carried/recompia_events-0.2.0.pkmod"),
     },
 ];
 

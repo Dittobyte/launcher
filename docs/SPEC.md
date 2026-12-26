@@ -84,7 +84,7 @@ and returns to where the player came from.
 | Built-in extras | settings schema `gameplay` | Mods > Built in, and found by the settings search |
 | Achievements | `achievementsView` | sub-page **Achievements** from At a glance |
 | Profiles, import, backups | `profile* saveSources importSave backup* openSaveDir openBackupDir` | Saves |
-| Save editor (Pokopia Editor, its own window) | `editor*` | Saves > Edit save, sub-page |
+| Save editor (Pokopia Editor, drawn in the page) | `editor*` | Saves > Edit save, sub-page |
 | Game settings | `readSettings writeSettings promptIconPack dlssStatus fetchDlss shaderStorage compactShaders expandShaders cancelShaderStorage` | Settings, with one search over all |
 | Repair, logs, folders | `repair* saveLogBundle openSetupLog openGameDir` | Settings > Files; sub-page **Repair** |
 | Online account | `cloud*` | Launcher settings > Account; a notice on Recompia's Overview |

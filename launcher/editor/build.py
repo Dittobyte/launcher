@@ -194,7 +194,10 @@ def licences(into):
         if os.path.isfile(p):
             shutil.copy(p, f'{into}/Python-LICENSE.txt')
             break
-    write(f'{into}/SOURCES.txt', 'Pokopia Editor and its host: source.tar.gz of the same build, on the launcher\'s release page.\n'
+    for name in ('LGPL-3.0', 'GPL-3.0'):
+        text = next(f for f in (f'{HERE}/../licenses/LICENSE.AppImage-libraries.{name}.txt', f'{HERE}/../../LICENSE') if os.path.isfile(f))
+        shutil.copy(text, f'{into}/Qt-{name}.txt')
+    write(f'{into}/SOURCES.txt', 'Pokopia Editor and its host: Pokopia-Editor-source-<release>.tar.gz on the launcher\'s release page.\n'
           'Qt and PySide6 (LGPL-3.0), unchanged: https://download.qt.io/official_releases/QtForPython/\n'
           'The Qt libraries are the separate files in lib/PySide6 and can be replaced by other builds of the same version.\n')
 
@@ -227,6 +230,7 @@ def main():
         app = program(src, work)
         resources(src, f'{app}/lib')
         licences(f'{app}/licenses')
+        run(f'{app}/editor', '--check', timeout=120)
         pack(f'{a.out}/editor.tar.gz', app, 'editor')
         s = f'{work}/source'
         shutil.copytree(src, f'{s}/Pokopia-Editor', ignore=without_game_content)

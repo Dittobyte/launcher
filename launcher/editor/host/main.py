@@ -6,6 +6,7 @@ the page's mouse and keyboard. Nothing of the editor is changed: this file only 
 Its data is in the program's own folder (build.py); the game's names and pictures are added there the first time.
 
     editor --save DIR --state DIR --romfs DIR [--language CODE] [--scale N]
+    editor --check          every part of it loads here (build.py): the window without a save, a picture of it, and 3D
 
   state   settings and 3D models, kept over editor versions
 
@@ -53,11 +54,17 @@ def import_editor(state):
 def main():
     p = argparse.ArgumentParser()
     for name in ('save', 'state', 'romfs'):
-        p.add_argument('--' + name, required=True)
+        p.add_argument('--' + name, default='')
     p.add_argument('--language', default='')
     p.add_argument('--scale', type=float, default=1.0)
     p.add_argument('--data-only', action='store_true', help='make the game data and stop')
+    p.add_argument('--check', action='store_true')
     a = p.parse_args()
+    if a.check:
+        import tempfile
+        a.state = tempfile.mkdtemp(prefix='save-editor-check-')
+    elif not (a.save and a.state and a.romfs):
+        p.error('--save, --state and --romfs are needed')
 
     from wire import Wire
     wire = Wire()
@@ -71,10 +78,11 @@ def main():
 
 def run(a, wire):
     resources = sys._MEIPASS
-    a.save, a.state, a.romfs = map(os.path.abspath, (a.save, a.state, a.romfs))
+    a.save, a.state, a.romfs = (p and os.path.abspath(p) for p in (a.save, a.state, a.romfs))
     os.makedirs(a.state, exist_ok=True)
     import gamedata
-    gamedata.ensure(resources, a.romfs, lambda done, total: wire.message(t='prepare', done=done, total=total))
+    if not a.check:
+        gamedata.ensure(resources, a.romfs, lambda done, total: wire.message(t='prepare', done=done, total=total))
     if a.data_only:
         return 0
     wire.message(t='starting')
@@ -110,7 +118,9 @@ def run(a, wire):
     bag.HERE = os.path.join(os.path.expanduser('~'), 'Documents')    # presets: not in the program's folder, which an update replaces
 
     from stage import Stage
-    win = ga.App(a.save)
+    win = ga.App(a.save or None)
+    if a.check:
+        return check(win, rhi_widget)
     if not win.save:
         raise RuntimeError('The editor could not read this save.')
     stage = Stage(qa, win, wire)
@@ -123,6 +133,33 @@ def run(a, wire):
     del win, stage
     gc.collect()
     return code
+
+
+def check(win, rhi_widget):
+    from PySide6.QtGui import QColor, QRhiDepthStencilClearValue
+    from PySide6.QtWidgets import QApplication
+    import gui.view3d       # noqa: F401  the part that needs 3D
+
+    class Green(rhi_widget.QRhiWidget):
+        def render(self, cb, *a):
+            cb.beginPass(self.renderTarget(), QColor(0, 255, 0), QRhiDepthStencilClearValue(1, 0))
+            cb.endPass()
+    win.show()
+    for _ in range(20):
+        QApplication.processEvents()
+    im = win.grab().toImage()
+    colours = {im.pixel(x, y) for x in range(0, im.width(), 7) for y in range(0, im.height(), 7)}
+    ok = len(colours) > 20
+    print(f'{im.width()}x{im.height()}, {len(colours)} colours')
+    green = Green()
+    green.resize(64, 64)
+    if rhi_widget.graphics().rhi:       # says which 3D it found; without one the map stays 2D
+        drawn = green.grabFramebuffer()
+        if drawn.isNull() or drawn.pixelColor(32, 32).name() != '#00ff00':
+            print('3D draws nothing')
+            ok = False
+    sys.stderr.flush()
+    os._exit(0 if ok else 1)
 
 
 if __name__ == '__main__':

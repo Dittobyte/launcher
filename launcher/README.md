@@ -178,18 +178,26 @@ If a file is missing, setup stops and names it. `pkp.exe` can live in another fo
 
 ## Save Editor (Pokopia Editor)
 
-The Save Editor page (`src/pages/recompia-save-editor.js`) opens the active profile's save in
-[Pokopia Editor](https://github.com/cycalo/Pokopia-Editor) by cycalo (GPL-3.0), a program with a window of its own. It is not part of
-the launcher or its package: `src-tauri/src/editor_cmds.rs` downloads its release for this system the first time it is opened, checks
-it against the SHA-256 GitHub lists, and keeps it in `<app local data>/pokopia-editor/app/` (`editor_app.rs`).
+The Save Editor page shows [Pokopia Editor](https://github.com/cycalo/Pokopia-Editor) by cycalo (GPL-3.0), a Python and Qt program. It
+runs without a window; its picture is drawn in the page, and the page gives it the mouse, touch, keyboard, clipboard and controller.
+Nothing of it is changed: `editor/host/` is a program of ours that starts its window class on Qt's offscreen platform.
 
-- **It updates by itself**, once installed: before it opens, and with the background check of the games. A release that holds only mods
-  is passed over. An update that fails leaves the installed editor in use.
-- **It gets the save folder as its argument**, so it never opens an emulator's save instead.
-- **While it is open** Play, profile changes, restore, import and launcher updates are refused (`guard.rs` `Need::Editor`), because it
-  writes the save itself. It does not open while the game runs.
+| | |
+|---|---|
+| `editor/PIN` | the release it is built from: tag and commit |
+| `editor/build.py` | builds it for this system: `python editor/build.py <out>` (needs git and `editor/requirements.txt`) |
+| `editor/host/` | `main.py` starts it, `stage.py` sends the picture and takes the input, `wire.py` has the messages, `rhi_widget.py` draws the 3D map without a window, `gamedata.py` makes the game's names and pictures |
+| `src-tauri/src/editor_app.rs` | unpacks `tools/pokohex/editor.tar.gz` into `<app local data>/save-editor/` |
+| `src-tauri/src/editor_cmds.rs` | starts and ends it and passes the messages on |
+| `src/editor-stage.js`, `src/pages/recompia-save-editor.js` | the picture and the input, and the page |
+
+- **No game content is shipped.** `build.py` leaves the game's names and pictures out and stops at a data file it does not know. The first
+  time a version opens, `gamedata.py` makes them from the romfs of `[fs] romfs` with the editor's own tools (about 15 seconds).
+- **It lives as long as its page.** Leaving the page or pressing Play closes it, after a question when there are unsaved edits. Meanwhile
+  profile changes, restore and import are refused (`guard.rs` `Need::Editor`). It does not open while the game runs.
 - **A `before-edit` backup** is made before it opens and deleted again when the save was not changed (`savebackup::after_edit`).
-- There is no build for Linux on ARM; the page says so there.
+- **A build of your own:** `PKP_SAVE_EDITOR=<out>` takes it instead of the packaged one.
+- **New releases** are taken over by themselves ([docs/UPDATES.md](../docs/UPDATES.md)).
 
 ## Linux (SteamOS, the Steam Deck, Bazzite, other distributions)
 

@@ -61,6 +61,11 @@ jobs:
           sh launcher/scripts/sync-recompia.sh --check \
             || echo "::warning::these copies are not what Recompia's main branch has. Run launcher/scripts/sync-recompia.sh so the launcher shows its newest settings"
 
+  # the save editor of every platform, in a job of its own: it needs other systems than the launcher
+  editor:
+    needs: version
+    uses: ./.github/workflows/editor.yml
+
   build:
     needs: version
     strategy:
@@ -206,7 +211,7 @@ jobs:
           retention-days: 3
 
   package:
-    needs: [version, build, notices]
+    needs: [version, build, editor, notices]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -220,8 +225,11 @@ jobs:
       - name: Packages
         run: |
           for p in windows-x64 linux-x86_64 linux-aarch64 macos-aarch64; do
+            mv "in/editor-$p" "in/build-$p/editor"
             sh launcher/scripts/make-package.sh "$p" "$VERSION" "in/build-$p" in/notices/THIRD_PARTY_CRATES.txt rel
           done
+          # the GPL save editor's source: Pokopia Editor at its commit and the launcher's part, the same for every platform
+          cp in/build-linux-x86_64/editor/source.tar.gz "rel/Pokopia-Editor-source-$(cut -d' ' -f1 launcher/editor/PIN).tar.gz"
           # "<hex> *<name>": the line format update.rs reads (sum_for)
           (cd rel && sha256sum -b -- * > ../SHA256SUMS.txt) && mv SHA256SUMS.txt rel/
           cat rel/SHA256SUMS.txt

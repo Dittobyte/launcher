@@ -5,13 +5,13 @@ What players notice, newest first. A release's notes are its section here (`.git
 ## 1.1.0
 
 ### New save editor
-- **Save Editor** now opens [Pokopia Editor](https://github.com/cycalo/Pokopia-Editor) by cycalo, which supports Recompia and game version 3.0.0: bag, residents, moves, wardrobe, collection, quests and your islands in 2D and 3D. It replaces PokoHex, which is no longer updated.
-- It is downloaded from GitHub the first time you open it (45 to 85 MB) and updates by itself after that.
-- It opens in its own window with the save of the profile you play. A backup is made first, under **Saves > Backups**. Close the editor before you press Play.
-- Not available on Linux on ARM: the editor has no version for it.
+- **Save Editor** is now [Pokopia Editor](https://github.com/cycalo/Pokopia-Editor) by cycalo, which knows game version 3.0.0: bag, residents, moves, wardrobe, collection, quests, and your islands on a 2D and a 3D map. It replaces PokoHex, which is no longer updated.
+- It is built into the launcher and opens on the same page: no download, no second window.
+- The first time it opens it makes its names and pictures from your own game files, which takes about 15 seconds.
+- A backup is made before it opens, under **Saves > Backups**. It works with mouse, touch, keyboard and controller.
+- New versions of the editor come with launcher updates.
 
-## Unreleased
-
+### Recompia
 - Missed the Chansey Plant giveaway? Recompia has reopened `P0K0P1AGARDENS` indefinitely. At a PC, choose **Get Items > Mystery Gifts > Get with Code/Password** to claim one Chansey Plant per save.
 - Recompia Events now accepts free public codes under Mystery Gifts > Get with Code/Password and fixes a crash when loading saved gifts offline.
 - Co-op servers and players now use the active Solo profile for mod settings on supported builds. World and player save accounts stay the same.

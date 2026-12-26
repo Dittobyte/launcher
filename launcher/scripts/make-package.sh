@@ -8,10 +8,10 @@
 #
 #   platform   windows-x64, linux-x86_64, linux-aarch64 or macos-aarch64: the file name's end (release_names.rs Suffixes)
 #   in dir     the platform's build: recompia.exe and recompia-stub.exe, Recompia.AppImage and appimage-notices/ (appimage-notices.sh),
-#              or Recompia
+#              or Recompia; and editor/, the save editor (launcher/editor/build.py): editor.tar.gz and editor.json
 #
 # Makes <out dir>/Dittobyte-Launcher-<version>-<platform>.zip (.tar.gz for Linux) with one folder, Dittobyte-Launcher-<version>/:
-# the launcher, the starter under its old name (stub/) and licenses/launcher/.
+# the launcher, the starter under its old name (stub/), the save editor in tools/pokohex/ (editor_app.rs) and licenses/launcher/.
 set -eu
 usage="usage: make-package.sh <platform> <version> <in dir> <THIRD_PARTY_CRATES.txt> <out dir>"
 platform=${1:?$usage}; version=${2:?$usage}; crates=${4:?$usage}
@@ -23,7 +23,11 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 pkg="$stage/$name"
 licenses="$pkg/licenses/launcher"
-mkdir -p "$licenses"
+mkdir -p "$licenses" "$pkg/tools/pokohex"
+for f in editor.tar.gz editor.json; do
+    [ -s "$in/editor/$f" ] || { echo "no save editor in $in/editor (launcher/editor/build.py)" >&2; exit 1; }
+    install -m 644 "$in/editor/$f" "$pkg/tools/pokohex/$f"
+done
 [ -s "$crates" ] || { echo "no crate notices at $crates (cargo about generate, see release.yml)" >&2; exit 1; }
 
 case "$platform" in
@@ -49,7 +53,7 @@ cp "$launcher/../LICENSE" "$licenses/LICENSE.txt"
 cp "$crates" "$licenses/THIRD_PARTY_CRATES.txt"
 
 # an update skips a file that is not the launcher's, so one in here would silently never arrive
-stray=$(cd "$pkg" && find . -type f ! -path './licenses/launcher/*' ! -name 'Recompia*' ! -name 'PokopiaLauncher*')
+stray=$(cd "$pkg" && find . -type f ! -path './tools/pokohex/*' ! -path './licenses/launcher/*' ! -name 'Recompia*' ! -name 'PokopiaLauncher*')
 [ -z "$stray" ] || { echo "not a launcher file: $stray" >&2; exit 1; }
 
 case "$platform" in

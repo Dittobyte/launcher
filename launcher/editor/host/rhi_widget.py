@@ -50,7 +50,7 @@ class Graphics:
             name = '?beginOffscreenFrame@QRhi@@QEAA?AW4FrameOpResult@1@PEAPEAVQRhiCommandBuffer@@V?$QFlags@W4BeginFrameFlag@QRhi@@@@@Z'
         else:
             lib = ctypes.CDLL(QtGui.__file__)   # finds what the module itself is linked with
-            name = '_ZN4QRhi19beginOffscreenFrameEPP16QRhiCommandBuffer6QFlagsINS_14BeginFrameFlagEE'
+            name = '_ZN4QRhi19beginOffscreenFrameEPP17QRhiCommandBuffer6QFlagsINS_14BeginFrameFlagEE'
         try:
             f = getattr(lib, name)
         except AttributeError as e:

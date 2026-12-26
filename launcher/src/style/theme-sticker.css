@@ -1,0 +1,134 @@
+/* Sticker book: bright paper, ink outlines, everything a sticker. */
+:root[data-look="sticker"] {
+  color-scheme: light;
+  --font: "Baloo Theme", var(--fallback-fonts);
+  --bg: #fff4d9; --surface: #ffffff; --bar: #ffe08a; --ink: #2a2140; --dim: #5b5273;
+  --line: #2a214026; --border: #2a2140; --hover: #2a21401f; --hover-subtle: #2a214012; --soft: #2a214017;
+  --acc: #c5392a; --acc-ink: #ffffff; --acc-on-card: #ffe08a; --off: #a79bbd; --focus: #1b62d1;
+  --danger: #b3261e; --danger-bg: #ffe1de; --danger-border: #b3261e; --warn: #855600; --warn-bg: #fff0c2; --warn-border: #855600; --ok: #1a7443;
+  --topbar-h: 62px;
+  --r-card: 22px;
+  --r-ctl: 16px;
+  --line-w: 3px;
+  --card-line: #2a2140;
+  --card-shadow: 4px 4px 0 #2a2140;
+  --field: #ffffff;
+  --play: #ff7d6e;
+  --play-ink: #2a0a06;
+  --chosen: #7cc8ff;
+  --chosen-ink: #2a2140;
+}
+
+[data-look="sticker"] body {
+  font-weight: 600;
+  background: radial-gradient(circle, #2a214014 2px, transparent 3px) 0 0 / 22px 22px var(--bg);
+}
+
+[data-look="sticker"] .topbar {
+  border-bottom: 3px solid #2a2140;
+}
+
+[data-look="sticker"] .sws {
+  gap: 6px;
+}
+
+[data-look="sticker"] .sws button {
+  border: 3px solid transparent;
+  color: #2a2140;
+}
+
+[data-look="sticker"] .sws button[aria-current="true"] {
+  border-color: #2a2140;
+  background: #fff;
+  box-shadow: 3px 3px 0 #2a2140;
+}
+
+[data-look="sticker"] .topbar-tools .btn {
+  color: #2a2140;
+}
+
+[data-look="sticker"] .stage:not(.slim) {
+  border: 3px solid #2a2140;
+  box-shadow: 5px 5px 0 #2a2140;
+}
+
+[data-look="sticker"] .nav button {
+  padding-block: 5px;
+  border: 3px solid transparent;
+  font-weight: 700;
+}
+
+[data-look="sticker"] .nav button[aria-current="page"] {
+  border-color: #2a2140;
+  background: #8fe3c0;
+}
+
+[data-look="sticker"] :is(.btn, .ib, .select, .field, .input, .search, .seg):not(.quiet) {
+  border: 3px solid #2a2140;
+  font-weight: 700;
+}
+
+[data-look="sticker"] .btn:not(.quiet) {
+  box-shadow: 3px 3px 0 #2a2140;
+}
+
+[data-look="sticker"] .btn:not(.primary, .quiet) {
+  background: #fff;
+  color: #2a2140;
+}
+
+[data-look="sticker"] .btn:not(.primary, .quiet):hover:not(:disabled) {
+  background: #ffe08a;
+}
+
+[data-look="sticker"] .btn.primary.soft:not(:disabled) {
+  background: #ffe08a;
+  color: #2a2140;
+}
+
+[data-look="sticker"] .btn:not(.quiet):active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #2a2140;
+}
+
+[data-look="sticker"] .seg {
+  background: #fff;
+}
+
+[data-look="sticker"] .sw::before {
+  box-shadow: inset 0 0 0 3px #2a2140;
+}
+
+[data-look="sticker"] :is(.sw[aria-checked="true"]::before, .toggle input:checked + .track) {
+  background: #58d68d;
+}
+
+[data-look="sticker"] :is(.sw::after, .sw[aria-checked="true"]::after) {
+  background: #fff;
+  box-shadow: inset 0 0 0 3px #2a2140;
+}
+
+[data-look="sticker"] .notice {
+  background: #d9f5ff;
+}
+
+[data-look="sticker"] .facts {
+  background: #fff0f4;
+}
+
+[data-look="sticker"] .rn {
+  border-left-width: 10px;
+}
+
+[data-look="sticker"] :is(dialog.modal, dialog.find-dlg, dialog.act-dlg, dialog.pad-select, .toast) {
+  border: 3px solid #2a2140;
+}
+
+[data-look="sticker"] .cards {
+  gap: 18px;
+}
+
+[data-look="sticker"] .card {
+  border: 3px solid #2a2140;
+  box-shadow: 5px 5px 0 #2a2140;
+}

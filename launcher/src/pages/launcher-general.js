@@ -7,8 +7,9 @@ import { REPORT_URL, updateStatusParts } from '../launcher-settings-model.js';
 import { RELEASES_PAGE_URL, checkErrorNotice, diskNewerNotice } from '../updates-model.js';
 import { loadPicker, onPicker, onPickerChange, pickerChannel, pickerHtml, pickerVersion } from './version-picker.js';
 import { pickerNote } from '../version-model.js';
-import { button, errText, esc, metaJoin, patchHtml, problem, row, segmented, select, toast, toggleSwitch } from '../ui/index.js';
-import { LOOK_CLASSIC, LOOK_NEW, savedLook, setLook } from '../look-model.js';
+import { button, errText, esc, metaJoin, patchHtml, problem, row, select, toast, toggleSwitch } from '../ui/index.js';
+import { currentLook, onLook, setLook } from '../look-model.js';
+import { themes } from '../theme-list.js';
 import { setReopenRoute } from '../shell/router.js';
 
 export function mountGeneral(host, ctx) {
@@ -29,9 +30,9 @@ export function mountGeneral(host, ctx) {
     <div class="rows">
       ${row(t('Language'), select('launcher-language', langOptions, savedLanguage(), { label: t('Language') }))}
       ${row(
-        t('Look'),
-        segmented('launcher-look', [[LOOK_NEW, t('New')], [LOOK_CLASSIC, t('Classic')]], savedLook(), { label: t('Look'), attrs: { id: 'launcher-look' } }),
-        { detail: t('Classic brings back the layout and colours of the older launcher. Everything else stays the same.') },
+        t('Theme'),
+        select('launcher-theme', themes().map((x) => [x.id, x.name]), currentLook(), { label: t('Theme') }),
+        { detail: t('Colours and style of the launcher. Everything works the same in each one.') },
       )}
       ${row(t('Minimise while playing'), toggleSwitch('launcher-minimize', false, { label: t('Minimise while playing') }))}
       ${row(t('Show on Discord while playing'), toggleSwitch('launcher-discord', false, { label: t('Show on Discord while playing') }))}
@@ -173,16 +174,14 @@ export function mountGeneral(host, ctx) {
       setLanguage(el.value);
       return;
     }
+    if (el.id === 'launcher-theme') {
+      setLook(el.value);
+      return;
+    }
     onPickerChange(el);
   };
 
   const onClick = async (e) => {
-    const lookBtn = e.target.closest('[data-seg="launcher-look"]');
-    if (lookBtn) {
-      const look = setLook(lookBtn.dataset.value);
-      for (const b of host.querySelectorAll('[data-seg="launcher-look"]')) b.setAttribute('aria-pressed', String(b.dataset.value === look));
-      return;
-    }
     const sw = e.target.closest('button[role="switch"]');
     if (sw && !sw.disabled) {
       const next = sw.getAttribute('aria-checked') !== 'true';
@@ -251,8 +250,14 @@ export function mountGeneral(host, ctx) {
     .catch((e) => toast(errText(e), 'error'));
   loadPicker();
 
+  const offLook = onLook((id) => {
+    const pick = host.querySelector('#launcher-theme');
+    if (pick) pick.value = id;
+  });
+
   return () => {
     alive = false;
+    offLook();
     clearInterval(ageTimer);
     host.removeEventListener('change', onChange);
     host.removeEventListener('click', onClick);

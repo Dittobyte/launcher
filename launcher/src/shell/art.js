@@ -3,7 +3,7 @@
 // Changes notify all mounted surfaces via onArtLoaded so updates appear immediately everywhere without a restart.
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { api } from '../api.js';
-import { isClassic } from '../look-model.js';
+import { isClassic, onLook } from '../look-model.js';
 import { isSteamGridDbUrl, positionCss } from '../pages/game-pictures-model.js';
 import { esc } from '../ui/index.js';
 
@@ -45,8 +45,8 @@ function notify(gameId = null) {
   }
 }
 
-/** Draws every picture again, after the look changed. */
-export const refreshPictures = () => notify();
+// A theme can bring its own background picture.
+onLook(() => notify());
 
 /** Subscribes to picture and layout updates so top bar, library cards, headers and previews stay in sync. */
 export function onArtLoaded(fn) {
@@ -217,7 +217,9 @@ export function renderStageArt(game, { off = false } = {}) {
   const motif = `<svg class="stage-motif" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" fill="${esc(game.colourSoft || '#ffffff')}" aria-hidden="true"><g transform="translate(0)">${shape}</g><g transform="translate(200)">${shape}</g><g transform="translate(400)">${shape}</g></svg>`;
   const fallback = `<div class="stage-fallback">${motif}</div>`;
   const img = bg.src ? `<img class="stage-hero" src="${esc(bg.src)}" style="--hero-pos:${esc(heroPos)};--slim-pos:${esc(slimPos)}" alt="" onerror="this.remove();" />` : '';
-  return `<div class="stage-art${off ? ' off' : ''}${bg.src ? ' has-art' : ''}" style="--c:${esc(game.colour)};--c-soft:${esc(game.colourSoft || '#ffffff')}">${fallback}${img}</div>`;
+  // the themes that fill the window with the picture show it soft behind everything as well (style/themes.css)
+  const soft = bg.src ? `<img class="stage-soft" src="${esc(bg.src)}" alt="" aria-hidden="true" onerror="this.remove();" />` : '';
+  return `<div class="stage-art${off ? ' off' : ''}${bg.src ? ' has-art' : ''}" style="--c:${esc(game.colour)};--c-soft:${esc(game.colourSoft || '#ffffff')}">${fallback}${soft}${img}</div>`;
 }
 
 /** Logos differ in shape: a game may ask for its own one to be drawn larger or smaller (art.logoScale), so all look the same size. */

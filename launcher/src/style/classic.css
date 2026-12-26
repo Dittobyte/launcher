@@ -272,7 +272,7 @@
   view-transition-name: none !important;
 }
 
-[data-look="classic"] .stage-art,
+[data-look="classic"] .stage .stage-art,
 [data-look="classic"] .stage::after {
   position: fixed;
   z-index: -1;

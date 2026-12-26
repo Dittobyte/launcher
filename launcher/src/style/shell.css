@@ -423,6 +423,11 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   display: contents;
 }
 
+/* The soft copy of the picture behind a whole page: only for themes that fill the window with it. */
+.stage-soft {
+  display: none;
+}
+
 /* Only the classic look shows a picture for Games. */
 .sws .lib-ic {
   display: none;

@@ -6,7 +6,7 @@ import { t } from './i18n.js';
 export const PLACES = ['everywhere', 'games', 'recompia', 'solo', 'co-op', 'link play', 'zonith', 'crest'];
 export const KINDS = ['info', 'warning', 'important'];
 /** What a notice's button can do (shell/remote-notices.js does it); besides these, a link to github.com. */
-export const BUTTONS = ['logs', 'report', 'discord', 'classic look', 'new look', 'launcher settings', 'mods', 'co-op', 'link play'];
+export const BUTTONS = ['logs', 'report', 'discord', 'themes', 'classic look', 'new look', 'launcher settings', 'mods', 'co-op', 'link play'];
 const FIELDS = ['id', 'where', 'kind', 'versions', 'from', 'until', 'close', 'buttons', 'show'];
 const LANGS = ['es', 'ja', 'fr', 'it', 'de', 'pt-BR', 'ko', 'zh-CN', 'zh-TW', 'id'];
 const FIELD = /^\s*(?:[-*]\s+)?(\w+)\s*:\s*(.*?)\s*$/;

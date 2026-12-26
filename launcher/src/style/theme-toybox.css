@@ -1,0 +1,110 @@
+/* Toybox: chunky buttons to press, candy colours, round letters. */
+:root[data-look="toybox"] {
+  --font: "Fredoka Theme", var(--fallback-fonts);
+  --bg: #2b2470; --surface: #3b3392; --bar: #221c5e; --ink: #ffffff; --dim: #cfc9ff;
+  --line: #ffffff26; --border: #ffffff40; --hover: #ffffff24; --hover-subtle: #ffffff14; --soft: #ffffff22;
+  --acc: #ffcf3f; --acc-ink: #3d2600; --acc-on-card: #ffe49a; --off: #7a72c9; --focus: #ffffff;
+  --danger: #ff9aa6; --danger-bg: #5a1f4a; --warn-bg: #4b3a5c;
+  --topbar-h: 62px;
+  --r-card: 26px;
+  --r-ctl: 16px;
+  --line-w: 0px;
+  --card-shadow: 0 6px 0 #00000033;
+  --field: #1c1650;
+  --play: linear-gradient(#ffdc62, #ffc21f);
+  --chosen: #ff7bac;
+  --chosen-ink: #4a0b28;
+}
+
+[data-look="toybox"] body {
+  background: radial-gradient(circle at 12px 12px, #ffffff12 4px, transparent 5px) 0 0 / 48px 48px var(--bg);
+}
+
+[data-look="toybox"] .sws {
+  gap: 6px;
+}
+
+[data-look="toybox"] .sws button {
+  min-height: 46px;
+  border-radius: 18px;
+}
+
+[data-look="toybox"] .sws button[aria-current="true"] {
+  background: #fff;
+  color: #2b2470;
+}
+
+[data-look="toybox"] .sws button[aria-current="true"] .up {
+  color: #8a4b00;
+}
+
+[data-look="toybox"] .stage:not(.slim) {
+  border: 4px solid #fff;
+}
+
+[data-look="toybox"] .nav button {
+  background: var(--surface);
+  color: #e4e0ff;
+}
+
+[data-look="toybox"] .nav button:hover {
+  background: #4d43b3;
+}
+
+[data-look="toybox"] .nav button[aria-current="page"] {
+  background: #5ad1ff;
+  color: #0a2c47;
+}
+
+[data-look="toybox"] .btn:not(.quiet) {
+  border-color: transparent;
+  box-shadow: 0 4px 0 #0000004d;
+}
+
+[data-look="toybox"] .btn:not(.primary, .quiet, .danger) {
+  background: #5a50c4;
+}
+
+[data-look="toybox"] .btn:not(.primary, .quiet, .danger):hover:not(:disabled) {
+  background: #6b61d8;
+}
+
+[data-look="toybox"] .btn.primary:not(.soft, :disabled) {
+  box-shadow: 0 5px 0 #c98500;
+}
+
+[data-look="toybox"] .btn.primary.soft:not(:disabled) {
+  background: #fff;
+  color: #2b2470;
+}
+
+[data-look="toybox"] .btn.primary.soft:hover:not(:disabled) {
+  background: #ffe49a;
+}
+
+[data-look="toybox"] .btn:not(.quiet):active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #0000004d;
+}
+
+[data-look="toybox"] .seg {
+  border: 0;
+  background: var(--field);
+}
+
+[data-look="toybox"] :is(.select, .field, .input, .search, .val) {
+  border-color: transparent;
+}
+
+[data-look="toybox"] :is(.sw[aria-checked="true"]::before, .toggle input:checked + .track) {
+  background: #58dd8c;
+}
+
+[data-look="toybox"] .cards {
+  gap: 18px;
+}
+
+[data-look="toybox"] .card {
+  border: 4px solid #fff;
+  box-shadow: 0 8px 0 #0000004d;
+}

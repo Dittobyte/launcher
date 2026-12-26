@@ -12,7 +12,7 @@ export function isMacPlatform(nav = typeof navigator !== 'undefined' ? navigator
   return /\bmac/i.test(platform) || (/Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad|iPod/i.test(ua));
 }
 
-export function mountTopbar(host, router, { onOpenFind, onOpenActivity, mac = isMacPlatform() } = {}) {
+export function mountTopbar(host, router, { onOpenFind, onOpenActivity, onOpenThemes, mac = isMacPlatform() } = {}) {
   host.classList.toggle('macos', mac);
   host.innerHTML = `
     <div class="brand" data-tauri-drag-region>${dittoMark()}</div>
@@ -22,6 +22,7 @@ export function mountTopbar(host, router, { onOpenFind, onOpenActivity, mac = is
       <button class="btn topbar-task num" id="topbar-task" type="button" hidden></button>
       <button class="btn quiet topbar-tool-btn" id="topbar-find" type="button" data-focus-key="topbar-find" aria-label="${esc(t('Find'))}" title="${esc(t('Find'))} (Ctrl+K)">${icon('search')}</button>
       <button class="btn quiet topbar-tool-btn" id="topbar-activity" type="button" data-focus-key="topbar-activity" aria-label="${esc(t('Activity'))}" title="${esc(t('Activity'))}" aria-expanded="false">${icon('activity')}<i class="topbar-act-dot" id="topbar-act-dot" hidden aria-hidden="true"></i></button>
+      <button class="btn quiet topbar-tool-btn" id="topbar-themes" type="button" data-focus-key="topbar-themes" aria-haspopup="dialog" aria-label="${esc(t('Theme'))}" title="${esc(t('Theme'))}">${icon('palette')}</button>
       <button class="btn quiet topbar-settings" id="topbar-settings" type="button" data-focus-key="topbar-settings" aria-label="${esc(t('Launcher settings'))}" title="${esc(t('Launcher settings'))}">${icon('settings')}</button>
     </div>
     <div class="win" id="winbtns" role="group" aria-label="${esc(t('Window'))}">
@@ -129,6 +130,10 @@ export function mountTopbar(host, router, { onOpenFind, onOpenActivity, mac = is
     }
     if (e.target.closest('#topbar-activity')) {
       onOpenActivity?.();
+      return;
+    }
+    if (e.target.closest('#topbar-themes')) {
+      onOpenThemes?.();
       return;
     }
     if (e.target.closest('#topbar-settings')) {

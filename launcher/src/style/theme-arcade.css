@@ -1,0 +1,83 @@
+/* Arcade: night colours that glow. */
+:root[data-look="arcade"] {
+  --font: "Outfit Theme", var(--fallback-fonts);
+  --bg: #120a2e; --surface: #231452; --bar: #0d0724; --ink: #fbf7ff; --dim: #c5b8ef;
+  --line: #a88bff40; --border: #a88bff80; --hover: #a88bff3d; --hover-subtle: #a88bff24; --soft: #a88bff30;
+  --acc: #ff6db4; --acc-ink: #2c0419; --acc-on-card: #ffb3d8; --off: #6a57ab; --focus: #7be7ff;
+  --r-card: 20px;
+  --r-ctl: 12px;
+  --card: #231452cc;
+  --card-line: #a88bff59;
+  --field: #0d0724b3;
+  --play: linear-gradient(100deg, #cf2585, #7f36e4 60%, #4560e8);
+  --play-ink: #ffffff;
+  --chosen: #35d6ff;
+  --chosen-ink: #06263a;
+  --veil: #120a2ec7;
+}
+
+[data-look="arcade"] .topbar {
+  background: #0d0724d9;
+}
+
+[data-look="arcade"] .sws button[aria-current="true"] {
+  background: linear-gradient(0deg, #ff4fa35c, #ff4fa31a);
+  box-shadow: inset 0 -3px 0 #ff6db4;
+}
+
+[data-look="arcade"] .ctl {
+  background: none;
+}
+
+[data-look="arcade"] .nav button {
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+[data-look="arcade"] .nav button[aria-current="page"] {
+  background: #35d6ff2e;
+  box-shadow: inset 0 0 0 1px #35d6ff, 0 0 16px -4px #35d6ff;
+}
+
+[data-look="arcade"] .btn:not(.primary, .quiet, .danger) {
+  background: var(--hover-subtle);
+}
+
+[data-look="arcade"] .btn:not(.primary, .quiet, .danger):hover:not(:disabled) {
+  background: var(--hover);
+}
+
+[data-look="arcade"] .btn.primary:not(.soft, :disabled) {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  box-shadow: 0 0 24px -3px #b43cf0cc;
+}
+
+[data-look="arcade"] .btn.primary .btn-sub {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+[data-look="arcade"] :is(.seg, .seg button) {
+  border-radius: 12px;
+}
+
+[data-look="arcade"] :is(.sw[aria-checked="true"]::before, .toggle input:checked + .track) {
+  background: linear-gradient(90deg, #ff4fa3, #8a3ff0);
+}
+
+[data-look="arcade"] :is(.sw[aria-checked="true"]::after, .toggle input:checked + .track::after) {
+  background: #fff;
+}
+
+[data-look="arcade"] .card {
+  border: 2px solid #a88bff80;
+  border-radius: 24px;
+  box-shadow: 0 0 30px -6px #8a3ff0b3;
+}
+
+[data-look="arcade"] .card:first-child {
+  border-color: #ff6db4;
+}

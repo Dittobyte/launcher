@@ -78,7 +78,7 @@ export function installClickGuard({
 
   const onClick = (e) => {
     const btn = e.target?.closest?.(BTN_SELECTOR);
-    if (!btn || btn.disabled) return;
+    if (!btn || btn.disabled || btn.hasAttribute?.('data-any-click')) return;   // data-any-click: a stray click there does no harm
     const now = clock();
     const hasCoords = typeof e.clientX === 'number' && typeof e.clientY === 'number' && (e.clientX !== 0 || e.clientY !== 0);
     const isPointer = (typeof e.detail === 'number' && e.detail > 0)

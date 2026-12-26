@@ -631,14 +631,14 @@ fieldset {
 }
 
 .busy {
-  background: #150912cc;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
   color: var(--ink);
 }
 
 .drop-target {
   border: 2px dashed var(--acc);
   border-radius: 0;
-  background: #150912cc;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
 }
 
 .drop-target span {

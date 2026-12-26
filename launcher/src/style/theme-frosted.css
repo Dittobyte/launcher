@@ -1,0 +1,146 @@
+/* Frosted: the game's picture fills the window and everything floats on it as frosted glass. Eight colour sets. */
+:root[data-look="frosted"] {
+  --font: "Nunito Theme", var(--fallback-fonts);
+  --topbar-h: 54px;
+  --ctl-h: 58px;
+  --line: color-mix(in srgb, var(--ink) 15%, transparent);
+  --border: color-mix(in srgb, var(--ink) 26%, transparent);
+  --hover: color-mix(in srgb, var(--ink) 17%, transparent);
+  --hover-subtle: color-mix(in srgb, var(--ink) 9%, transparent);
+  --soft: color-mix(in srgb, var(--ink) 13%, transparent);
+  --focus: var(--ink);
+  --veil: color-mix(in srgb, var(--bg) 70%, transparent);
+  --glass: color-mix(in srgb, var(--bg) 58%, transparent);
+  --card: color-mix(in srgb, var(--surface) 68%, transparent);
+  --r-card: 24px;
+}
+
+:root[data-theme="ocean"] { --bg: #0a1d2a; --surface: #132c3d; --bar: #06131d; --ink: #edf8ff; --dim: #b9d3e2; --acc: #5fcbff; --acc-ink: #04202f; --acc-on-card: #b5e6ff; --off: #4d7084; }
+:root[data-theme="graphite"] { --bg: #17181b; --surface: #232529; --bar: #0e0f11; --ink: #f4f4f5; --dim: #c6c8ce; --acc: #ff8552; --acc-ink: #2a1207; --acc-on-card: #ffc2a3; --off: #666a73; }
+:root[data-theme="meadow"] { --bg: #0b211d; --surface: #143029; --bar: #061512; --ink: #f1fbf6; --dim: #b9d6ca; --acc: #7ee8c1; --acc-ink: #06231a; --acc-on-card: #a9f3d8; --off: #4f7568; }
+:root[data-theme="midnight"] { --bg: #0f1629; --surface: #19233f; --bar: #090e1c; --ink: #eff3ff; --dim: #bcc7e2; --acc: #ffbe55; --acc-ink: #231700; --acc-on-card: #ffdc9e; --off: #56648a; }
+:root[data-theme="violet"] { --bg: #171230; --surface: #241c47; --bar: #0e0a20; --ink: #f4f0ff; --dim: #cbc1e6; --acc: #b9a0ff; --acc-ink: #1c1140; --acc-on-card: #dccfff; --off: #675c90; }
+:root[data-theme="berry"] { --bg: #240f1a; --surface: #37182a; --bar: #170810; --ink: #fff0f5; --dim: #e4bfcf; --acc: #ff7fa8; --acc-ink: #350a1c; --acc-on-card: #ffc3d6; --off: #85566c; }
+:root[data-theme="plum"] { --bg: #1f0e1b; --surface: #2b1526; --bar: #150912; --ink: #fbeef4; --dim: #dcc0cf; --acc: #ff8552; --acc-ink: #2b1526; --acc-on-card: #ffc2a3; --off: #7d5c71; }
+
+:root[data-theme="daylight"] {
+  color-scheme: light;
+  --bg: #f1ede3; --surface: #ffffff; --bar: #e4ddcf; --ink: #1f2a26; --dim: #45524c; --acc: #0f7a5c; --acc-ink: #ffffff; --acc-on-card: #a9f3d8; --off: #7c8881;
+  --danger: #b3261e; --danger-bg: #fde3e1; --danger-border: #b3261e66;
+  --warn: #855600; --warn-bg: #fff0cc; --warn-border: #85560066; --ok: #1a7443;
+  --veil: color-mix(in srgb, var(--bg) 80%, transparent);
+  --glass: #ffffffb3;
+  --card: #ffffffc7;
+  --scrim: #0a1e2a;
+}
+
+[data-look="frosted"] body {
+  font-weight: 600;
+}
+
+[data-look="frosted"] :is(.topbar, .ctl) {
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--glass);
+  box-shadow: 0 8px 24px #00000033;
+}
+
+[data-look="frosted"] .topbar {
+  margin: 8px 14px 0;
+  position: relative;
+}
+
+/* The window still closes from its very corner and moves by its top edge, though the bar floats. */
+[data-look="frosted"] .topbar :is(.topbar-drag, .win-close) {
+  position: relative;
+}
+
+[data-look="frosted"] .topbar .topbar-drag::before {
+  content: "";
+  position: absolute;
+  inset: -9px 0 0;
+}
+
+[data-look="frosted"] .topbar .win-close {
+  border-radius: 0 19px 19px 0;
+}
+
+[data-look="frosted"] .topbar .win-close::before {
+  content: "";
+  position: absolute;
+  inset: -9px -15px 0 0;
+}
+
+[data-look="frosted"] .sws button[aria-current="true"] {
+  background: var(--hover);
+}
+
+[data-look="frosted"] .ctl {
+  margin: 0 14px 10px;
+  padding: 0 max(8px, calc(var(--edge-x) - 20px));
+}
+
+[data-look="frosted"] .stage.slim + .ctl {
+  margin-top: 8px;
+}
+
+[data-look="frosted"] .nav button {
+  color: var(--ink);
+}
+
+[data-look="frosted"] .btn:not(.primary, .quiet, .danger) {
+  background: var(--soft);
+}
+
+[data-look="frosted"] .btn:not(.primary, .quiet, .danger):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
+}
+
+[data-look="frosted"] .stage-pics-btn {
+  top: 8px;
+  background: #06131d8c;
+}
+
+[data-look="frosted"] .btn.primary {
+  border-radius: 999px;
+}
+
+[data-look="frosted"] .ctl .btn.primary {
+  min-height: 44px;
+}
+
+[data-look="frosted"] .ctl .btn.primary:not(:disabled) {
+  box-shadow: 0 6px 18px -5px var(--acc);
+}
+
+[data-look="frosted"] .stage:not(.slim) {
+  height: clamp(130px, 35vh, 460px);
+}
+
+[data-look="frosted"] .card {
+  border: 2px solid #ffffff4d;
+  box-shadow: 0 12px 30px #00000059;
+}
+
+[data-look="frosted"] .cards {
+  padding-inline: 14px;
+}
+
+/* Glass needs its blur only where the picture behind it is sharp: Overview. */
+:root[data-look="frosted"]:not([data-plain-glass]) #app:has(.stage:not(.slim)) :is(.topbar, .ctl, .notice, .facts, .rn),
+:root[data-look="frosted"]:not([data-plain-glass]) #screen:has(> .stage:not(.slim)) .page-host section:not(:empty, section section, .facts section) {
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+
+:root[data-look="frosted"][data-plain-glass] {
+  --glass: color-mix(in srgb, var(--bg) 82%, transparent);
+  --card: color-mix(in srgb, var(--surface) 86%, transparent);
+}
+
+@media (max-height: 500px) {
+  :root[data-look="frosted"] {
+    --topbar-h: 48px;
+    --ctl-h: 52px;
+  }
+}

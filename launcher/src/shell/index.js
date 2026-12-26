@@ -16,6 +16,7 @@ import { mountFind } from './find.js';
 import { mountGameView } from './game-view.js';
 import { mountHints } from './hints.js';
 import { mountLibrary } from './library.js';
+import { mountThemePicker } from './theme-picker.js';
 import { startRemoteNotices } from './remote-notices.js';
 import { createRouter, takeReopenRoute } from './router.js';
 import { mountTopbar } from './topbar.js';
@@ -32,9 +33,11 @@ export async function startShell() {
   let find = null;
   let activity = null;
   const countdown = mountCountdown(screenHost);
+  const themePicker = mountThemePicker({ onBeforeOpen: () => { find?.close(); activity?.close(); } });
   const topbar = mountTopbar(topbarHost, router, {
     onOpenFind: () => find?.toggle(),
     onOpenActivity: () => activity?.toggle(),
+    onOpenThemes: () => themePicker.toggle(),
   });
   activity = mountActivity(router, {
     onBeforeOpen: () => find?.close(),
@@ -119,7 +122,7 @@ export async function startShell() {
     trackLastUsed(s);
     renderAll({});
   });
-  startRemoteNotices(() => renderAll({}), router);
+  startRemoteNotices(() => renderAll({}), router, { openThemes: () => themePicker.open() });
   onArtLoaded(() => {
     topbar.refreshArt();
     screenCtrl?.refreshArt?.(store.state);
@@ -136,8 +139,9 @@ export async function startShell() {
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
       const openDlg = document.querySelector('dialog[open]');
-      if (openDlg && openDlg.id !== 'find-dialog' && openDlg.id !== 'activity-dialog') return;
+      if (openDlg && !['find-dialog', 'activity-dialog', 'theme-dialog'].includes(openDlg.id)) return;
       e.preventDefault();
+      themePicker.close();
       find?.toggle();
       return;
     }

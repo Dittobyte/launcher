@@ -3,14 +3,13 @@
 import '../style/remote-notices.css';
 import { api } from '../api.js';
 import { language, t } from '../i18n.js';
-import { LOOK_CLASSIC, LOOK_NEW, isClassic, setLook } from '../look-model.js';
+import { LOOK_CLASSIC, LOOK_NEW, isClassic, onLook, setLook } from '../look-model.js';
 import { saveLogs } from '../log-bundle.js';
 import { render } from '../markdown.js';
 import { parseNotices, placesOf, visibleNotices } from '../remote-notices-model.js';
 import { DISCORD_URL, REPORT_URL } from '../launcher-settings-model.js';
 import { store } from '../store.js';
 import { button, errText, esc, icon, iconButton, patchHtml, toast } from '../ui/index.js';
-import { refreshPictures } from './art.js';
 
 const CLOSED_KEY = 'dittobyte.closedNotices';
 const EVERY_MS = 10 * 60 * 1000;
@@ -20,6 +19,7 @@ let notices = [];
 let source = null;
 let changed = () => {};
 let router = null;
+let openThemes = () => {};
 
 function closedKeys() {
   try {
@@ -52,9 +52,11 @@ async function load(refresh) {
 }
 
 /** Starts reading. `onChange` draws the shown page again; buttons that open a page use `pages`, the router. */
-export function startRemoteNotices(onChange, pages) {
+export function startRemoteNotices(onChange, pages, more = {}) {
   changed = onChange;
   router = pages;
+  openThemes = more.openThemes ?? openThemes;
+  onLook(() => changed());
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.matches?.('.rn a[data-url]')) e.target.click();
@@ -64,19 +66,14 @@ export function startRemoteNotices(onChange, pages) {
   globalThis.window?.addEventListener?.('online', () => load(true));
 }
 
-function changeLook(look) {
-  setLook(look);
-  refreshPictures();
-  changed();
-}
-
 /** What the buttons of a notice do (BUTTONS in remote-notices-model.js); any other one is a link. */
 const ACTIONS = {
   logs: { label: () => t('Save logs'), icon: 'file-archive', run: () => saveLogs() },
   report: { label: () => t('Report a problem'), icon: 'external-link', run: () => openLink(REPORT_URL) },
   discord: { label: () => t('Join Discord'), icon: 'external-link', run: () => openLink(DISCORD_URL) },
-  'classic look': { label: () => t('Use the classic look'), icon: 'image', run: () => changeLook(LOOK_CLASSIC) },
-  'new look': { label: () => t('Use the new look'), icon: 'image', run: () => changeLook(LOOK_NEW) },
+  'classic look': { label: () => t('Use the classic look'), icon: 'image', run: () => setLook(LOOK_CLASSIC) },
+  'new look': { label: () => t('Use the new look'), icon: 'image', run: () => setLook(LOOK_NEW) },
+  themes: { label: () => t('Choose a theme'), icon: 'palette', run: () => openThemes() },
   'launcher settings': { label: () => t('Launcher settings'), icon: 'settings', run: () => router?.openLauncher() },
   mods: { label: () => t('Mods'), icon: 'chevron-right', run: () => router?.openGame('recompia', { tab: 'mods' }) },
   'co-op': { label: () => t('Co-op'), icon: 'chevron-right', run: () => router?.openGame('recompia', { mode: 'coop' }) },

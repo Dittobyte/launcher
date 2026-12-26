@@ -432,3 +432,56 @@ dialog.act-dlg::backdrop {
     max-height: calc(100vh - var(--topbar-h) - 16px);
   }
 }
+
+/* ---- Theme picker (opened by the palette button in the top bar) ---- */
+.theme-dlg .theme-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 14px;
+}
+
+.theme-item {
+  display: grid;
+  gap: 6px;
+  padding: 7px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.theme-item:hover {
+  background: var(--hover);
+}
+
+.theme-item[aria-pressed="true"] {
+  border-color: var(--acc);
+  background: var(--hover-subtle);
+}
+
+.theme-name {
+  overflow-wrap: anywhere;
+}
+
+/* A tiny launcher: its background, a panel and the Play button */
+.theme-sample {
+  position: relative;
+  display: block;
+  height: 62px;
+  border-radius: 10px;
+  background: var(--a);
+  box-shadow: inset 0 0 0 1px #8888884d;
+  forced-color-adjust: none;
+}
+
+.theme-sample i {
+  position: absolute;
+  border-radius: 5px;
+  background: var(--b);
+}
+
+.theme-sample i:nth-child(1) { inset: 7px 7px auto; height: 9px; }
+.theme-sample i:nth-child(2) { inset: 22px 40% 7px 7px; }
+.theme-sample i:nth-child(3) { inset: auto 7px 7px auto; width: 32%; height: 15px; border-radius: 8px; background: var(--c); }

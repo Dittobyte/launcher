@@ -1,0 +1,426 @@
+/* What every theme but classic shares: round shapes, cards, page tabs as pills. A theme sets the variables below and its colours. */
+@font-face { font-family: "Nunito Theme"; src: url("../fonts/nunito.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Fredoka Theme"; src: url("../fonts/fredoka.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Baloo Theme"; src: url("../fonts/baloo-2.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Outfit Theme"; src: url("../fonts/outfit.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root[data-soft] {
+  --fallback-fonts: "Yu Gothic UI", "Meiryo", "Malgun Gothic", "Microsoft YaHei UI", "Microsoft JhengHei UI", system-ui, sans-serif;
+  --r-card: 22px;
+  --r-ctl: 14px;
+  --line-w: 1px;
+  --card: var(--surface);
+  --card-line: var(--line);
+  --card-shadow: none;
+  --field: var(--soft);
+  --play: var(--acc);
+  --play-ink: var(--acc-ink);
+  --chosen: var(--ink);
+  --chosen-ink: var(--bg);
+}
+
+/* On a game's picture everything stays light, also in a light theme. */
+[data-soft] :is(.card, .stage) {
+  --ink: #fff;
+  --dim: #ffffffd9;
+  --border: #ffffff66;
+  --hover: #ffffff3d;
+  --soft: #ffffff33;
+  --focus: #fff;
+}
+
+[data-soft] body {
+  font-weight: 500;
+}
+
+[data-soft] .stage {
+  view-transition-name: none !important;
+}
+
+[data-soft] .cbox {
+  view-transition-name: none !important;
+}
+
+[data-soft] .stage h1,
+[data-soft] .cd {
+  font-stretch: 100%;
+}
+
+[data-soft] .stage h1:not(.logo-title) {
+  font-size: clamp(36px, 5vw, 80px);
+  line-height: 1;
+}
+
+[data-soft] .card-ft .cd {
+  font-size: clamp(20px, calc(12vw / (var(--cards, 3) + 0.35)), 46px);
+}
+
+/* Other pages than Overview: no picture strip; the page tabs move up. The heading stays for screen readers. */
+[data-soft] .stage.slim {
+  height: 0;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+[data-soft] .stage.slim .stage-tx {
+  clip-path: inset(50%);
+}
+
+[data-soft] .stage.slim .stage-pics-btn {
+  display: none;
+}
+
+/* Games and pages */
+[data-soft] .sws button {
+  border: 0;
+  border-radius: 16px;
+  min-height: 42px;
+}
+
+[data-soft] .sws {
+  align-items: center;
+  gap: 2px;
+}
+
+[data-soft] .sws .q {
+  border-radius: 9px;
+}
+
+[data-soft] .nav {
+  align-items: center;
+  gap: 6px;
+}
+
+[data-soft] .nav button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+}
+
+[data-soft] .nav button[aria-current="page"] {
+  background: var(--hover);
+}
+
+body:not(.pointer-nav) .nav button:focus-visible::after,
+[data-soft] .pad-nav .nav button:focus::after {
+  border-radius: 999px;
+}
+
+[data-soft] .topbar-tools .btn {
+  border-radius: 12px;
+}
+
+/* Buttons and fields */
+[data-soft] :is(.btn, .ib, .select, .val, .field, .input, .search) {
+  border-radius: var(--r-ctl);
+}
+
+[data-soft] .ib.round {
+  border-radius: 50%;
+}
+
+[data-soft] :is(.btn, .ib) {
+  transition: background-color 0.14s, color 0.14s, border-color 0.14s, transform 0.08s, box-shadow 0.08s, filter 0.14s;
+}
+
+[data-soft] :is(.btn, .ib, .theme-item):active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+[data-soft] .btn.primary:not(.soft, :disabled) {
+  background: var(--play);
+  color: var(--play-ink);
+  font-weight: 800;
+}
+
+[data-soft] .btn.primary:not(.soft):hover:not(:disabled) {
+  background: var(--play);
+  color: var(--play-ink);
+  filter: brightness(1.08);
+}
+
+[data-soft] .btn.primary.soft:hover:not(:disabled) {
+  background: var(--play);
+  color: var(--play-ink);
+}
+
+[data-soft] :is(.select, .field, .input, .search, .val) {
+  background: var(--field);
+}
+
+[data-soft] .select select {
+  border-radius: inherit;
+}
+
+[data-soft] .seg {
+  padding: 3px;
+  border-radius: 999px;
+}
+
+[data-soft] .seg button {
+  border-radius: 999px;
+}
+
+[data-soft] .seg button[aria-pressed="true"] {
+  background: var(--chosen);
+  color: var(--chosen-ink);
+}
+
+[data-soft] :is(.cats, .game-cats, .lib-filters, .ls-nav, .pics-matches) button {
+  border-radius: 999px;
+}
+
+[data-soft] :is(.set-page .cats, .cats, .game-cats, .lib-filters) button[aria-pressed="true"],
+[data-soft] .ls-nav button[aria-current="true"] {
+  background: var(--chosen);
+  color: var(--chosen-ink);
+}
+
+[data-soft] :is(.tag, .mod-tag, .ver-tag, .world-tag, .lp-tag, .ls-tag, .pics-tag, .set-badge, .lp-path-chip, .find-badge) {
+  border-radius: 999px;
+  padding-inline: 9px;
+}
+
+/* On a page, not on a picture: the plain accent colour reads on light and dark cards. */
+[data-soft] .mod-tag.upd {
+  color: var(--acc);
+}
+
+[data-soft] :is(.bar, .bar > i) {
+  border-radius: 999px;
+}
+
+[data-soft] .chk {
+  border-radius: 7px;
+}
+
+/* Cards */
+[data-soft] :is(.rows:not(:empty), .notice, .facts, .ls-card, .ls-panel-box, .rn, .pics-key-panel, .ach-mod, .ver-empty),
+[data-soft] #screen:has(> .stage:not(.slim)) .page-host section:not(:empty, section section, .facts section) {
+  border: var(--line-w) solid var(--card-line);
+  border-radius: var(--r-card);
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+}
+
+[data-soft] .rows:not(:empty) {
+  padding: 4px 20px;
+}
+
+[data-soft] .facts {
+  padding: 14px 20px 6px;
+}
+
+[data-soft] #screen:has(> .stage:not(.slim)) .page-host section:not(:empty, section section, .facts section) {
+  padding: 14px 20px;
+}
+
+[data-soft] #screen:has(> .stage:not(.slim)) .page-host section + section {
+  margin-top: 14px;
+}
+
+:is([data-soft], [data-look="classic"]) #screen:has(> .stage:not(.slim)) #ov-live > section {
+  margin-bottom: 14px;
+}
+
+[data-soft] #screen:has(> .stage:not(.slim)) .two {
+  gap: 0 16px;
+  align-items: start;
+}
+
+[data-soft] .notices {
+  margin: 0 0 14px;
+}
+
+[data-soft] :is(.facts, .ls-card, .ls-panel-box, .notice, dialog, .pics-key-panel, .page-host section section) :is(.rows:not(:empty), .facts),
+[data-soft] #screen:has(> .stage:not(.slim)) .page-host section .rows:not(:empty) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+[data-soft] .rn {
+  border-left: 5px solid var(--rn);
+}
+
+[data-soft] .rn-warning {
+  background: var(--warn-bg);
+}
+
+[data-soft] .rn-important {
+  background: var(--danger-bg);
+}
+
+[data-soft] :is(.problem, .alert-block, .prob, .ls-prob, .set-banner) {
+  border-radius: 18px;
+}
+
+[data-soft] :is(.tech-details-pre, .modal-list li, .md pre, .saves-result, .ver-notes, .setup-tree, .setup-error-pre, .setup-cand-detail, .world-log, .lp-recent-btn, .ach-pic, .ach-licence, .pv, .md-warn, .md-test, .md-banner, .shell-countdown, .ed-frame-wrap) {
+  border-radius: 14px;
+}
+
+[data-soft] .shell-countdown {
+  margin: 8px var(--edge-x);
+  border: 1px solid var(--acc);
+}
+
+[data-soft] .shell-countdown-inner {
+  padding: 8px 16px;
+}
+
+/* Games */
+[data-soft] .cards {
+  gap: 16px;
+}
+
+[data-soft] .card {
+  border-radius: 28px;
+}
+
+[data-soft] .card-open {
+  border-radius: 25px;
+}
+
+[data-soft] .lib-item .cbox,
+[data-soft] .lib-item-open {
+  border-radius: 20px;
+}
+
+/* Dialogs and messages */
+[data-soft] :is(dialog.modal, dialog.find-dlg, dialog.act-dlg, dialog.pad-select) {
+  border-radius: 24px;
+  overflow: hidden;
+}
+
+[data-soft] .toast {
+  border-radius: 16px;
+}
+
+/* Styles whose picture fills the window (frosted, arcade): sharp behind the top of Overview, soft everywhere else */
+:is([data-look="frosted"], [data-look="arcade"]) body {
+  background: linear-gradient(var(--veil), var(--veil)), url("../art/recompia-soft.webp") center / cover no-repeat, var(--bg);
+}
+
+:is([data-look="frosted"], [data-look="arcade"]) .stage {
+  background: none;
+  overflow: visible;
+}
+
+:is([data-look="frosted"], [data-look="arcade"]) .stage .stage-art,
+:is([data-look="frosted"], [data-look="arcade"]) .stage::after {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+}
+
+:is([data-look="frosted"], [data-look="arcade"]) .stage .stage-soft {
+  display: block;
+  position: absolute;
+  inset: -60px;
+  width: calc(100% + 120px);
+  height: calc(100% + 120px);
+  object-fit: cover;
+  object-position: var(--hero-pos, 50% 35%);
+  filter: blur(28px) saturate(1.25);
+}
+
+:is([data-look="frosted"], [data-look="arcade"]) .stage .stage-art > img.stage-hero {
+  height: 68vh;
+  -webkit-mask-image: linear-gradient(#000 62%, transparent);
+  mask-image: linear-gradient(#000 62%, transparent);
+}
+
+:is([data-look="frosted"], [data-look="arcade"]) .stage.slim .stage-art > img.stage-hero {
+  display: none;
+}
+
+:is([data-look="frosted"], [data-look="arcade"]) .stage::after {
+  opacity: 1;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--scrim, var(--bg)) 72%, transparent), transparent 58%),
+    linear-gradient(0deg, color-mix(in srgb, var(--bg) 82%, transparent) 25%, transparent 66%);
+}
+
+:is([data-look="frosted"], [data-look="arcade"]) .stage.slim::after {
+  background: var(--veil);
+}
+
+/* Styles whose picture is framed (toybox, sticker) */
+:is([data-look="toybox"], [data-look="sticker"]) .stage:not(.slim) {
+  margin: 14px var(--edge-x) 0;
+  border-radius: 28px;
+  height: clamp(150px, 34vh, 430px);
+}
+
+:is([data-look="toybox"], [data-look="sticker"]) .stage.slim :is(.stage-art) {
+  display: none;
+}
+
+:is([data-look="toybox"], [data-look="sticker"]) .stage.slim::after {
+  content: none;
+}
+
+:is([data-look="toybox"], [data-look="sticker"]) .stage-tx {
+  padding: 16px 26px;
+}
+
+:is([data-look="toybox"], [data-look="sticker"]) .stage-pics-btn {
+  right: 14px;
+}
+
+:is([data-look="toybox"], [data-look="sticker"]) .ctl {
+  background: none;
+  min-height: 66px;
+}
+
+@media (max-width: 980px) {
+  [data-soft] .nav {
+    gap: 2px;
+  }
+
+  [data-soft] .nav button {
+    padding: 7px 10px;
+  }
+}
+
+@media (max-height: 500px) {
+  [data-soft] .stage:not(.slim) {
+    height: 72px;
+  }
+
+  [data-soft] .stage-tx {
+    padding-block: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-soft] :is(.btn, .ib, .theme-item):active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Windows contrast themes: no pictures behind text; what is chosen keeps the shared rules of controls.css */
+@media (forced-colors: active) {
+  [data-soft] body {
+    background: Canvas;
+  }
+
+  [data-soft] .stage :is(.stage-art) {
+    display: none;
+  }
+
+  [data-soft] .stage::after {
+    content: none;
+  }
+
+  [data-soft] .nav button[aria-current="page"],
+  [data-soft] .sws button[aria-current="true"],
+  .theme-item[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

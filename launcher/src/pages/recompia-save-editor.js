@@ -34,6 +34,7 @@ function dress(frame) {
     doc.head.append(font, style);
   }
   const from = getComputedStyle(document.documentElement);
+  doc.documentElement.style.colorScheme = from.colorScheme;
   for (const name of TOKENS) {
     const val = from.getPropertyValue(name);
     if (val) doc.documentElement.style.setProperty(name, val);

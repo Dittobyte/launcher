@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.2.3
+
+- **Save Editor:** updated to [Pokopia Editor 1.16.0](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.16.0).
+
 ## 1.2.2
 
 - **Co-op** no longer leaves out characters, items and outlines whose shaders are not prepared yet: the game prepares each one when it first appears, as in single-player. That can cause a short stutter. When two games run on one PC, only the one started first does this.

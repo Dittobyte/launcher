@@ -10,6 +10,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crate::report::{self, Ask};
@@ -88,7 +89,12 @@ fn answer(target: &Target, outbox: &Path, game_dir: &Path, taken: &Path) -> Stri
     let png = taken.with_extension("png");
     let picture = fs::metadata(&png).ok().filter(|m| m.len() <= PICTURE_MAX).and_then(|_| fs::read(&png).ok()).and_then(|b| crate::report_picture::small(&b));
     let ask = Ask { text: value(&request, "text").unwrap_or("").to_string(), crash: false, from_game: true, picture };
-    match report::make(&ask, game_dir).and_then(|r| report_outbox::send(target, outbox, r)) {
+    // from here the outbox sends it: a launcher that ends now must not make a second report of the request
+    let forget = || {
+        let _ = fs::remove_file(&png);
+        let _ = fs::remove_file(taken);
+    };
+    match report::make(&ask, game_dir).and_then(|r| report_outbox::send_then(target, outbox, r, forget)) {
         Ok(Outcome::Sent(n)) => format!("sent\t{n}"),
         Ok(Outcome::Kept) => "kept".into(),
         failed => {
@@ -103,6 +109,9 @@ fn answer(target: &Target, outbox: &Path, game_dir: &Path, taken: &Path) -> Stri
 
 /// Answers every request in `dir`.
 fn serve_in(target: &Target, dir: &Path, outbox: &Path, game_dir: &Path) {
+    // `--play` calls this once more as the game ends: it waits for a send of the thread, which would die with the process
+    static SERVING: Mutex<()> = Mutex::new(());
+    let _one = SERVING.lock().unwrap_or_else(|e| e.into_inner());
     for taken in take(dir) {
         let result = answer(target, outbox, game_dir, &taken);
         let _ = crate::settings::write_atomic(&taken.with_extension("result"), &result);

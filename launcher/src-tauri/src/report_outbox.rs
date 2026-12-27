@@ -158,6 +158,11 @@ fn waiting(dir: &Path) -> Vec<PathBuf> {
 
 /// Keeps `report` on the disk and sends it. A refused one is not kept: the caller has another way (logbundle_cmds.rs).
 pub fn send(target: &Target, dir: &Path, report: Packed) -> Result<Outcome, String> {
+    send_then(target, dir, report, || {})
+}
+
+/// `send`; `queued` runs once the report is safely in the outbox, before the network: what would make it anew is forgotten there.
+pub fn send_then(target: &Target, dir: &Path, report: Packed, queued: impl FnOnce()) -> Result<Outcome, String> {
     fs::create_dir_all(dir).map_err(|e| format!("Cannot create {}: {e}", dir.display()))?;
     let lock = lock(dir);
     let _ = lock.as_ref().map(File::lock);
@@ -165,6 +170,7 @@ pub fn send(target: &Target, dir: &Path, report: Packed) -> Result<Outcome, Stri
     let file = dir.join(format!("{made}-{}.json", &report.id));
     let w = Waiting { issue: report.issue, parts: report.parts, number: None, sent: 0 };
     crate::settings::write_atomic(&file, &serde_json::to_string(&w).map_err(|e| e.to_string())?)?;
+    queued();
     waiting(dir);
     let out = push(target, &file);
     if let Outcome::Refused(_) = out {

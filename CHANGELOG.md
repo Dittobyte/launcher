@@ -2,11 +2,11 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
-## Unreleased
+## 1.2.0
 
 - **Ceus** setup now lists compressed game files (.nsz and .xcz) and updates (.nsz) alongside the original formats.
 - **Release channels** let you try an experimental build of Recompia, Ceus, Zonith or Crest while keeping the other games on their current versions. Select a game in the launcher and choose **Overview > Release channel > Change**. You can return to Stable without deleting the test installation.
-- **Four-player co-op** is the first planned Recompia experiment on Windows x64. The matching build lets you host four players on a dedicated server. Everyone needs the same test build. The host should create a new test world.
+- **Four-player co-op** is the first planned Recompia test on Windows x64. The dedicated server and all players need the same test build. The host should create a new test world.
 - **Ceus** now stays at 30 FPS with frame generation off, even with older settings. Under Video, choose Quick Play to start sooner or Preload all to prepare known shaders before playing.
 
 ## 1.1.1

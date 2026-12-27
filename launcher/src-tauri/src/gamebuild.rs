@@ -363,6 +363,7 @@ pub fn swap_builds(game_dir: &Path, tools: &Tools, revert: bool, log: Option<&Lo
 /// or "none" (this package cannot make them). `error`: why the last try failed, "" when it did not.
 #[derive(serde::Serialize)]
 pub struct Coop {
+    pub four_player_opt_in: bool,
     pub state: &'static str,
     pub error: String,
 }
@@ -390,7 +391,11 @@ pub fn coop_state(game_dir: &Path, tools_dir: &Path) -> Coop {
         Some(_) => "old",
     };
     let error = if matches!(state, "missing" | "old") { fs::read_to_string(coop_error_file(game_dir)).unwrap_or_default() } else { String::new() };
-    Coop { state, error }
+    // The launcher updates separately from the game. Only expose the switch for packages
+    // whose co-op builder advertises the matching server setting.
+    let four_player_opt_in = fs::read_to_string(tools_dir.join("build").join("pkp_coop.py"))
+        .is_ok_and(|script| script.lines().any(|line| line.trim() == "FOUR_PLAYER_OPT_IN = True"));
+    Coop { state, error, four_player_opt_in }
 }
 
 /// The player pressed Set up co-op: from now on Set up and updates make the co-op programs too (pkp_coop.py `wanted`).

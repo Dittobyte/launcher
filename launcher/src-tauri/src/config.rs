@@ -162,6 +162,8 @@ pub struct WorldHostConfig {
     pub port: u16,
     pub password: String,
     pub max_players: u8,
+    /// Folder IDs explicitly opted in. Never infer consent from a legacy player limit.
+    pub four_player_worlds: Vec<String>,
     /// "relay" (default) or "direct" (opt-in under Advanced).
     pub mode: String,
     pub relay: String,
@@ -175,6 +177,7 @@ impl Default for WorldHostConfig {
             port: 47620,
             password: String::new(),
             max_players: world_player_limit(),
+            four_player_worlds: Vec::new(),
             mode: "relay".to_string(),
             relay: String::new(),
             server_id: String::new(),
@@ -731,6 +734,11 @@ mod tests {
         assert_eq!(hosting_limit(true), 4);
         let mut legacy = Config::default();
         legacy.world_host.max_players = 5;
+        assert!(legacy.world_host.four_player_worlds.is_empty());
+        legacy.world_host.four_player_worlds.push("test:42".into());
+        let json = serde_json::to_string(&legacy).unwrap();
+        let restored: Config = serde_json::from_str(&json).unwrap();
+        assert_eq!(restored.world_host.four_player_worlds, ["test:42"]);
         assert_eq!(migrate(legacy).world_host.max_players, world_player_limit());
         let mut two = Config::default();
         two.world_host.max_players = 2;

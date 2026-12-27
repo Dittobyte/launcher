@@ -5,11 +5,11 @@ import '../style/worlds.css';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { FIELDS, makeSource, readField, writeField } from '../settings-schema.js';
-import { button, confirm, errText, esc, icon, metaJoin, patchHtml, row, segmented, select, textField, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, metaJoin, patchHtml, row, segmented, select, textField, toast, toggleSwitch } from '../ui/index.js';
 import { encodeWorldInvite } from '../invite-model.js';
 import {
   DEFAULT_PORT, EXIT_STUCK, MAX_PLAYERS, MIN_PLAYERS, PUBLIC_WORLD_RELAY, newServerId, parseMaxPlayers, parsePort,
-  worldFit,
+  fourPlayerHosting, worldFit,
 } from '../world-server-model.js';
 import {
   actionErrorBannerHtml, allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, folderName, formatBackupStamp, formatBytes, handleCommonWorldClick, invitePasswordOptionHtml, relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
@@ -74,7 +74,7 @@ export function render(host, ctx) {
       <section id="w-settings-sec">
         <div class="world-sec-head">
           <h2>${esc(t('Server settings'))}</h2>
-          <span class="world-tag">${esc(t('For all your worlds'))}</span>
+          <span id="ws-scope" class="world-tag">${esc(t('For all your worlds'))}</span>
         </div>
         <p class="dim" id="w-settings-note">${esc(t('Changes apply the next time the server starts.'))}</p>
         <div class="rows world-settings" id="w-settings-rows"></div>
@@ -182,8 +182,13 @@ export function render(host, ctx) {
     }));
     const langOpts = FIELDS.game_language.options.map((o) => ({ value: o.value, label: o.label }));
 
-    if (renderedMode !== h.mode) {
-      renderedMode = h.mode;
+    const folder = allOwnWorlds(coop).find((w) => w.path === worldPath)?.folder_id;
+    const canOptIn = MAX_PLAYERS === 3 && coop.setup?.four_player_opt_in === true && Boolean(folder);
+    const four = fourPlayerHosting(h, folder, coop.setup);
+    const key = [h.mode, canOptIn, four, running].join(':');
+    if (renderedMode !== key) {
+      renderedMode = key;
+      host.querySelector('#ws-scope').textContent = canOptIn ? t('Only the four-player switch is specific to this world') : t('For all your worlds');
       settingsRowsEl.innerHTML = [
         row(t('Connection mode'), segmented('ws-host-mode', [
           { value: 'relay', label: t('Relay (Recommended)') },
@@ -197,7 +202,10 @@ export function render(host, ctx) {
           ? row(t('Server ID'), textField('ws-server-id', h.server_id, 'my-island', { mono: true, disabled: running, reason: lockReason }))
           : row(t('UDP Port'), textField('ws-port', String(h.port), String(DEFAULT_PORT), { mono: true, disabled: running, reason: lockReason })),
         row(t('Password'), textField('ws-password', h.password, t('Optional (leave blank for none)'), { disabled: running, reason: lockReason })),
-        row(t('Max players'), select('ws-max-players', playerOpts, String(h.max_players), { disabled: running, reason: lockReason })),
+        canOptIn ? row(t('Four-player co-op (experimental)'), toggleSwitch('ws-four-players', four, {
+          label: t('Four-player co-op (experimental)'), disabled: running, reason: lockReason,
+        }), { detail: t('Allows four players in this world. Items or progress may be lost. Use a new test world. Everyone needs the same game build.') }) : '',
+        four ? row(t('Max players'), esc(t('{count} players', { count: 4 }))) : row(t('Max players'), select('ws-max-players', playerOpts, String(h.max_players), { disabled: running, reason: lockReason })),
         row(t('Game language'), select('ws-game-lang', langOpts, langValue, { disabled: langBusy, reason: langBusy ? t('One moment') : '' }), {
           detail: t('In co-op, Automatic keeps your save language (or Windows for a new save) and picking a language applies from the next start. In single player with an existing save, change the language in Settings on the title screen.'),
         }),
@@ -606,6 +614,21 @@ export function render(host, ctx) {
 
   const onClick = async (e) => {
     if (handleCommonWorldClick(e.target, ctx, coopStore)) return;
+
+    const toggle = e.target.closest('#ws-four-players');
+    if (toggle && !toggle.disabled && worldPath) {
+      const h = readHostInputs();
+      const folder = allOwnWorlds(coopStore.state).find((w) => w.path === worldPath)?.folder_id;
+      if (!folder) return;
+      const worlds = new Set(h.four_player_worlds);
+      if (worlds.has(folder)) worlds.delete(folder);
+      else worlds.add(folder);
+      h.four_player_worlds = [...worlds];
+      toggle.disabled = true;
+      const saved = await trackWrite(coopStore.persistConfig({ host: h }));
+      if (!saved) toggle.disabled = false;
+      return;
+    }
 
     const segBtn = e.target.closest('[data-seg="ws-host-mode"]');
     if (segBtn && !segBtn.disabled) {

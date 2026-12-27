@@ -66,6 +66,7 @@ pub struct WorldFolder {
     pub name: String,
     pub path: String,
     pub has_save: bool,
+    pub folder_id: Option<String>,
     /// The game version it belongs to ("2.0.1a", "3.0.0", "newer"); None before it has a world.
     pub game: Option<&'static str>,
     /// Outcome of bringing the importing player's photo album to this PC ("copied", "kept_existing", "game_running", "failed").
@@ -89,6 +90,8 @@ pub struct StartOptions {
     #[serde(default)]
     pub password: String,
     pub max_players: u8,
+    #[serde(default)]
+    pub four_player_folder: Option<String>,
     /// "relay" (default) or "direct" (opt-in under Advanced).
     #[serde(default)]
     pub mode: String,
@@ -368,11 +371,28 @@ pub fn has_world_save(dir: &Path) -> bool {
     false
 }
 
+// An opt-in belongs to this folder, not to the next world created at its old path.
+fn folder_id(path: &Path) -> Option<String> {
+    let meta = fs::metadata(path).ok()?;
+    if let Ok(time) = meta.created() {
+        let birth = time.duration_since(std::time::UNIX_EPOCH).ok()?;
+        return Some(format!("{}:{}", path.display(), birth.as_nanos()));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        return Some(format!("{}:{}:{}", path.display(), meta.dev(), meta.ino()));
+    }
+    #[cfg(not(unix))]
+    None
+}
+
 /// Read the same metadata for a picked folder as for a world in the library.
 pub fn world_folder(path: &Path) -> WorldFolder {
     WorldFolder {
         name: path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
         has_save: has_world_save(path),
+        folder_id: folder_id(path),
         game: world_version::world_game(path).map(Game::name),
         path: path.display().to_string(),
         album: None,
@@ -596,11 +616,12 @@ pub fn create_new_world(game_dir: &Path, name: &str) -> Result<WorldFolder, Stri
     }
     let (dst, final_name) = allocate_world_dir(game_dir, name);
     fs::create_dir_all(&dst).map_err(|e| format!("Cannot create world folder {}: {e}", dst.display()))?;
-    write_server_toml(&dst, 47620, "", world_player_limit(), "", "")?;
+    write_server_toml(&dst, 47620, "", world_player_limit(), false, "", "")?;
     Ok(WorldFolder {
         name: final_name,
         path: dst.display().to_string(),
         has_save: false,
+        folder_id: folder_id(&dst),
         game: None,
         album: None,
     })
@@ -761,6 +782,7 @@ fn copy_into_new_world(game_dir: &Path, name: &str, source_dir: Option<&str>) ->
         name: final_name,
         path: dst.display().to_string(),
         has_save: has_world_save(&dst),
+        folder_id: folder_id(&dst),
         game: world_version::world_game(&dst).map(Game::name),
         album: None,
     })
@@ -820,7 +842,7 @@ pub fn copy_world_for_newer_game(state: &WorldServerState, game_dir: &Path, worl
         .inspect_err(|_| {
             let _ = fs::remove_dir_all(&dst);   // the half copy just made here
         })?;
-    Ok(WorldFolder { name, path: dst.display().to_string(), has_save: true, game: Some(program.name()), album: None })
+    Ok(WorldFolder { name, folder_id: folder_id(&dst), path: dst.display().to_string(), has_save: true, game: Some(program.name()), album: None })
 }
 
 pub(super) fn copy_whole_world(src: &Path, dst: &Path) -> std::io::Result<()> {
@@ -871,18 +893,19 @@ pub fn write_server_toml(
     port: u16,
     password: &str,
     max_players: u8,
+    experimental_four_players: bool,
     relay: &str,
     server_id: &str,
 ) -> Result<(), String> {
     let path = world_dir.join("server.toml");
-    let max_p = max_players.clamp(WORLD_MIN_PLAYERS, world_player_limit());
+    let max_p = if experimental_four_players { 4 } else { max_players.clamp(WORLD_MIN_PLAYERS, world_player_limit()) };
     let world_name = world_dir
         .file_name()
         .map(|s| s.to_string_lossy().to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "My World".to_string());
 
-    let content = if let Ok(existing) = fs::read_to_string(&path) {
+    let mut content = if let Ok(existing) = fs::read_to_string(&path) {
         let mut seen_port = false;
         let mut seen_pass = false;
         let mut seen_max = false;
@@ -890,6 +913,7 @@ pub fn write_server_toml(
         let mut seen_sid = false;
         let mut lines: Vec<String> = existing
             .lines()
+            .filter(|line| !line.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case("experimental_four_players")))
             .map(|line| {
                 let trimmed = line.trim();
                 if let Some((k, _)) = trimmed.split_once('=') {
@@ -957,6 +981,9 @@ pub fn write_server_toml(
         )
     };
 
+    if experimental_four_players {
+        content.push_str("experimental_four_players = true\n");
+    }
     fsutil::write_atomic(&path, content.as_bytes()).map_err(|e| match e {
         fsutil::AtomicFail::Write { tmp, error } => format!("Cannot write {}: {error}", tmp.display()),
         fsutil::AtomicFail::Replace { error } => format!("Cannot update {}: {error}", path.display()),
@@ -1265,7 +1292,11 @@ pub fn start_server(state: &WorldServerState, game_dir: &Path, opts: &StartOptio
     if opts.port == 0 {
         return Err("Port must be between 1 and 65535.".into());
     }
-    let limit = world_player_limit();
+    let experimental_four_players = opts.four_player_folder.is_some();
+    let limit = if experimental_four_players { 4 } else { world_player_limit() };
+    if experimental_four_players && opts.max_players != 4 {
+        return Err("Experimental four-player hosting requires four places.".into());
+    }
     if !(WORLD_MIN_PLAYERS..=limit).contains(&opts.max_players) {
         return Err(format!("Max players must be between {WORLD_MIN_PLAYERS} and {limit}."));
     }
@@ -1285,7 +1316,14 @@ pub fn start_server(state: &WorldServerState, game_dir: &Path, opts: &StartOptio
     if opts.max_players == 4 {
         // A selection alone does not mean the user has rebuilt the co-op executables yet.
         let tools = paths::package_dir().join("tools");
-        if game != Some(Game::V3_0_0) || crate::gamebuild::coop_state(game_dir, &tools).state != "ready" {
+        let setup = crate::gamebuild::coop_state(game_dir, &tools);
+        if experimental_four_players && opts.four_player_folder != folder_id(&world_dir) {
+            return Err("The world folder changed. Select the world again before hosting four players.".into());
+        }
+        if experimental_four_players && !setup.four_player_opt_in {
+            return Err("Update Recompia before enabling experimental four-player hosting.".into());
+        }
+        if game != Some(Game::V3_0_0) || setup.state != "ready" {
             return Err("Set up co-op with game version 3.0.0 and this experimental build before hosting four players.".into());
         }
     }
@@ -1314,7 +1352,7 @@ pub fn start_server(state: &WorldServerState, game_dir: &Path, opts: &StartOptio
 
     // server.toml owns port, password, max_players, relay and server_id so hand-run and launcher-run servers stay in sync.
     let (toml_relay, toml_sid) = if use_relay { (relay, server_id) } else { ("", "") };
-    write_server_toml(&world_dir, opts.port, &opts.password, opts.max_players, toml_relay, toml_sid)?;
+    write_server_toml(&world_dir, opts.port, &opts.password, opts.max_players, experimental_four_players, toml_relay, toml_sid)?;
 
     let srv_dir = world_dir.join("world-server");
     fs::create_dir_all(&srv_dir).map_err(|e| format!("Cannot create {}: {e}", srv_dir.display()))?;
@@ -1939,7 +1977,7 @@ mod tests {
         let base = std::env::temp_dir().join(format!("pkp_ws_toml_{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).unwrap();
-        write_server_toml(&base, 47630, "abc", 3, "relay.example:47621", "my-island").unwrap();
+        write_server_toml(&base, 47630, "abc", 3, false, "relay.example:47621", "my-island").unwrap();
         let first = fs::read_to_string(base.join("server.toml")).unwrap();
         assert!(first.contains("port = 47630"));
         assert!(first.contains("max_players = 3"));
@@ -1950,7 +1988,7 @@ mod tests {
 
         let custom = first.replace("autosave_minutes = 3", "autosave_minutes = 5");
         fs::write(base.join("server.toml"), custom).unwrap();
-        write_server_toml(&base, 47640, "", 2, "", "").unwrap();
+        write_server_toml(&base, 47640, "", 2, false, "", "").unwrap();
         let second = fs::read_to_string(base.join("server.toml")).unwrap();
         assert!(second.contains("port = 47640"));
         assert!(second.contains("max_players = 2"));
@@ -1959,9 +1997,20 @@ mod tests {
         assert!(second.contains("relay = \"\""));
         assert!(second.contains("server_id = \"\""));
 
-        write_server_toml(&base, 47640, "", 5, "", "").unwrap();
+        write_server_toml(&base, 47640, "", 5, false, "", "").unwrap();
         let capped = fs::read_to_string(base.join("server.toml")).unwrap();
         assert!(capped.contains(&format!("max_players = {}", world_player_limit())));
+        assert!(!capped.contains("experimental_four_players"));
+        for _ in 0..2 {
+            write_server_toml(&base, 47640, "", 4, true, "", "").unwrap();
+        }
+        let enabled = fs::read_to_string(base.join("server.toml")).unwrap();
+        assert!(enabled.contains("max_players = 4"));
+        assert_eq!(enabled.matches("experimental_four_players = true").count(), 1);
+        write_server_toml(&base, 47640, "", 3, false, "", "").unwrap();
+        let disabled = fs::read_to_string(base.join("server.toml")).unwrap();
+        assert!(!disabled.contains("experimental_four_players"));
+        assert!(disabled.contains("max_players = 3"));
         let _ = fs::remove_dir_all(&base);
     }
 

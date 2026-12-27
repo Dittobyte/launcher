@@ -471,4 +471,108 @@ mod tests {
         m["features"] = json!([]);
         assert!(check_manifest(&s, &serde_json::to_vec(&m).unwrap()).is_err());
     }
+
+    // Each process takes one immutable snapshot. Exercise an actual restart with
+    // a private launcher directory, without mutating the test runner's environment.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn independent_game_pins_across_restart() {
+        use std::{env, fs, process::Command};
+        const PHASE: &str = "PKP_TEST_GAME_PINS_PHASE";
+        const CEUS: &str = "v0.30.0-beta.1";
+        if let Some(phase) = env::var_os(PHASE) {
+            let local = PathBuf::from(env::var_os("PKP_LAUNCHER_LOCAL").unwrap());
+            assert_eq!(crate::paths::local_data_dir().unwrap(), local);
+            let put = |path: PathBuf, data: &str| {
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                fs::File::create_new(&path).unwrap();
+                fs::write(path, data).unwrap();
+            };
+            let first = phase == "both";
+            if first {
+                let game = install_dir("recompia", ALPHA).unwrap();
+                let ceus = install_dir("ceus", CEUS).unwrap();
+                assert_ne!(game, ceus);
+                for file in [
+                    "pkp_rt.dll",
+                    "recompia_server_rt.dll",
+                    "recompia_world_rt.dll",
+                    "tools/build/pkp_coop.py",
+                    "tools/build/sdk/recompia_server_rt.lib",
+                    "tools/build/sdk/recompia_world_rt.lib",
+                    "tools/build/recomp/games/pkp/server_bag_owner_300.py",
+                    "tools/build/recomp/games/pkp/server_talk_storage_300.py",
+                ] {
+                    put(game.join(file), "fixture");
+                }
+                put(game.join("experiment.json"), &json!({
+                    "game": "recompia", "tag": ALPHA, "features": [FOUR], "min_launcher": "1.2.0"
+                }).to_string());
+                let exe = if cfg!(windows) {
+                    "Ceus.exe"
+                } else {
+                    "Ceus.AppImage"
+                };
+                put(ceus.join("versions").join(CEUS).join(exe), "fixture");
+                put(ceus.join("current.json"), &json!({"tag": CEUS}).to_string());
+                put(game.join(".recompia-experiment.sha256"), &"a".repeat(64));
+                put(ceus.join("archive.sha256"), &"b".repeat(64));
+                for (id, tag, features, digest) in [
+                    ("recompia", ALPHA, vec![FOUR.to_owned()], "a"),
+                    ("ceus", CEUS, vec![], "b"),
+                ] {
+                    save(
+                        id,
+                        Some(&Selection {
+                            tag: tag.into(),
+                            features,
+                            min_launcher: "1.2.0".into(),
+                            sha256: digest.repeat(64),
+                        }),
+                    )
+                    .unwrap();
+                }
+            }
+            assert_eq!(has("recompia", FOUR), first);
+            assert_eq!(root("recompia").is_some(), first);
+            assert_eq!(active("ceus").unwrap().tag, CEUS);
+            assert_eq!(
+                root("ceus").unwrap(),
+                local.join("experiments/ceus").join(CEUS)
+            );
+            assert!(!has("ceus", FOUR));
+            assert!(root("zonith").is_none() && root("crest").is_none());
+            if first {
+                save("recompia", None).unwrap();
+                assert!(has("recompia", FOUR));
+            }
+            return;
+        }
+
+        let dir = env::temp_dir().join(format!(
+            "launcher-pins-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&dir).unwrap();
+        for phase in ["both", "ceus-only"] {
+            let status = Command::new(env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "experiments::tests::independent_game_pins_across_restart",
+                    "--nocapture",
+                ])
+                .env("PKP_LAUNCHER_LOCAL", &dir)
+                .env(PHASE, phase)
+                .status()
+                .unwrap();
+            assert!(status.success());
+            let selected = fs::read(dir.join("experiments/recompia/selection.json")).unwrap();
+            assert_eq!(selected, b"null");
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

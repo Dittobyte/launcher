@@ -113,7 +113,7 @@ function setupCard(c, starting) {
     title: current === 2 && c.update ? t('Update') : items[current],
     lines: current === 2
       ? [c.update ? t('Update first, then run Set up.') : t('Press Set up to build the game from your files.')]
-      : [t('You need your own copy of the game. None is included.'), 'Pokémon Legends: Arceus (.nsp / .xci) + 1.1.1 (.nsp) + prod.keys'],
+      : [t('You need your own copy of the game. None is included.'), 'Pokémon Legends: Arceus (.nsp / .xci / .nsz / .xcz) + 1.1.1 (.nsp / .nsz) + prod.keys'],
     path: c.dump, steps: { items, current },
     actions: current ? [{ label: t('Choose game files'), variant: current === 1 ? 'primary' : 'sm',
       icon: 'folder', act: 'choose-folder', disabled: starting, focusKey: 'ceus-folder' },

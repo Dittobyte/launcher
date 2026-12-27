@@ -288,7 +288,7 @@ export function clientExitBannersHtml(status, profiles = [], opts = {}) {
       : '';
     const retry = retryAct
       ? `<div class="acts">${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-world-act': retryAct } })}${
-        known ? '' : button(t('Report this problem'), { variant: 'sm', icon: 'file-archive', attrs: { 'data-world-act': 'report-problem' } })}</div>`
+        known || !opts.report ? '' : button(t('Report this problem'), { variant: 'sm', icon: 'file-archive', attrs: { 'data-world-act': 'report-problem' } })}</div>`
       : '';
     return `<div class="prob" role="alert">
       ${icon('circle-alert')}

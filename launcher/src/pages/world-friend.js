@@ -1,6 +1,7 @@
 // Saved friend's world sub-page: join, copy connection info, edit details (relay or direct), paste Copy details,
 // pick Join as profile, and remove world. Shows client exit errors at top with Try again.
 import '../style/worlds.css';
+import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { button, confirm, errText, esc, patchHtml, segmented, select, textField, toast } from '../ui/index.js';
 import { encodeWorldInvite, hasInviteToken, inviteErrorText, parseInviteText } from '../invite-model.js';
@@ -35,6 +36,8 @@ export function render(host, ctx) {
   let includePassword = false;
   let inviteFeedback = null;
   let inviteGame = '';
+  let canReport = false;   // the report button shows only in a build that can send
+  api.reportReady().then((v) => { canReport = v === true; }, () => {});
 
   host.innerHTML = `<div class="one">
     <div id="wf-banners"></div>
@@ -236,7 +239,7 @@ export function render(host, ctx) {
       actionErrorBannerHtml(coop),
       saveFailsBannerHtml(coop.status, coop.stopPending),
       coopSetupBannerHtml(coop, appState),
-      clientExitBannersHtml(coop.status, coop.profiles, { retryAct: 'join' }),
+      clientExitBannersHtml(coop.status, coop.profiles, { retryAct: 'join', report: canReport }),
     ].filter(Boolean).join('');
     patchHtml(bannersEl, banners);
 

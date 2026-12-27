@@ -3,8 +3,15 @@
 //! unpacked to the same one), so the romfs path alone does not say that a cache is still right (#1574).
 use super::*;
 
-/// Shader blocks of a 2.0.1a cache: without the link data's shaders, and with the 239 it lacked (LINKDATA_REL). 3.0.0 has 99302.
-const BLOCKS_2_0_1: [usize; 2] = [99_012, 99_251];
+/// The shader blocks of a finished cache and the game version that has that many. 2.0.1a: without the link data's shaders, and with the
+/// 239 it lacked (LINKDATA_REL).
+const KNOWN_BLOCKS: [(usize, &str); 3] =
+    [(99_012, crate::dump::BUILD_ID_2_0_1), (99_251, crate::dump::BUILD_ID_2_0_1), (99_302, crate::dump::BUILD_ID_3_0_0)];
+
+/// The game a cache with this many shader blocks was made from; None for a count that is not known.
+fn implied(blocks: usize) -> Option<&'static str> {
+    KNOWN_BLOCKS.iter().find(|(n, _)| *n == blocks).map(|(_, game)| *game)
+}
 
 /// The build ID of the game in `main`; None when it cannot be read.
 pub fn id(main: &Path) -> Option<String> {
@@ -12,34 +19,43 @@ pub fn id(main: &Path) -> Option<String> {
 }
 
 /// True when the cache's shaders come from another game version than `main`. Never a guess: a `main` that cannot be read says
-/// nothing, and a cache from before the ID was recorded only counts when it has the shader count of 2.0.1a and the game is not that.
+/// nothing, and a cache from before the ID was recorded only counts when its number of shaders is that of another version.
 pub fn changed(marker: &Marker, main: &Path) -> bool {
     let Some(now) = id(main) else { return false };
     if marker.game.is_empty() {
-        return BLOCKS_2_0_1.contains(&marker.blocks) && now != crate::dump::BUILD_ID_2_0_1;
+        return implied(marker.blocks).is_some_and(|made_from| made_from != now);
     }
     marker.game != now
 }
 
-/// Records the game of a finished cache from before the ID was recorded, so that the next game version is noticed.
+/// Records the game of a finished cache from before the ID was recorded, so that the next game version is noticed. Only when its
+/// number of shaders confirms the version: a wrong ID would hide a cache of another version for good.
 pub fn note(job: &Job) -> Result<(), String> {
     let mut marker = read_marker(&job.game_dir);
-    match id(&job.main) {
-        Some(now) if marker.game.is_empty() && !changed(&marker, &job.main) => {
-            marker.game = now;
-            write_marker(&job.game_dir, &marker)
-        }
-        _ => Ok(()),
+    let Some(now) = id(&job.main).filter(|_| marker.game.is_empty()) else { return Ok(()) };
+    if implied(marker.blocks) == Some(now.as_str()) {
+        marker.game = now;
+        return write_marker(&job.game_dir, &marker);
     }
+    if let Some(log) = &job.log {
+        log(&format!("the shader cache does not say which game version it was made from, and its {} shaders do not tell: left as it is", marker.blocks));
+    }
+    Ok(())
 }
 
-/// The marker Set up starts from. Another romfs is a new cache. Another game version in the same place only has its shader list read
-/// again: every translated shader stays (`run` translates those without a row), and so do the translator revision and the storage.
+/// The marker Set up starts from. Another romfs, or another game version in the same place, has its shader list read again. Every
+/// translated shader stays (`run` translates those without a row), and so do a finished cache's translator revision and storage: a
+/// moved folder must not send its shaders through the check for older translators.
 pub(super) fn begin(job: &Job) -> Marker {
     let mut marker = read_marker(&job.game_dir);
     let romfs = job.romfs_key();
     if marker.romfs != romfs {
-        marker = Marker { romfs, ..Default::default() };
+        marker = if marker.complete {
+            Marker { romfs, extracted: false, blocks: 0, complete: false, ..marker }
+        } else {
+            Marker { romfs, ..Default::default() }
+        };
+        let _ = fs::remove_file(job.game_dir.join(LINKDATA_REL));
     } else if changed(&marker, &job.main) {
         marker.extracted = false;
         let _ = fs::remove_file(job.game_dir.join(LINKDATA_REL));
@@ -47,7 +63,9 @@ pub(super) fn begin(job: &Job) -> Marker {
             log("the shaders were prepared for another game version: the ones that changed are translated now");
         }
     }
-    if let Some(now) = id(&job.main) {
+    // the ID only goes on a list that is read now, or that is known to be this game's: `note` looks at the others at the end
+    let listed = marker.extracted && cache_dir(&job.game_dir).join("corpus").join("unique_all.tsv").is_file();
+    if let Some(now) = id(&job.main).filter(|now| !listed || implied(marker.blocks) == Some(now.as_str())) {
         marker.game = now;
     }
     marker
@@ -57,7 +75,7 @@ pub(super) fn begin(job: &Job) -> Marker {
 mod tests {
     use super::*;
 
-    const ID_3_0_0: &str = "24b7f2793553d9d274609fdd0db4b90f032c50db";
+    use crate::dump::{BUILD_ID_2_0_1 as ID_2_0_1, BUILD_ID_3_0_0 as ID_3_0_0};
 
     /// A game folder whose `main` has this build ID (None: no main) and whose setup.json is `marker` with the job's romfs.
     fn job(name: &str, build: Option<&str>, marker: Marker) -> Job {
@@ -93,7 +111,7 @@ mod tests {
 
     #[test]
     fn a_new_game_in_the_same_folder_keeps_the_finished_shaders() {
-        let mut j = job("replaced", Some(ID_3_0_0), Marker { extracted: true, ..finished(crate::dump::BUILD_ID_2_0_1, 99_251) });
+        let mut j = job("replaced", Some(ID_3_0_0), Marker { extracted: true, ..finished(ID_2_0_1, 99_251) });
         let said = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let lines = said.clone();
         j.log = Some(std::sync::Arc::new(move |t: &str| lines.lock().unwrap().push(t.to_string())));
@@ -110,30 +128,55 @@ mod tests {
     }
 
     #[test]
-    fn an_old_marker_with_the_shader_count_of_2_0_1a_is_stale_under_3_0_0_only() {
-        for blocks in BLOCKS_2_0_1 {
-            let j = job(&format!("old-{blocks}"), Some(ID_3_0_0), finished("", blocks));
+    fn an_old_marker_with_the_shader_count_of_another_version_is_stale() {
+        for (blocks, made_from, other) in [(99_012, ID_2_0_1, ID_3_0_0), (99_251, ID_2_0_1, ID_3_0_0), (99_302, ID_3_0_0, ID_2_0_1)] {
+            let j = job(&format!("old-{blocks}"), Some(other), finished("", blocks));
             assert!(stale(&j));
             note(&j).unwrap();
-            assert!(stale(&j), "not recorded as right");
-            assert!(!begin(&j).extracted);
+            assert!(stale(&j) && read_marker(&j.game_dir).game.is_empty(), "not recorded as right");
+            let m = begin(&j);
+            assert_eq!((m.extracted, m.game.as_str()), (false, other), "the list is read again, from this game");
             remove(j);
-            let j = job(&format!("same-{blocks}"), Some(crate::dump::BUILD_ID_2_0_1), finished("", blocks));
-            assert!(!stale(&j), "2.0.1a is still the game");
+            // the game it was made from: left alone, and it gets its ID
+            let j = job(&format!("right-{blocks}"), Some(made_from), finished("", blocks));
+            assert!(!stale(&j));
+            assert!(begin(&j).complete && j.game_dir.join(LINKDATA_REL).is_file());
+            note(&j).unwrap();
+            let m = read_marker(&j.game_dir);
+            assert_eq!((m.game.as_str(), m.blocks, m.complete, m.translator), (made_from, blocks, true, 2));
             remove(j);
         }
     }
 
     #[test]
-    fn an_old_marker_of_a_right_cache_is_left_alone_and_gets_its_game() {
-        for blocks in [99_302, 99_100] {
-            let j = job(&format!("right-{blocks}"), Some(ID_3_0_0), finished("", blocks));
-            assert!(!stale(&j));
+    fn an_unknown_shader_count_causes_no_work_and_is_not_recorded() {
+        let mut j = job("unknown", Some(ID_3_0_0), Marker { extracted: true, ..finished("", 99_100) });
+        let corpus = cache_dir(&j.game_dir).join("corpus");
+        fs::create_dir_all(&corpus).unwrap();
+        fs::write(corpus.join("unique_all.tsv"), "hash\n").unwrap();
+        let said = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let lines = said.clone();
+        j.log = Some(std::sync::Arc::new(move |t: &str| lines.lock().unwrap().push(t.to_string())));
+        assert!(!stale(&j));
+        note(&j).unwrap();
+        assert!(read_marker(&j.game_dir).game.is_empty() && said.lock().unwrap()[0].contains("99100"));
+        let m = begin(&j);
+        assert!(m.extracted && m.complete && m.game.is_empty(), "a kept list of an unknown game gets no ID");
+        fs::remove_file(corpus.join("unique_all.tsv")).unwrap();
+        assert_eq!(begin(&j).game, ID_3_0_0, "a list that is read again is this game's");
+        remove(j);
+    }
+
+    #[test]
+    fn a_finished_cache_keeps_its_translator_revision_when_the_game_files_moved() {
+        for (name, complete, kept) in [("moved", true, (2, "compact")), ("moved-unfinished", false, (0, ""))] {
+            let mut j = job(name, Some(ID_3_0_0), Marker { extracted: true, complete, ..finished(ID_3_0_0, 99_302) });
+            j.romfs = j.game_dir.join("elsewhere");
             let m = begin(&j);
-            assert!(m.complete && j.game_dir.join(LINKDATA_REL).is_file());
-            note(&j).unwrap();
-            let m = read_marker(&j.game_dir);
-            assert_eq!((m.game.as_str(), m.blocks, m.complete, m.translator), (ID_3_0_0, blocks, true, 2));
+            assert_eq!((m.translator, m.storage.as_str()), kept);
+            assert_eq!((m.extracted, m.blocks, m.complete, m.romfs), (false, 0, false, j.romfs_key()), "the list is read again");
+            assert_eq!(m.game, ID_3_0_0);
+            assert!(!j.game_dir.join(LINKDATA_REL).exists());
             remove(j);
         }
     }

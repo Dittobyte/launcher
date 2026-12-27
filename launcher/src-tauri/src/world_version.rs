@@ -33,7 +33,7 @@ struct Known {
 
 const KNOWN: [Known; 2] = [
     Known { game: Game::V2_0_1, name: "2.0.1a", build_id: crate::dump::BUILD_ID_2_0_1, common: crate::home_count::LAYOUT_2_0_1, area: 0x0300_018B },
-    Known { game: Game::V3_0_0, name: "3.0.0", build_id: "24b7f2793553d9d274609fdd0db4b90f032c50db", common: 0x0200_0258, area: 0x0300_025D },
+    Known { game: Game::V3_0_0, name: "3.0.0", build_id: crate::dump::BUILD_ID_3_0_0, common: 0x0200_0258, area: 0x0300_025D },
 ];
 /// The low half of a layout word rises with the game version; the high half is the kind of file.
 const VERSION: u32 = 0xffff;

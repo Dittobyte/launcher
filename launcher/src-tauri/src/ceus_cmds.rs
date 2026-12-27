@@ -562,6 +562,11 @@ pub fn ceus_play(app: AppHandle) -> Result<(), String> {
     let root = CEUS.dir()?;
     let config = crate::config::load_config(&app);
     let mut cmd = command(&root)?;
+    crate::ceus_settings::prepare_play(&root.join("data"))?;
+    // Older builds accept overrides that bypass the 30 FPS setting.
+    cmd.env_remove("CEUS_SETTINGS")
+        .env("CEUS_FPS", "30")
+        .env("CEUS_PRESENT_INTERVAL", "2");
     if !config.discord_presence {
         cmd.env("CEUS_DISCORD", "0");
     }

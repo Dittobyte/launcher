@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## Unreleased
+
+- **Ceus** now stays at 30 FPS with frame generation off, even with older settings. Under Video, choose Quick Play to start sooner or Preload all to prepare known shaders before playing.
+
 ## 1.1.1
 
 - **Save Editor** on Linux: opening the 3D map no longer closes the editor. When the graphics driver cannot draw it, the map stays 2D.

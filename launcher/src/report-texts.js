@@ -5,6 +5,7 @@ import { t } from './i18n.js';
 export const reportTexts = () => ({
   title: t('Report a bug'),
   about: t('This sends your line, the logs, the game settings and facts about this PC (system, graphics card) to the developers. Names, room codes and IP addresses are taken out first.'),
+  again: t('Press {key} again for the settings.'),
   send: t('Send'),
   picture: t('Add a picture of the game'),
   sending: t('Sending the report...'),

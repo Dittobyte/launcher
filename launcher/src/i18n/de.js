@@ -2008,6 +2008,7 @@ export default {
   'Report {number} was sent. Thank you.': 'Bericht {number} wurde gesendet. Danke.',
   'There is no connection right now. The report is sent later.': 'Gerade gibt es keine Verbindung. Der Bericht wird später gesendet.',
   'Add a picture of the game': 'Ein Bild des Spiels anhängen',
+  'Press {key} again for the settings.': 'Noch einmal {key} öffnet die Einstellungen.',
   'The report is sent when the launcher is open.': 'Der Bericht wird gesendet, wenn der Launcher geöffnet ist.',
   'The report could not be sent. The logs are saved in {path}.': 'Der Bericht konnte nicht gesendet werden. Die Protokolle liegen in {path}.',
   'The report could not be sent.': 'Der Bericht konnte nicht gesendet werden.',

@@ -2005,6 +2005,7 @@ export default {
   'Report {number} was sent. Thank you.': '보고서 {number}을(를) 보냈습니다. 감사합니다.',
   'There is no connection right now. The report is sent later.': '지금은 연결할 수 없습니다. 보고서는 나중에 전송됩니다.',
   'Add a picture of the game': '게임 화면 사진 추가',
+  'Press {key} again for the settings.': '{key} 키를 다시 누르면 설정이 열립니다.',
   'The report is sent when the launcher is open.': '보고서는 런처가 열려 있을 때 전송됩니다.',
   'The report could not be sent. The logs are saved in {path}.': '보고서를 보내지 못했습니다. 로그는 {path}에 저장되었습니다.',
   'The report could not be sent.': '보고서를 보내지 못했습니다.',

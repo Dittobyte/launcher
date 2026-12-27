@@ -2005,6 +2005,7 @@ export default {
   'Report {number} was sent. Thank you.': '回報 {number} 已傳送。謝謝。',
   'There is no connection right now. The report is sent later.': '目前沒有連線。回報會稍後傳送。',
   'Add a picture of the game': '附上遊戲畫面',
+  'Press {key} again for the settings.': '再按一次 {key} 開啟設定。',
   'The report is sent when the launcher is open.': '回報會在啟動器開啟時傳送。',
   'The report could not be sent. The logs are saved in {path}.': '回報無法傳送。記錄檔已儲存至 {path}。',
   'The report could not be sent.': '回報無法傳送。',

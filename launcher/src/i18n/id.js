@@ -2002,6 +2002,7 @@ export default {
   'Report {number} was sent. Thank you.': 'Laporan {number} terkirim. Terima kasih.',
   'There is no connection right now. The report is sent later.': 'Saat ini tidak ada koneksi. Laporan akan dikirim nanti.',
   'Add a picture of the game': 'Tambahkan gambar game',
+  'Press {key} again for the settings.': 'Tekan {key} lagi untuk membuka pengaturan.',
   'The report is sent when the launcher is open.': 'Laporan dikirim saat launcher terbuka.',
   'The report could not be sent. The logs are saved in {path}.': 'Laporan tidak dapat dikirim. Log disimpan di {path}.',
   'The report could not be sent.': 'Laporan tidak dapat dikirim.',

@@ -2005,6 +2005,7 @@ export default {
   'Report {number} was sent. Thank you.': '报告 {number} 已发送。谢谢。',
   'There is no connection right now. The report is sent later.': '现在没有连接。报告会稍后发送。',
   'Add a picture of the game': '附上游戏画面',
+  'Press {key} again for the settings.': '再按一次 {key} 打开设置。',
   'The report is sent when the launcher is open.': '报告会在启动器打开时发送。',
   'The report could not be sent. The logs are saved in {path}.': '报告无法发送。日志已保存到 {path}。',
   'The report could not be sent.': '报告无法发送。',

@@ -2005,6 +2005,7 @@ export default {
   'Report {number} was sent. Thank you.': '報告 {number} を送信しました。ありがとうございます。',
   'There is no connection right now. The report is sent later.': '現在接続できません。報告は後で送信されます。',
   'Add a picture of the game': 'ゲームの画像を付ける',
+  'Press {key} again for the settings.': 'もう一度 {key} を押すと設定が開きます。',
   'The report is sent when the launcher is open.': '報告はランチャーを開いたときに送信されます。',
   'The report could not be sent. The logs are saved in {path}.': '報告を送信できませんでした。ログは {path} に保存されています。',
   'The report could not be sent.': '報告を送信できませんでした。',

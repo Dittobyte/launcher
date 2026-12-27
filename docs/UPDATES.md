@@ -25,6 +25,17 @@ An install holds two products, each with its own version, its own releases and i
   work the installed translator cannot do (`shaders.rs translator_rev`).
 - An install kept by RecompLauncher, a build from a checkout (version 0.1.1 or 0.0.0) and the Nix package do not update themselves.
 
+## WebView2 on Windows
+
+Tauri draws the pages with WebView2, which Windows keeps and updates itself. The launcher always tries that one first. When the window cannot be made with it (`webview2.rs`):
+
+1. The launcher starts again without a window, says so in a Windows message and offers a download.
+2. It downloads Microsoft's Fixed Version package named in `launcher/webview2.json`, read from `main` (the one built in is the reserve), and checks its size and SHA-256.
+3. It unpacks it to `webview2/<version>/` in the launcher's local folder and opens with it.
+4. When Windows reports another WebView2 version, Windows' own is tried again. Once that works, the copy is deleted.
+
+Microsoft offers only its newest releases, so `webview2-pin.yml` renews `launcher/webview2.json` every week. A failed run there means the pin needs a look.
+
 ## Ceus
 
 Dittobyte checks [Ceus releases](https://github.com/Dittobyte/Ceus/releases) at startup and every 30 minutes. The player chooses **Install** or **Update**. Only stable releases after v0.27.3 with a GitHub SHA-256 digest qualify.

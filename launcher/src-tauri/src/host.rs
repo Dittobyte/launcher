@@ -677,6 +677,9 @@ pub fn zig(tools_dir: &Path) -> PathBuf {
     }
 }
 
+/// A variable the launcher changed for itself (webview2.rs), and what the programs it starts get instead: the player's own value or none.
+pub static CHILD_ENV: std::sync::OnceLock<(&str, Option<std::ffi::OsString>)> = std::sync::OnceLock::new();
+
 /// A command for a program of this system (Python, tar, xdg-open) or the game. In an AppImage, whose runtime points
 /// variables such as LD_LIBRARY_PATH, GTK_PATH, GIO_EXTRA_MODULES or XDG_DATA_DIRS into the AppImage for the launcher's own libraries, the
 /// program gets the environment without those entries (and without APPDIR, APPIMAGE, ARGV0, OWD); elsewhere nothing
@@ -685,6 +688,12 @@ pub fn command<S: AsRef<std::ffi::OsStr>>(program: S) -> Command {
     let mut cmd = Command::new(program);
     #[cfg(target_os = "linux")]
     crate::web_renderer::restore_for_child(&mut cmd);
+    if let Some((key, value)) = CHILD_ENV.get() {
+        match value {
+            Some(v) => cmd.env(key, v),
+            None => cmd.env_remove(key),
+        };
+    }
     // No .pyc files anywhere: the lifter and the extractor run from inside the .app on macOS, and a __pycache__ written into the
     // bundle breaks its code signature (codesign --verify then reports "file added", and macOS refuses to open the app).
     cmd.env("PYTHONDONTWRITEBYTECODE", "1");

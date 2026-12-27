@@ -5,6 +5,7 @@
 //!   logs/pkp_crash.txt, _freeze, _fatal   the game's crash, freeze and fatal reports
 //!   logs/pkp_stderr.txt                   Linux and macOS: the game's stderr of the last launch (game_stderr.rs)
 //!   logs/setup.log                        the launcher's setup log
+//!   logs/launcher.log, launcher.log.prev  the launcher's own log (launcher_log.rs)
 //!   flight/*.cofr                         the newest co-op flight recordings (logbundle_flight.rs picks them), binary and as they are
 //!   settings/pkp.ini                      the game's settings, private values blanked (SECRET_KEYS, commented-out lines too)
 //!   coop-saves.json                       per co-op save: a hash of its group id, its name, the players as Player 1..4 with their slots,
@@ -284,12 +285,19 @@ pub fn redact_ini(text: &str) -> String {
 
 /// "public" when `relay` is the launcher's public relay (`public_relay`, the address the page uses), else "custom".
 /// The finished zip. `system` is the text of system.txt. Fails only when nothing at all could be gathered.
-pub fn build(game_dir: &Path, system: &str) -> Result<Vec<u8>, String> {
+/// `launcher`: the folder with the launcher's own log.
+pub fn build(game_dir: &Path, launcher: Option<&Path>, system: &str) -> Result<Vec<u8>, String> {
     let private = Private::of(game_dir);
     let mut zip = ZipOut::new();
     let mut count = 0;
     for name in LOGS.iter().copied().chain(std::iter::once(crate::setuplog::FILE)) {
         if let Some(text) = tail_of(&game_dir.join(name)) {
+            zip.add(&format!("logs/{}", name), redact(&text, &private).as_bytes())?;
+            count += 1;
+        }
+    }
+    for name in [crate::launcher_log::FILE, crate::launcher_log::PREV] {
+        if let Some(text) = launcher.and_then(|dir| tail_of(&dir.join(name))) {
             zip.add(&format!("logs/{}", name), redact(&text, &private).as_bytes())?;
             count += 1;
         }
@@ -382,10 +390,13 @@ mod tests {
         fs::write(game.join("pkp.ini"), format!("[net]\nroom_code = ABCD-EFGH-JKMN-PQRS\nrelay = 192.0.2.1\n[account]\nuid = {}\n", own)).unwrap();
         fs::create_dir_all(game.join("saves")).unwrap();
         fs::write(game.join("saves").join("slot.dat"), "SAVEDATA").unwrap();
-        let zip = build(&game, "launcher 1.0\n").unwrap();
+        let own_logs = game.join("launcher");
+        fs::create_dir_all(&own_logs).unwrap();
+        fs::write(own_logs.join("launcher.log"), format!("uid {}\n", own)).unwrap();
+        let zip = build(&game, Some(&own_logs), "launcher 1.0\n").unwrap();
         let files = read_all(&zip);
         let names: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).collect();
-        assert_eq!(names, ["logs/pkp.log", "settings/pkp.ini", "system.txt"]);
+        assert_eq!(names, ["logs/pkp.log", "logs/launcher.log", "settings/pkp.ini", "system.txt"]);
         let all: String = files.iter().map(|(_, d)| String::from_utf8_lossy(d).into_owned()).collect();
         for secret in ["ABCD-EFGH-JKMN-PQRS", "SAVEDATA", "192.0.2.", own, &folder] {
             assert!(!all.contains(secret), "{}", secret);
@@ -417,7 +428,7 @@ mod tests {
         let t = tail_of(&game.join("pkp.log")).unwrap();
         assert!(t.starts_with("[earlier lines left out]\n0123") && t.ends_with("LAST\n") && t.len() <= MAX_FILE as usize + 64);
         let empty = temp("none");
-        assert!(build(&empty, "x").is_err());
+        assert!(build(&empty, None, "x").is_err());
         let _ = (fs::remove_dir_all(&game), fs::remove_dir_all(&empty));
     }
 }

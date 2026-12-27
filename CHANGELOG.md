@@ -2,6 +2,11 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## Unreleased
+
+- **The launcher opens even when WebView2 is broken** (Windows). WebView2 is the part of Windows that shows the launcher's pages. When it is missing or damaged, the launcher used to flash a white window and close. Now it says what is wrong and offers to download a separate copy from Microsoft, only for the launcher.
+- If the launcher ever has to close because of an error, Windows now shows a message, and `launcher.log` in its settings folder keeps the details. **Save logs for a bug report** includes that file.
+
 ## 1.2.0
 
 - **Ceus** setup now lists compressed game files (.nsz and .xcz) and updates (.nsz) alongside the original formats.

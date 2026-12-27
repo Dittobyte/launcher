@@ -43,7 +43,7 @@ pub async fn save_log_bundle(app: AppHandle, _public_relay: Option<String>) -> R
     let out = target_dir(&app, &game).join(format!("recompia-logs-{}.zip", chrono::Local::now().format("%Y%m%d-%H%M%S")));
     let path = out.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let zip = logbundle::build(&game, &system_text())?;
+        let zip = logbundle::build(&game, crate::launcher_log::dir(), &system_text())?;
         std::fs::write(&path, zip).map_err(|e| format!("Cannot write {}: {}", crate::dump::fwd(&path), e))
     })
     .await

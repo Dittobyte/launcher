@@ -85,6 +85,9 @@ jobs:
     env:
       # empty when the secret is missing: such a build has no mod ratings
       RECOMPIA_RATINGS_TOKEN: ${{ secrets.RATINGS_TOKEN }}
+      # both empty: such a build saves the logs and opens the issue form instead of sending
+      RECOMPIA_REPORT_REPO: ${{ vars.REPORT_REPO }}
+      RECOMPIA_REPORT_TOKEN: ${{ secrets.REPORT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 

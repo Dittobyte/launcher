@@ -333,7 +333,7 @@ fn game_command(exe: &Path, dir: &Path, clock: Option<ClockOverride>, without_mo
 
 /// The release's shader translator for the runtime's `[nvn] translator` (a block missing from the shader cache is translated when
 /// it is first used): the Windows translator, or the Linux and macOS builds' own.
-fn shader_translator(dir: &Path) -> Option<PathBuf> {
+pub(crate) fn shader_translator(dir: &Path) -> Option<PathBuf> {
     [crate::paths::package_dir().join("tools"), crate::host::tools_dir_for(dir)]
         .iter()
         .map(|t| crate::shaders::harness_exe(t))

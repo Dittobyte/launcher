@@ -37,6 +37,7 @@ mod exe_icon;
 mod achievements;
 mod achievements_cmds;
 mod fsutil;
+mod game_process;
 mod game_stderr;
 mod local_files;
 mod gamebuild;

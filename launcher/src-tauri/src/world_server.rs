@@ -264,14 +264,6 @@ impl WorldServerState {
         Ok(seq)
     }
 
-    /// Whether this run may translate a missing shader when it first uses it. Only one game at a time: the runtime translates through
-    /// files named after the shader in one folder of the shader cache (`shader_cache/translate_now`), so two games that meet the same
-    /// shader together would cut off or delete each other's. The oldest run on this PC has it; a later one goes without for its whole
-    /// run, also after the oldest has closed.
-    fn may_translate(&self, seq: u64) -> bool {
-        self.0.lock().unwrap().running_clients.values().min() == Some(&seq)
-    }
-
     fn release_client_profile(&self, profile_id: &str, seq: u64) {
         let mut inner = self.0.lock().unwrap();
         if inner.running_clients.get(profile_id).copied() == Some(seq) {
@@ -677,8 +669,10 @@ pub fn init_new_world(state: &WorldServerState, game_dir: &Path, world_dir: &str
         .env_remove("NXRT_PKP_WORLD_PASSWORD")
         .env_remove("NXRT_PKP_WORLD_PORT")
         .env_remove("NXRT_PKP_WORLD_MAX_PLAYERS");
-    let child = cmd
-        .spawn()
+    let turn = crate::game_process::give_translator(&mut cmd, game_dir);
+    let spawned = cmd.spawn();
+    drop(turn);
+    let child = spawned
         .map_err(|e| format!("Could not launch game to initialize fresh world: {e}"))?;
     inner.opening = Some((child, dir));
     Ok(())
@@ -1613,12 +1607,6 @@ pub fn join_server(
         cmd.env(k, v);
     }
     apply_mod_profile(&mut cmd, game_dir);
-    // As in single-player: a shader the cache lacks is translated when it is first used, instead of its draws being left out (#1574).
-    // The game also keeps it in shader_cache/missing, which the next Play or Set up translates into the cache.
-    match crate::play_run::shader_translator(game_dir).filter(|_| state.may_translate(seq)) {
-        Some(t) => cmd.env("NXRT_NVN_TRANSLATOR", t),
-        None => cmd.env_remove("NXRT_NVN_TRANSLATOR"),
-    };
     // The old co-op had one player on a PC, or more on a split screen: its character is the first profile's, never another one's.
     if !is_non_default {
         cmd.env("NXRT_PKP_WORLD_V2_SAVES", world_source::v2_characters(game_dir));
@@ -1633,7 +1621,11 @@ pub fn join_server(
         cmd.env_remove("NXRT_PKP_WORLD_RELAY");
         cmd.env_remove("NXRT_PKP_WORLD_SERVER_ID");
     }
-    let mut child = match cmd.spawn() {
+    // The game also keeps a missing shader in shader_cache/missing, which the next Play or Set up translates into the cache.
+    let turn = crate::game_process::give_translator(&mut cmd, game_dir);
+    let spawned = cmd.spawn();
+    drop(turn);
+    let mut child = match spawned {
         Ok(c) => c,
         Err(e) => {
             state.release_client_profile(&profile.id, seq);
@@ -1858,23 +1850,6 @@ mod tests {
         assert!(relay_env.iter().all(|(key, _)| *key != "NXRT_PLAY_PLAYER_INI"));
         assert!(relay_env.iter().all(|(key, _)| *key != "NXRT_PLAY_PLAYER_CONTROLS"));
         assert!(relay_env.iter().all(|(key, _)| *key != "NXRT_NVN_PIPELINE_CACHE_SAVE"));
-    }
-
-    #[test]
-    fn only_one_client_translates_shaders_at_a_time() {
-        let state = WorldServerState::default();
-        let first = state.reserve_client_profile("default", "Player 1").unwrap();
-        assert!(state.may_translate(first));
-        let second = state.reserve_client_profile("p0123abcd", "Player 2").unwrap();
-        assert!(state.may_translate(first) && !state.may_translate(second));
-        // the second runs on without it, and a rejoin beside it does not get it either
-        state.release_client_profile("default", first);
-        let third = state.reserve_client_profile("default", "Player 1").unwrap();
-        assert!(!state.may_translate(third));
-        state.release_client_profile("p0123abcd", second);
-        state.release_client_profile("default", third);
-        let alone = state.reserve_client_profile("p0123abcd", "Player 2").unwrap();
-        assert!(state.may_translate(alone));
     }
 
     #[test]

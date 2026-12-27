@@ -339,23 +339,8 @@ pub fn import(save_dir: &Path, key: &str, src: &Path) -> Result<Report, String> 
 }
 
 /// True while a pkp.exe process runs (the runtime holds the save open and would overwrite the import at its next commit).
-#[cfg(windows)]
 pub fn game_running() -> bool {
-    use std::os::windows::process::CommandExt;
-    std::process::Command::new("tasklist")
-        .args(["/FI", "IMAGENAME eq pkp.exe", "/NH"])
-        .creation_flags(0x0800_0000)
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase().contains("pkp.exe"))
-        .unwrap_or(false)
-}
-/// Linux: a process named `pkp` (from `host::game_exe_name`).
-#[cfg(not(windows))]
-pub fn game_running() -> bool {
-    let name = crate::host::game_exe_name();
-    fs::read_dir("/proc")
-        .map(|rd| rd.flatten().any(|e| fs::read_to_string(e.path().join("comm")).map(|c| c.trim() == name).unwrap_or(false)))
-        .unwrap_or(false)
+    crate::game_process::running("pkp")
 }
 
 #[cfg(test)]

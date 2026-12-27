@@ -205,10 +205,13 @@ impl Run {
         };
         // Keep the Cloud Islands gateway up from before the game starts until the game process has ended.
         let cloud_account = crate::cloud_account::Watch::start(&dir, cloud_islands, &mut cmd);
+        let turn = crate::game_process::give_translator(&mut cmd, &dir);
         // last, once the environment is complete: the file lists what the game gets
         let stderr = if host::native_game() { GameStderr::attach(&mut cmd, &dir) } else { None };
         let started = SystemTime::now();
-        let mut child = match cmd.spawn() {
+        let spawned = cmd.spawn();
+        drop(turn);
+        let mut child = match spawned {
             Ok(child) => child,
             Err(e) => {
                 cloud_account.finish();
@@ -319,9 +322,6 @@ fn game_command(exe: &Path, dir: &Path, clock: Option<ClockOverride>, without_mo
         if let Some(size) = mesa_shader_cache_size(std::env::var_os(MESA_SHADER_CACHE_VAR).as_deref()) {
             cmd.env(MESA_SHADER_CACHE_VAR, size);
         }
-    }
-    if let Some(t) = shader_translator(dir) {
-        cmd.env("NXRT_NVN_TRANSLATOR", t);
     }
     #[cfg(windows)]
     {

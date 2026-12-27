@@ -56,12 +56,10 @@ pub struct Config {
     pub loose_shaders: bool,
     /// Where the window was last time, on a desktop screen (logical pixels); none: the default size, centred
     pub window: Option<WindowPlace>,
-    /// Which releases the launcher offers: "stable" (the default) or "experimental" (the prereleases, each a feature test). releases.rs
-    /// Channel. The retired "testing" reads as "stable" (`migrate`).
+    /// Legacy in-place updater. Per-game experiments live in the selection registry.
     pub channel: String,
     /// The version the player picked next to Play (a release tag, "v0.15.1"). On Stable, empty is Latest: the Update button offers the
-    /// newest release; a picked version is kept and no update is offered. On Experimental it is the prerelease the player picked; empty
-    /// until they pick one, and Experimental never offers an update either way. Written by the page, before the install it starts; it
+    /// newest release; a picked version is kept and no update is offered. Written by the page, before the install it starts; it
     /// counts only while it names the running version (update_cmds.rs follows_latest), so an install that never finished leaves Latest.
     pub picked_version: String,
     /// Also update third-party mods from the hub at startup. Official Modtopia mods always check for updates.
@@ -360,11 +358,7 @@ pub fn stable_crest_dump() -> String {
 
 pub fn set_stable_crest_dump(path: &str) -> Result<(), String> {
     let file = launcher_config_path()?;
-    let mut cfg: Map<String, Value> = match fs::read(&file) {
-        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string())?,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Map::new(),
-        Err(e) => return Err(e.to_string()),
-    };
+    let mut cfg = read_fields(&file)?;
     let crest = cfg.entry("crest").or_insert_with(|| Value::Object(Map::new()));
     crest.as_object_mut().ok_or("Invalid Crest settings.")?.insert("dump".into(), Value::String(path.trim().to_string()));
     let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
@@ -399,20 +393,44 @@ pub fn load_config_for(game_dir: &Path) -> Result<Config, String> {
     Ok(for_game(load_raw()?, game_dir))
 }
 
-/// launcher.json as it is on disk, without a player's values.
-fn load_raw() -> Result<Config, String> {
-    let path = config_path_on_disk()?;
-    match fs::read_to_string(&path) {
-        Ok(text) => serde_json::from_str(&text).map(migrate).map_err(|e| format!("Cannot read launcher settings at {}: {e}", path.display())),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Config::default()),
-        Err(e) => Err(format!("Cannot read launcher settings at {}: {e}", path.display())),
+// These preferences follow the launcher across Recompia installs. Player
+// overrides (including theme and Discord) still belong to each active profile.
+const LAUNCHER_FIELDS: &[&str] = &[
+    "window", "game", "theme", "discord_presence", "notify_on_done", "minimize_on_play",
+    "mods_auto_update", "mod_votes", "crest", "renamed_in",
+];
+
+fn read_fields(path: &Path) -> Result<Map<String, Value>, String> {
+    match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| format!("Cannot read launcher settings at {}: {e}", path.display())),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
+        Err(e) => Err(e.to_string()),
     }
 }
 
-/// What an older launcher.json means today. The Testing channel is retired: its players are on Stable with Latest (the newest release,
-/// updated as before), and pick a prerelease themselves if they want Experimental. The file is rewritten at the next save.
+fn experiment_config(mut local: Map<String, Value>, shared: &Map<String, Value>) -> Result<Config, String> {
+    for &key in LAUNCHER_FIELDS {
+        local.remove(key);
+        if let Some(v) = shared.get(key) {
+            local.insert(key.into(), v.clone());
+        }
+    }
+    serde_json::from_value(Value::Object(local)).map(migrate).map_err(|e| e.to_string())
+}
+
+/// launcher.json as it is on disk, without a player's values.
+fn load_raw() -> Result<Config, String> {
+    let fields = read_fields(&config_path_on_disk()?)?;
+    if crate::experiments::root("recompia").is_some() {
+        return experiment_config(fields, &read_fields(&launcher_config_path()?)?);
+    }
+    serde_json::from_value(Value::Object(fields)).map(migrate).map_err(|e| e.to_string())
+}
+
+// Legacy prereleases were installed in place. Retire that selection without
+// opting anyone into an isolated install or discarding their Stable pin.
 pub fn migrate(mut cfg: Config) -> Config {
-    if cfg.channel.trim().eq_ignore_ascii_case("testing") {
+    if ["testing", "experimental"].iter().any(|c| cfg.channel.trim().eq_ignore_ascii_case(c)) {
         cfg.channel = "stable".into();   // releases.rs Channel::Stable (config.rs is also built into the examples, without releases.rs)
         cfg.picked_version.clear();
     }
@@ -452,6 +470,9 @@ pub fn store_config(_app: &AppHandle, config: &Config) -> Result<(), String> {
 pub fn store_config_on_disk(config: &Config) -> Result<(), String> {
     let stored = match load_raw() {
         Ok(stored) => stored,
+        // The error could be in either file. Never move the valid experiment
+        // file aside just because the shared launcher settings could not load.
+        Err(why) if crate::experiments::root("recompia").is_some() => return Err(why),
         Err(why) => {
             diagnostic!("{why}");
             keep_damaged(&config_path_on_disk()?)?;
@@ -459,7 +480,29 @@ pub fn store_config_on_disk(config: &Config) -> Result<(), String> {
         }
     };
     let config = split_for_game(config, &stored, &crate::paths::game_dir_of(&stored))?;
-    let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
+    let text = if crate::experiments::root("recompia").is_some() {
+        let mut values = serde_json::to_value(&config).map_err(|e| e.to_string())?;
+        let path = launcher_config_path()?;
+        let mut shared = read_fields(&path)?;
+        let old = fields_of(&stored, LAUNCHER_FIELDS);
+        let local = values.as_object_mut().ok_or("Invalid experiment settings.")?;
+        let mut changed = false;
+        for &key in LAUNCHER_FIELDS {
+            if let Some(value) = local.remove(key) {
+                if old.get(key) != Some(&value) {
+                    shared.insert(key.into(), value);
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            let text = serde_json::to_string_pretty(&shared).map_err(|e| e.to_string())?;
+            settings::write_atomic(&path, &text).map_err(|e| e.to_string())?;
+        }
+        serde_json::to_string_pretty(&values)
+    } else {
+        serde_json::to_string_pretty(&config)
+    }.map_err(|e| e.to_string())?;
     settings::write_atomic(&config_path_on_disk()?, &text).map_err(|e| format!("cannot save launcher settings: {}", e))
 }
 
@@ -556,17 +599,29 @@ mod tests {
     }
 
     #[test]
-    fn the_testing_channel_becomes_stable_latest() {
+    fn old_experimental_channels_become_stable_latest() {
         let read = |t: &str| migrate(serde_json::from_str::<Config>(t).unwrap());
         for t in [r#"{"channel":"testing"}"#, r#"{"channel":" Testing "}"#, r#"{"channel":"testing","picked_version":"v0.16.0-beta.2"}"#] {
             let cfg = read(t);
             assert_eq!((cfg.channel.as_str(), cfg.picked_version.as_str()), ("stable", ""), "{t}");
         }
         let cfg = read(r#"{"channel":"experimental","picked_version":"v0.16.0-beta.2"}"#);
-        assert_eq!((cfg.channel.as_str(), cfg.picked_version.as_str()), ("experimental", "v0.16.0-beta.2"));
+        assert_eq!((cfg.channel.as_str(), cfg.picked_version.as_str()), ("stable", ""));
         let cfg = read(r#"{"channel":"stable","picked_version":"v0.15.0"}"#);
         assert_eq!((cfg.channel.as_str(), cfg.picked_version.as_str()), ("stable", "v0.15.0"), "a pinned Stable version is kept");
         assert_eq!(read("{}").channel, "", "no channel: Stable, as before");
+    }
+
+    #[test]
+    fn experiments_share_launcher_preferences_but_keep_worlds_separate() {
+        let shared = serde_json::from_str(r#"{"theme":"night","discord_presence":true,"notify_on_done":false,"game":"ceus","world_host":{"world_dir":"stable"},"dump_dir":"stable"}"#).unwrap();
+        let local = serde_json::from_str(r#"{"theme":"old","world_host":{"world_dir":"experimental"}}"#).unwrap();
+        let cfg = experiment_config(local, &shared).unwrap();
+        assert_eq!(cfg.theme, "night");
+        assert!(cfg.discord_presence && !cfg.notify_on_done);
+        assert_eq!(cfg.game, "ceus");
+        assert_eq!(cfg.world_host.world_dir, "experimental");
+        assert!(cfg.dump_dir.is_empty());
     }
 
     fn game_tmp(tag: &str) -> PathBuf {

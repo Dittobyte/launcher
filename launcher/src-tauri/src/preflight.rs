@@ -9,8 +9,12 @@
 //! all-core loads such as the shader translation can crash Windows.
 
 use crate::{shaders, writecheck};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
+
+#[path = "preflight_vulkan.rs"]
+mod vulkan;
+pub use vulkan::{enable_child_probe, run_probe_child, PROBE_ARG};
 
 pub const GB: u64 = 1 << 30;
 /// shader_cache/corpus while translating: about 5 GB in pack files (launcher README), deleted when setup finishes.
@@ -65,7 +69,7 @@ pub struct Report {
     pub suggest_gentle: bool,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Gpu {
     pub name: String,
     /// (major, minor)
@@ -74,7 +78,7 @@ pub struct Gpu {
     pub software: bool,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum Vulkan {
     /// vulkan-1.dll (libvulkan.so.1) did not load
     NoLoader(String),
@@ -92,6 +96,8 @@ pub struct Facts {
     pub game_dir: String,
     pub write: Result<(), writecheck::WriteError>,
     pub vulkan: Vulkan,
+    /// diagnostic lines from the Vulkan probe when it failed or retried without layers
+    pub vulkan_notes: Vec<String>,
     pub ram_total: Option<u64>,
     pub cpu_brand: Option<String>,
     pub microcode: Option<u32>,
@@ -224,7 +230,7 @@ pub fn evaluate(f: &Facts) -> Report {
             "vulkan",
             Level::Warn,
             "Vulkan not found",
-            format!("{} did not load ({}). It comes with the graphics driver: install the current driver from NVIDIA, AMD or Intel. Setup can finish without it, but the game cannot start.", sys::VULKAN_LOADER, e),
+            format!("{} did not load ({}). It comes with the graphics driver: install the current driver from NVIDIA, AMD or Intel. Setup can finish without it, but the game cannot start.", vulkan::LOADER_NAME, e),
         ),
         Vulkan::Failed(e) => push(
             "vulkan",
@@ -318,6 +324,11 @@ pub fn probe(game_dir: &Path, r: &Remaining) -> Facts {
     // natively too, but on Vulkan and with /proc, so it keeps both checks.
     let macos = cfg!(target_os = "macos");
     let (brand, microcode) = sys::cpu();
+    let vk = if macos {
+        vulkan::ProbeOutput { vulkan: Vulkan::Gpus(Vec::new()), notes: Vec::new() }
+    } else {
+        vulkan::probe()
+    };
     Facts {
         free_bytes: sys::free_bytes(game_dir),
         need_bytes: need,
@@ -325,7 +336,8 @@ pub fn probe(game_dir: &Path, r: &Remaining) -> Facts {
         drive: drive_of(game_dir),
         game_dir: game_dir.to_string_lossy().into_owned(),
         write: writecheck::check(game_dir),
-        vulkan: if macos { Vulkan::Gpus(Vec::new()) } else { sys::vulkan() },
+        vulkan: vk.vulkan,
+        vulkan_notes: vk.notes,
         ram_total: if macos { None } else { sys::ram_total() },
         cpu_brand: brand,
         microcode,
@@ -338,7 +350,11 @@ pub fn machine() -> (Vulkan, Option<u64>, Option<String>) {
     if cfg!(target_os = "macos") {
         return (Vulkan::Gpus(Vec::new()), None, sys::cpu().0);
     }
-    (sys::vulkan(), sys::ram_total(), sys::cpu().0)
+    let vk = vulkan::probe();
+    for note in &vk.notes {
+        diagnostic!("preflight vulkan: {note}");
+    }
+    (vk.vulkan, sys::ram_total(), sys::cpu().0)
 }
 
 /// Free bytes on the drive of `dir` (or its nearest existing parent).
@@ -358,8 +374,6 @@ pub fn drive_of(p: &Path) -> String {
 
 #[cfg(windows)]
 mod sys {
-    use super::Vulkan;
-    use std::ffi::c_void;
     use std::os::windows::ffi::OsStrExt;
     use std::path::Path;
 
@@ -377,9 +391,6 @@ mod sys {
     }
 
     extern "system" {
-        fn LoadLibraryExW(name: *const u16, file: *mut c_void, flags: u32) -> *mut c_void;
-        fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
-        fn FreeLibrary(module: *mut c_void) -> i32;
         fn GetDiskFreeSpaceExW(dir: *const u16, avail: *mut u64, total: *mut u64, free: *mut u64) -> i32;
         fn GlobalMemoryStatusEx(buf: *mut MemStatus) -> i32;
     }
@@ -439,103 +450,11 @@ mod sys {
         unsafe { RegCloseKey(key) };
         (brand, micro)
     }
-
-    pub const VULKAN_LOADER: &str = "vulkan-1.dll";
-
-    /// Loads vulkan-1.dll from System32 and lists its devices (super::list_gpus).
-    pub fn vulkan() -> Vulkan {
-        const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x800;
-        unsafe {
-            let dll = LoadLibraryExW(wide("vulkan-1.dll").as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32);
-            if dll.is_null() {
-                return Vulkan::NoLoader(std::io::Error::last_os_error().to_string());
-            }
-            let gpa = GetProcAddress(dll, b"vkGetInstanceProcAddr\0".as_ptr());
-            let out = if gpa.is_null() {
-                Vulkan::Failed("vulkan-1.dll has no vkGetInstanceProcAddr".into())
-            } else {
-                super::list_gpus(std::mem::transmute::<*mut c_void, super::GetProc>(gpa))
-            };
-            FreeLibrary(dll);
-            out
-        }
-    }
-}
-
-/// vkGetInstanceProcAddr
-type GetProc = unsafe extern "system" fn(*mut std::ffi::c_void, *const u8) -> *mut std::ffi::c_void;
-
-/// Makes an instance through the loader's vkGetInstanceProcAddr and lists its devices. The loader runs the driver in this
-/// process. The Windows and the Linux probe share it.
-unsafe fn list_gpus(gpa: GetProc) -> Vulkan {
-    use std::ffi::c_void;
-    #[repr(C)]
-    struct InstanceInfo {
-        s_type: u32,
-        next: *const c_void,
-        flags: u32,
-        app: *const c_void,
-        layers: u32,
-        layer_names: *const *const u8,
-        exts: u32,
-        ext_names: *const *const u8,
-    }
-    type Create = unsafe extern "system" fn(*const InstanceInfo, *const c_void, *mut *mut c_void) -> i32;
-    type Enum = unsafe extern "system" fn(*mut c_void, *mut u32, *mut *mut c_void) -> i32;
-    type Props = unsafe extern "system" fn(*mut c_void, *mut u64);
-    type Destroy = unsafe extern "system" fn(*mut c_void, *const c_void);
-
-    let create = gpa(std::ptr::null_mut(), b"vkCreateInstance\0".as_ptr());
-    if create.is_null() {
-        return Vulkan::Failed("the Vulkan loader has no vkCreateInstance".into());
-    }
-    let create: Create = std::mem::transmute(create);
-    let info = InstanceInfo { s_type: 1, next: std::ptr::null(), flags: 0, app: std::ptr::null(), layers: 0, layer_names: std::ptr::null(), exts: 0, ext_names: std::ptr::null() };
-    let mut inst: *mut c_void = std::ptr::null_mut();
-    let rc = create(&info, std::ptr::null(), &mut inst);
-    if rc != 0 || inst.is_null() {
-        return Vulkan::Failed(format!("vkCreateInstance failed (VkResult {}): no working Vulkan driver", rc));
-    }
-    let enumerate = gpa(inst, b"vkEnumeratePhysicalDevices\0".as_ptr());
-    let props = gpa(inst, b"vkGetPhysicalDeviceProperties\0".as_ptr());
-    let destroy = gpa(inst, b"vkDestroyInstance\0".as_ptr());
-    let mut gpus = Vec::new();
-    if !enumerate.is_null() && !props.is_null() {
-        let enumerate: Enum = std::mem::transmute(enumerate);
-        let props: Props = std::mem::transmute(props);
-        let mut n = 0u32;
-        if enumerate(inst, &mut n, std::ptr::null_mut()) == 0 && n > 0 {
-            let mut devs = vec![std::ptr::null_mut::<c_void>(); n as usize];
-            if enumerate(inst, &mut n, devs.as_mut_ptr()) >= 0 {
-                for d in devs.iter().take(n as usize) {
-                    // VkPhysicalDeviceProperties is 824 bytes
-                    let mut buf = [0u64; 128];
-                    props(*d, buf.as_mut_ptr());
-                    let bytes: Vec<u8> = buf.iter().flat_map(|x| x.to_le_bytes()).collect();
-                    if let Some(g) = parse_gpu(&bytes) {
-                        gpus.push(g);
-                    }
-                }
-            }
-        }
-    }
-    if !destroy.is_null() {
-        let destroy: Destroy = std::mem::transmute(destroy);
-        destroy(inst, std::ptr::null());
-    }
-    if gpus.is_empty() {
-        Vulkan::Failed("The Vulkan loader found no graphics device".into())
-    } else {
-        Vulkan::Gpus(gpus)
-    }
 }
 
 #[cfg(not(windows))]
 mod sys {
-    use super::Vulkan;
     use std::path::Path;
-
-    pub const VULKAN_LOADER: &str = "libvulkan.so.1";
 
     pub fn free_bytes(dir: &Path) -> Option<u64> {
         crate::host::free_bytes(dir)
@@ -564,23 +483,6 @@ mod sys {
         };
         let micro = field("microcode").and_then(|m| u32::from_str_radix(m.trim_start_matches("0x"), 16).ok());
         (field("model name"), micro)
-    }
-
-    /// Loads libvulkan.so.1 and lists its devices (super::list_gpus). The loader stays loaded: unloading it can unload a
-    /// driver (NVIDIA's) that still has threads running.
-    pub fn vulkan() -> Vulkan {
-        unsafe {
-            let lib = libc::dlopen(c"libvulkan.so.1".as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
-            if lib.is_null() {
-                let err = libc::dlerror();
-                return Vulkan::NoLoader(if err.is_null() { "not found".into() } else { std::ffi::CStr::from_ptr(err).to_string_lossy().into_owned() });
-            }
-            let gpa = libc::dlsym(lib, c"vkGetInstanceProcAddr".as_ptr());
-            if gpa.is_null() {
-                return Vulkan::Failed("libvulkan.so.1 has no vkGetInstanceProcAddr".into());
-            }
-            super::list_gpus(std::mem::transmute::<*mut libc::c_void, super::GetProc>(gpa))
-        }
     }
 }
 

@@ -223,6 +223,9 @@ pub async fn preflight(app: AppHandle) -> Result<preflight::Report, String> {
         for c in &report.checks {
             log.line(&format!("preflight {:?}: {}: {}", c.level, c.title, c.detail));
         }
+        for note in &facts.vulkan_notes {
+            log.line(&format!("preflight vulkan: {note}"));
+        }
         report
     })
     .await

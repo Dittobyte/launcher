@@ -184,6 +184,10 @@ use states::States;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == preflight::PROBE_ARG) {
+        std::process::exit(preflight::run_probe_child());
+    }
+    preflight::enable_child_probe();
     if let Some(code) = cli::dispatch(&args) {
         std::process::exit(code);
     }

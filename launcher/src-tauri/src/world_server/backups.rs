@@ -160,6 +160,7 @@ pub fn backup_world_now(state: &WorldServerState, world_dir: &str) -> Result<Wor
         return Err("Select a world folder first.".into());
     }
     let src = PathBuf::from(trimmed);
+    super::check_world_folder(&src)?;
     if !src.is_dir() {
         return Err(format!("World folder does not exist: {}", src.display()));
     }
@@ -385,6 +386,7 @@ fn restore_world_backup_with_hook(
         return Err("That is not a valid backup name.".into());
     }
     let dir = PathBuf::from(trimmed_dir);
+    super::check_world_folder(&dir)?;
     if !dir.is_dir() {
         return Err(format!("World folder does not exist: {}", dir.display()));
     }

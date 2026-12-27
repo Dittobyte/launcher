@@ -155,7 +155,7 @@ fn parse_builds(text: &str) -> Option<Vec<Build>> {
 /// The builds this release supports, from `tools/build/dump_hashes.json` next to the launcher, the main one first.
 /// None in a dev checkout without the file: then any version passes here and the build script still checks the hashes.
 pub(crate) fn supported() -> Option<Vec<Build>> {
-    let p = crate::paths::exe_dir().join("tools").join("build").join("dump_hashes.json");
+    let p = crate::paths::package_dir().join("tools").join("build").join("dump_hashes.json");
     parse_builds(&fs::read_to_string(p).ok()?)
 }
 

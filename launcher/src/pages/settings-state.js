@@ -84,6 +84,7 @@ export function settingsEnv(st) {
     gameDir: st.gameDir,
     defaultGameDir: st.overview?.default_game_dir ?? '',
     managed: !!st.overview?.managed,
+    experiment: !!st.overview?.experiment,
     gameFiles: st.src.config.dump_dir || s.app?.dump?.path || '',
     version: s.app?.version ?? '',
     gameBusy,

@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use tauri::AppHandle;
 
 use crate::config::{load_config, Config};
-use crate::paths::{exe_dir, game_dir_of};
+use crate::paths::{package_dir, game_dir_of};
 use crate::{dump, gamebuild, mods, shaders};
 
 /// This run was started by a self-update (--updated). launcher_state tells the page once.
@@ -36,6 +36,7 @@ pub struct Overview {
     pub builds_exe: bool,
     /// RecompLauncher keeps this install (managed.rs): it is its own game folder, so the page offers no Install folder
     pub managed: bool,
+    pub experiment: bool,
     /// the package carries the optimized build's tools (gamebuild::can_optimize): the Set up page offers "Optimized build"
     pub can_optimize: bool,
     /// why the optimized build's play-test did not pass ("first_house", "play_test"; gamebuild::play_test_note): the Set up page says so
@@ -50,9 +51,10 @@ pub fn overview_of(cfg: &Config) -> Overview {
         // the settings page offered it as the Install folder (a save then wrote it back, and Set up and Play worked in it)
         default_game_dir: dump::fwd(&crate::paths::default_game_dir()),
         exe_exists: crate::host::game_exe(&dir).is_file(),
-        builds_exe: gamebuild::is_package_b(&exe_dir().join("tools")),
+        builds_exe: gamebuild::is_package_b(&package_dir().join("tools")),
         managed: crate::managed::by_recomplauncher(),
-        can_optimize: gamebuild::can_optimize(&exe_dir().join("tools")),
+        experiment: crate::experiments::root("recompia").is_some(),
+        can_optimize: gamebuild::can_optimize(&package_dir().join("tools")),
         optimize_note: if cfg.optimized_build { gamebuild::play_test_note(&dir) } else { String::new() },
     }
 }
@@ -209,7 +211,7 @@ pub fn readiness(cfg: &Config, dir: &Path) -> Probe {
     // until Set up has built it from the player's dump, so a missing pkp is "press Set up", not "no executable".
     if crate::host::native_game() {
         let refuse = |r: Readiness| Probe { readiness: r, paths: None, dump: None };
-        let tools = crate::paths::exe_dir().join("tools");
+        let tools = crate::paths::package_dir().join("tools");
         let package_b = crate::gamebuild::is_package_b(&tools);
         let exe = crate::host::game_exe(dir);
         // Set up starts from dump::scan (setup_run): a remembered folder that was moved or deleted must ask for the files again,
@@ -245,7 +247,7 @@ pub fn readiness(cfg: &Config, dir: &Path) -> Probe {
         Ok(p) => p,
         Err(r) => return refuse(r),
     };
-    let tools_dir = exe_dir().join("tools");
+    let tools_dir = package_dir().join("tools");
     let builds_exe = gamebuild::is_package_b(&tools_dir);
     // the mods' hook plan is part of what the build is checked against: written from the mods folder as it is now
     if builds_exe {
@@ -261,7 +263,7 @@ pub fn readiness(cfg: &Config, dir: &Path) -> Probe {
     let readiness = readiness_of(&ReadyFacts {
         game_dir: dump::fwd(dir),
         exe_exists: crate::host::game_exe(dir).is_file(),
-        runtime_missing: !crate::host::runtime_lib_for(dir, &build).is_file() && !crate::host::runtime_lib_for(&exe_dir(), &build).is_file(),
+        runtime_missing: !crate::host::runtime_lib_for(dir, &build).is_file() && !crate::host::runtime_lib_for(&package_dir(), &build).is_file(),
         runtime_name: crate::host::runtime_name_for(&build),
         builds_exe,
         built: if builds_exe { gamebuild::built_state(dir, &tools_dir, cfg.build_options_for(dir)) } else { gamebuild::Built::Current },

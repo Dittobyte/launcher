@@ -291,11 +291,12 @@ let mockWorldFolders = params.get('worlds') === 'empty'
   : [
       { name: 'Demo World', path: 'D:/WorldServers/Demo World', has_save: params.get('ws') !== 'needsinit', game: params.get('ws') === 'old' ? '2.0.1a' : '3.0.0' },
     ];
+const mockHostingLimit = JSON.parse(globalThis.sessionStorage?.getItem?.('experiment-recompia') || 'null')?.tag === 'coop-4p-alpha.1' ? 4 : 3;
 let mockWorldHost = {
   world_dir: mockWorldFolders[0]?.path || '',
   port: 47620,
   password: params.get('ws') === 'pw' ? 'moss-pass' : '',
-  max_players: 3,
+  max_players: mockHostingLimit,
   mode: params.get('ws') === 'direct' ? 'direct' : 'relay',
   relay: '',
   server_id: 'demo-world-7f3k',
@@ -762,6 +763,7 @@ function handle(cmd, args) {
       console.info('[mock] open', cmd, args);
       return null;
     case 'save_log_bundle': return { path: 'C:/Users/Player/Downloads/recompia-logs-20260101-120000.zip' };
+    case 'world_player_limit': return mockHostingLimit;
     case 'get_config': return { dump_dir: dumpDir, game_dir: '', minimize_on_play: mockMinimizeOnPlay, discord_presence: mockDiscordPresence, notify_on_done: mockNotifyOnDone, gentle_build: false, loose_shaders: looseShaders, channel: mockChannel, picked_version: mockPicked, mods_auto_update: modsAutoUpdate, achievements_unlocked: !mockLocks.kept, achievements_sharing_unlocked: !mockLocks.sharing, ...mockOnline, cloud_islands: mockCloud, signin_skipped: mockSkipped, game: mockGame, theme: mockTheme, world_host: structuredClone(mockWorldHost), world_servers: structuredClone(mockWorldServers) };
     case 'save_config': mockMinimizeOnPlay = !!args.config.minimize_on_play; mockDiscordPresence = !!args.config.discord_presence; if ('notify_on_done' in args.config) mockNotifyOnDone = !!args.config.notify_on_done; modsAutoUpdate = !!args.config.mods_auto_update; looseShaders = !!args.config.loose_shaders; mockChannel = args.config.channel || 'stable'; mockPicked = args.config.picked_version ?? ''; mockGame = args.config.game ?? mockGame;
       mockSkipped = !!args.config.signin_skipped; mockCloud = !!args.config.cloud_islands;
@@ -836,6 +838,15 @@ function handle(cmd, args) {
     case 'repair_apply': mockRepair = { name: '20261108-120000', files: ['pkp.ini'] }; return { done: ['Game settings (pkp.ini) are back to their defaults'], backup: '20261108-120000' };
     case 'repair_undo': mockRepair = null; return { done: ['pkp.ini restored'], backup: null };
     case 'repair_last': return mockRepair;
+    case 'experiment_catalog': return {
+      active: JSON.parse(sessionStorage.getItem('experiment-' + args.game) || 'null'),
+      choices: args.game === 'recompia' ? [{ tag: 'coop-4p-alpha.1', name: 'Four-player co-op', min_launcher: '1.1.1', features: ['four-player-coop'], reason: null }] : [],
+      error: null,
+    };
+    case 'switch_experiment':
+      sessionStorage.setItem('experiment-' + args.game, JSON.stringify(args.tag ? { tag: args.tag } : null));
+      location.reload();
+      return;
     case 'list_builds': return structuredClone(MOCK_BUILDS.filter((b) => (args.channel === 'experimental') === !!b.prerelease));
     case 'set_notify_texts': return null;
     case 'install_version': {

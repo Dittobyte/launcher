@@ -1,6 +1,7 @@
 // Shared Overview renderer for GitHub-released Dittobyte games.
 // Takes a game's description (`spec`) and names no game itself. Patches regions in place so focus and scroll stay intact.
 import '../style/games.css';
+import { mountExperiments } from './experiments.js';
 import { t } from '../i18n.js';
 import { formatDate, highlights } from '../markdown.js';
 import {
@@ -132,6 +133,7 @@ function renderFacts(rows) {
 export function renderGameOverview(host, ctx, spec) {
   host.innerHTML = `<div class="two">
     <div id="ov-main">
+      <div id="ov-channel"></div>
       <div id="ov-alerts"></div>
       <div id="ov-live" hidden></div>
       <div id="ov-body"></div>
@@ -139,6 +141,7 @@ export function renderGameOverview(host, ctx, spec) {
     <aside class="facts" id="ov-facts" aria-label="${esc(t('At a glance'))}"></aside>
   </div>`;
 
+  const disposeExperiments = mountExperiments(host.querySelector('#ov-channel'), spec.gameId, spec.gameName);
   const alertsEl = host.querySelector('#ov-alerts');
   const liveEl = host.querySelector('#ov-live');
   const bodyEl = host.querySelector('#ov-body');
@@ -274,6 +277,7 @@ export function renderGameOverview(host, ctx, spec) {
   const unmount = spec.onMount?.(ctx, () => draw(store.state));
 
   return () => {
+    disposeExperiments();
     host.removeEventListener('click', onClick);
     if (typeof unmount === 'function') unmount();
   };

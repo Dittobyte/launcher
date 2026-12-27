@@ -83,14 +83,14 @@ const ZIG_LINUX_ARM64: Pinned<'static> = Pinned {
     sha256: "9e8d11661d4ae3bd57702a3832781e23ad151dde5798e16a5ccd503f65234ff8",
 };
 
-/// Where the fetched tools go: next to the AppImage on Linux (exe_dir is the .AppImage's folder), and in the game folder on
+/// Where the fetched tools go: next to the AppImage on Linux (package_dir is the .AppImage's folder), and in the game folder on
 /// macOS, because the launcher runs from inside a bundle that must not be written to (a signature covers it, and
 /// /Applications may be owned by another account).
 pub fn tools_dir_for(game_dir: &Path) -> PathBuf {
     if cfg!(target_os = "macos") {
         game_dir.join("tools")
     } else {
-        crate::paths::exe_dir().join("tools")
+        crate::paths::package_dir().join("tools")
     }
 }
 

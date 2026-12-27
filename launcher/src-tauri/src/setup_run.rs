@@ -60,7 +60,7 @@ pub fn run(dir: &Path, cfg: &Config, gentle: bool, cancel: &AtomicBool, emit: &m
         }
         let report_dump = dump::scan(&cfg.dump_dir);
         let chosen = report_dump.chosen.ok_or_else(|| format!("Choose usable game files first. {}", report_dump.errors.join(" ")).trim_end().to_string())?;
-        let tools = paths::exe_dir().join("tools");
+        let tools = paths::package_dir().join("tools");
         let options = cfg.build_options_for(dir);
         let package_b = gamebuild::is_package_b(&tools);
 

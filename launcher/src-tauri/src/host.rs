@@ -286,7 +286,7 @@ fn translate_dumped(game_dir: &Path, cancel: &AtomicBool, gentle: bool, log: Opt
         .map(PathBuf::from)
         .or_else(|| {
             // the game folder's tools/, then the launcher's own (the package ships tools/harness)
-            [game_dir.join("tools"), crate::paths::exe_dir().join("tools")]
+            [game_dir.join("tools"), crate::paths::package_dir().join("tools")]
                 .into_iter()
                 .flat_map(|t| [t.join("harness").join("spirv_harness.dll"), t.join("spirv_harness.dll")])
                 .find(|p| p.is_file())
@@ -405,14 +405,14 @@ pub fn native_setup_tools(game_dir: &Path) -> Result<SetupTools, String> {
     // The game folder's tools/ first (a tree that keeps them there), then the launcher's own (the package ships them in
     // Contents/MacOS/tools), then upward from the exe (a development checkout).
     let local = |rel: &str| {
-        [game_dir.join("tools").join(rel), crate::paths::exe_dir().join("tools").join(rel)].into_iter().find(|p| p.exists())
+        [game_dir.join("tools").join(rel), crate::paths::package_dir().join("tools").join(rel)].into_iter().find(|p| p.exists())
     };
     let python = std::env::var_os("PKP_SETUP_PYTHON")
         .map(PathBuf::from)
         .or_else(|| {
             // the Python prepare_tools fetched: into the game folder on macOS (the bundle is read only), next to the
             // AppImage on Linux. The bundle's copy is checked second, for a package that still carries one.
-            [crate::host::tools_dir_for(game_dir), crate::paths::exe_dir().join("tools")]
+            [crate::host::tools_dir_for(game_dir), crate::paths::package_dir().join("tools")]
                 .into_iter()
                 .map(|t| python(&t))
                 .find(|p| p.is_file())
@@ -450,7 +450,7 @@ pub fn native_set_up_install(
     cancel: &std::sync::atomic::AtomicBool,
     progress: &mut dyn FnMut(&str, u64, u64, &str),
 ) -> Result<usize, String> {
-    let tools_dir = crate::paths::exe_dir().join("tools");
+    let tools_dir = crate::paths::package_dir().join("tools");
     let writable = tools_dir_for(dir);
     if crate::gamebuild::is_package_b(&tools_dir) {
         // Linux and macOS fetch their native tools once (Python with lz4 and capstone; macOS compiles with Apple clang)
@@ -838,7 +838,7 @@ pub fn sync_runtime_files(src: &Path, game_dir: &Path) -> Result<(), String> {
 #[cfg(target_os = "macos")]
 pub fn sync_macos_runtime(game_dir: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
-    let sdk = crate::paths::exe_dir().join("tools").join("build").join("sdk");
+    let sdk = crate::paths::package_dir().join("tools").join("build").join("sdk");
     for name in [runtime_lib_name(), runtime_twin_name(), "libvulkan.1.dylib"] {   // the twin is skipped below when the package has none
         let src = sdk.join(name);
         let dst = game_dir.join(name);

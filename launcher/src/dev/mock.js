@@ -849,6 +849,9 @@ function handle(cmd, args) {
       return;
     case 'list_builds': return structuredClone(MOCK_BUILDS.filter((b) => (args.channel === 'experimental') === !!b.prerelease));
     case 'set_notify_texts': return null;
+    case 'set_report_texts': return null;
+    case 'report_ready': return true;
+    case 'send_report': return { state: 'sent', number: 123 };
     case 'install_version': {
       const b = MOCK_BUILDS.find((x) => x.tag === args.tag);
       if (!b) throw 'That build cannot be installed on this system.';

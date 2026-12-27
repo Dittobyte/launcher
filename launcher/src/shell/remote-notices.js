@@ -8,6 +8,7 @@ import { saveLogs } from '../log-bundle.js';
 import { render } from '../markdown.js';
 import { parseNotices, placesOf, visibleNotices } from '../remote-notices-model.js';
 import { DISCORD_URL, REPORT_URL } from '../launcher-settings-model.js';
+import { openLinkOrReport } from '../report-dialog.js';
 import { store } from '../store.js';
 import { button, errText, esc, icon, iconButton, patchHtml, toast } from '../ui/index.js';
 
@@ -69,7 +70,7 @@ export function startRemoteNotices(onChange, pages, more = {}) {
 /** What the buttons of a notice do (BUTTONS in remote-notices-model.js); any other one is a link. */
 const ACTIONS = {
   logs: { label: () => t('Save logs'), icon: 'file-archive', run: () => saveLogs() },
-  report: { label: () => t('Report a problem'), icon: 'external-link', run: () => openLink(REPORT_URL) },
+  report: { label: () => t('Report a problem'), icon: 'external-link', run: () => openLinkOrReport(REPORT_URL) },
   discord: { label: () => t('Join Discord'), icon: 'external-link', run: () => openLink(DISCORD_URL) },
   'classic look': { label: () => t('Use the classic look'), icon: 'image', run: () => setLook(LOOK_CLASSIC) },
   'new look': { label: () => t('Use the new look'), icon: 'image', run: () => setLook(LOOK_NEW) },

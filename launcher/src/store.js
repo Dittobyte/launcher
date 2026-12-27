@@ -4,6 +4,7 @@ import { listen } from '@tauri-apps/api/event';
 import { api } from './api.js';
 import { num, t } from './i18n.js';
 import { notifyTexts } from './notify-texts.js';
+import { reportTexts } from './report-texts.js';
 import { fromBackend } from './backend-text.js';
 import { confirm, errCode, errText, esc, icon, toast } from './ui.js';
 import { keptText, updatedLine } from './mods-model.js';
@@ -267,6 +268,7 @@ export const store = {
     await store.refresh();
     if (await reloadIfStalePage(store.state.app?.launcher_version)) return;
     api.setNotifyTexts({ texts: notifyTexts() }).catch((e) => console.warn('set_notify_texts', e));
+    api.setReportTexts({ texts: reportTexts() }).catch((e) => console.warn('set_report_texts', e));
     api.updateCheckStatus().then(applyUpdateCheck, () => {});
     api.launcherCheckStatus().then((chk) => chk && set({ launcherCheck: chk }, 'launcher-update'), () => {});
     if (store.state.app?.settings_damaged) toast(t('The launcher settings could not be read, so the launcher started with the defaults. The old file is kept as launcher.json.damaged.'), 'error');

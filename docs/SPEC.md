@@ -86,7 +86,7 @@ and returns to where the player came from.
 | Profiles, import, backups | `profile* saveSources importSave backup* openSaveDir openBackupDir` | Saves |
 | Save editor (Pokopia Editor, drawn in the page) | `editor*` | Saves > Edit save, sub-page |
 | Game settings | `readSettings writeSettings promptIconPack dlssStatus fetchDlss shaderStorage compactShaders expandShaders cancelShaderStorage` | Settings, with one search over all |
-| Repair, logs, folders | `repair* saveLogBundle openSetupLog openGameDir` | Settings > Files; sub-page **Repair** |
+| Repair, logs, folders | `repair* reportReady sendReport saveLogBundle openSetupLog openGameDir` | Settings > Files; sub-page **Repair** |
 | Online account | `cloud*` | Launcher settings > Account; a notice on Recompia's Overview |
 | Steam | `steam* applyBranding` | Launcher settings > Steam |
 | Zonith | `zonith*` | Zonith's Overview and Settings |
@@ -110,7 +110,7 @@ clearer. What stays fixed: players' saves and files are never put at risk, data 
 New functions, in this order of worth:
 
 1. **Get going again.** After a crash or a failed start, Overview offers the next sensible step first (start again, without mods, with safe graphics, the version before),
-   not only a report. A second crash in a row moves to the next step. "Report this problem" makes the log bundle and opens the right issue form.
+   not only a report. A second crash in a row moves to the next step. "Report this problem" asks for one line and sends it with the logs (`report.rs`, `services/report-intake`); a build without the report values makes the log bundle and opens the right issue form.
 2. **A setup that stands still says so.** When a setup step reports nothing for much longer than it should, the page says it seems stuck, since when, and offers to start that step again. Finished work is kept.
 3. **Start when it's ready.** Update, setup and shader work offer "Play when it's done". An available update offers "Update and play" as one press.
 4. **Co-op invites.** One button copies an invite: one text with everything a friend needs. Pasting it in Join a world fills the form. A bare Server ID still works.

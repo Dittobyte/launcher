@@ -5,6 +5,7 @@ import { store } from '../store.js';
 import { getGames } from '../games/index.js';
 import { LOOKS } from '../games.js';
 import { saveLogs } from '../log-bundle.js';
+import { openLinkOrReport } from '../report-dialog.js';
 import { BUG_CHOOSE_URL, DISCORD_URL, LAUNCHER_SOURCE_URL, PRIVACY_URL, pictureCredits } from '../launcher-settings-model.js';
 import { button, errText, esc, metaJoin, patchHtml, row, toast } from '../ui/index.js';
 
@@ -123,7 +124,7 @@ export function mountAbout(host, ctx) {
         api.openLicensesDir().catch((err) => toast(errText(err), 'error'));
         return;
       case 'open-url':
-        if (btn.dataset.url) api.openLink({ url: btn.dataset.url }).catch((err) => toast(errText(err), 'error'));
+        if (btn.dataset.url) openLinkOrReport(btn.dataset.url);
         return;
     }
   };

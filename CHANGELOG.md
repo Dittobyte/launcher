@@ -2,6 +2,12 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.0
+
+- **Report a bug** now sends the report for you. Write one line and press **Send**: the logs go along by themselves, no GitHub account is needed, and you get a report number. It is the same window after a crash, in the menu and under About. Without a connection the report is sent later. Nothing is ever sent unless you press **Send**.
+- With a Recompia version that supports it, press **F1** while playing to report a bug without leaving the game.
+- **Save logs for a bug report** now includes the co-op logs of this PC. Other players' names and ids, and the name of the world, are taken out.
+
 ## 1.2.3
 
 - **Save Editor:** updated to [Pokopia Editor 1.16.0](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.16.0).

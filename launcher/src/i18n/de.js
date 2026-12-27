@@ -2002,4 +2002,13 @@ export default {
   "Test {name} on {tag}?": "{name} in Version {tag} testen?",
   "Return {name} to Stable?": "Für {name} zurück zu Stabil wechseln?",
   "The launcher will restart. Your other games will keep their current channels.": "Der Launcher wird neu gestartet. Deine anderen Spiele behalten ihre bisherigen Kanäle.",
+  'This sends your line, the logs, the game settings and facts about this PC (system, graphics card) to the developers. Names, room codes and IP addresses are taken out first.': 'Das sendet deinen Text, die Protokolle, die Spieleinstellungen und Angaben zu diesem PC (System, Grafikkarte) an die Entwickler. Namen, Raumcodes und IP-Adressen werden vorher entfernt.',
+  'What went wrong?': 'Was ist schiefgelaufen?',
+  'Sending the report...': 'Bericht wird gesendet...',
+  'Report {number} was sent. Thank you.': 'Bericht {number} wurde gesendet. Danke.',
+  'There is no connection right now. The report is sent later.': 'Gerade gibt es keine Verbindung. Der Bericht wird später gesendet.',
+  'Add a picture of the game': 'Ein Bild des Spiels anhängen',
+  'The report is sent when the launcher is open.': 'Der Bericht wird gesendet, wenn der Launcher geöffnet ist.',
+  'The report could not be sent. The logs are saved in {path}.': 'Der Bericht konnte nicht gesendet werden. Die Protokolle liegen in {path}.',
+  'The report could not be sent.': 'Der Bericht konnte nicht gesendet werden.',
 };

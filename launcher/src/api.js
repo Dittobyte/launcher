@@ -22,6 +22,7 @@ export const api = {
   listBuilds: (args) => invoke('list_builds', args),   // { channel, refresh }
   installUpdate: (args) => invoke('install_update', args),   // { playAfter } (optional: start play countdown after restart)
   setUpdatePlayAfter: (args) => invoke('set_update_play_after', args),   // { playAfter }
+  setReportTexts: (args) => invoke('set_report_texts', args),   // { texts: { key: translated } }: what the game's own "Report a bug" shows
   setNotifyTexts: (args) => invoke('set_notify_texts', args),   // { texts: { English: translated } }
   installVersion: (args) => invoke('install_version', args),   // { tag, channel, accepted }
   cancelUpdate: () => invoke('cancel_update'),
@@ -49,6 +50,8 @@ export const api = {
   openSaveDir: () => invoke('open_save_dir'),
   openBackupDir: () => invoke('open_backup_dir'),
   openSetupLog: () => invoke('open_setup_log'),
+  reportReady: () => invoke('report_ready'),   // whether this build sends reports by itself
+  sendReport: (args) => invoke('send_report', args),   // { text, crash }: { state: 'sent' | 'kept' | 'refused', number }
   saveLogBundle: (args) => invoke('save_log_bundle', args),   // { publicRelay }: { path }: a zip of the logs, settings and co-op save info (no secrets) for a bug report
 
   // Choosing the game files

@@ -12,6 +12,7 @@ import {
   actionErrorBannerHtml, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, entryErrorText, handleCommonWorldClick, inviteFeedbackHtml, invitePasswordOptionHtml, inviteVersionBannerHtml, readClipboardText, saveFailsBannerHtml,
 } from './world-shared.js';
 import { coopStore, lastPlayTarget } from './world-state.js';
+import { reportProblem } from '../recover.js';
 
 export function render(host, ctx) {
   const stopPoll = coopStore.acquirePoll();
@@ -335,6 +336,10 @@ export function render(host, ctx) {
   const onClick = async (e) => {
     if (handleCommonWorldClick(e.target, ctx, coopStore)) return;
 
+    if (e.target.closest('[data-world-act="report-problem"]')) {
+      reportProblem('recompia', { crash: true });
+      return;
+    }
     const retryBtn = e.target.closest('[data-world-act="join"]');
     if (retryBtn && !retryBtn.disabled) {
       const entry = findEntry(coopStore.state);

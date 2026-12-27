@@ -6,6 +6,7 @@ import { getGames, shownGames } from '../games/index.js';
 import { store } from '../store.js';
 import { BUG_CHOOSE_URL } from '../launcher-settings-model.js';
 import { saveLogs } from '../log-bundle.js';
+import { openLinkOrReport } from '../report-dialog.js';
 import { buildFindEntries, emptyStateGroups, recordRecent, searchEntries } from '../find-model.js';
 import { errText, esc, icon, metaJoin, toast } from '../ui/index.js';
 
@@ -130,7 +131,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
       }
     },
     reportProblem() {
-      api.openLink({ url: BUG_CHOOSE_URL }).catch((e) => toast(errText(e), 'error'));
+      openLinkOrReport(BUG_CHOOSE_URL);
     },
     saveLogs() {
       saveLogs();

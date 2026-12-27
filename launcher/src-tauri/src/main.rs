@@ -72,6 +72,7 @@ mod mods_update;
 mod nsp;
 mod notify;
 mod launch;
+mod launcher_log;
 mod launcher_update;
 mod nup;
 mod nx;
@@ -148,6 +149,12 @@ mod update_run;
 mod update_cmds;
 #[cfg(target_os = "linux")]
 mod web_renderer;
+#[cfg(windows)]
+mod webview2;
+#[cfg(any(windows, test))]
+mod webview2_pin;
+#[cfg(any(windows, test))]
+mod webview2_texts;
 mod window;
 mod world_album;
 mod world_server;
@@ -171,12 +178,20 @@ fn main() {
     if let Some(code) = cli::dispatch(&args) {
         std::process::exit(code);
     }
+    launcher_log::start();
     readiness::PLAY_AFTER_UPDATE.store(args.iter().any(|a| a == "--play-after"), Ordering::SeqCst);
     let updated_flag = args.iter().any(|a| a == "--updated");
     readiness::UPDATED.store(updated_flag, Ordering::SeqCst);
     readiness::LAUNCHER_UPDATED.store(args.iter().any(|a| a == update::LAUNCHER_UPDATED_ARG), Ordering::SeqCst);
     // Single GUI instance (CLI modes like --play, --set-up and --host were dispatched above and run freely beside an open window).
     let primary_guard = single_instance::acquire(env!("CARGO_PKG_VERSION"), updated_flag);
+    #[cfg(windows)]
+    {
+        if args.iter().any(|a| a == webview2::ARG) {
+            webview2::recover(primary_guard);
+        }
+        webview2::choose();
+    }
     single_instance::record_startup_binary(env!("CARGO_PKG_VERSION"));
     // --profile (Steam's per-profile shortcuts) is selected before the page loads; a refusal is shown on the page
     if let Err(why) = cli::select_window_profile(&args) {
@@ -194,7 +209,20 @@ fn main() {
         .register_uri_scheme_protocol(pictures::PROTOCOL, |_, request| pictures::respond(&request))
         .setup(move |app| {
             themes::init_default();
-            let window = page_fresh::create_main_window(app)?;
+            let window = page_fresh::create_main_window(app);
+            #[cfg(windows)]
+            let window = match window {
+                Ok(window) => {
+                    webview2::works();
+                    window
+                }
+                Err(e) => {
+                    drop(primary_guard); // the start that follows needs the lock
+                    webview2::window_failed(&e.to_string())
+                }
+            };
+            #[cfg(not(windows))]
+            let window = window?;
             window::init(app.handle());
             // a failed screen query only means the window keeps its default size: it must never stop the launcher from starting
             let _ = window::fit_window(&window, load_config(app.handle()).window);

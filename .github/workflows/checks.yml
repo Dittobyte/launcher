@@ -30,9 +30,9 @@ jobs:
       - run: npm run build
       - run: npm run check-api
       - run: node scripts/check-i18n.mjs
-      - name: Save editor update script
+      - name: Save editor and WebView2 update scripts
         working-directory: .github/scripts
-        run: python3 test_editor_update.py
+        run: python3 test_editor_update.py && python3 test_webview2_pin.py
       - name: Page tests
         run: |
           bad=0

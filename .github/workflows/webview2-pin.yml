@@ -1,0 +1,33 @@
+# Keeps launcher/webview2.json current: the WebView2 package a Windows launcher downloads for itself when Windows' own does not work.
+# Launchers read the file from main, so a new pin needs no release.
+name: WebView2 pin
+
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webview2-pin
+  cancel-in-progress: false
+
+jobs:
+  renew:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write     # the commit with the new pin
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/webview2_pin.py
+      - name: Commit
+        run: |
+          git diff --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "WebView2 pin: $(python3 -c 'import json; print(json.load(open("launcher/webview2.json"))["version"])')" launcher/webview2.json
+          git push origin HEAD:main

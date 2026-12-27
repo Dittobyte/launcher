@@ -1,29 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! "Save logs for a bug report": one zip a player attaches to a public issue. What goes in (every file optional, a missing one is skipped):
+//! "Save logs for a bug report": one zip a player attaches to a public issue; "Report a bug" (report.rs) sends the same files, cut to
+//! size. What goes in (every file optional, a missing one is skipped):
 //!
 //!   logs/pkp.log, logs/pkp.log.prev..4    the game's logs of the last five launches, newest first (the last 8 MiB of each)
-//!   logs/pkp_crash.txt, _freeze, _fatal   the game's crash, freeze and fatal reports
+//!   logs/pkp_crash.txt, _freeze, _fatal   the game's crash, freeze and fatal reports, and those of the co-op programs (recompia-world_*,
+//!                                         recompia-server_*)
 //!   logs/pkp_stderr.txt                   Linux and macOS: the game's stderr of the last launch (game_stderr.rs)
 //!   logs/setup.log                        the launcher's setup log
 //!   logs/launcher.log, launcher.log.prev  the launcher's own log (launcher_log.rs)
-//!   flight/*.cofr                         the newest co-op flight recordings (logbundle_flight.rs picks them), binary and as they are
+//!   logs/coop-client.log, -2.log, .prev   the co-op game's logs, one per profile that played
+//!   logs/coop-server.log                  the server's log, when this PC hosted a world in the last days
 //!   settings/pkp.ini                      the game's settings, private values blanked (SECRET_KEYS, commented-out lines too)
-//!   coop-saves.json                       per co-op save: a hash of its group id, its name, the players as Player 1..4 with their slots,
-//!                                         the host choice, and whether it plays on the public relay, a custom relay, or without one
 //!   system.txt                            launcher version, OS, CPU, RAM, GPUs
 //!
 //! Never in it: save data, launcher.json (the online salt), profiles.json and the profiles' folders (profiles/<id>/: names, uids and
-//! the players' launcher values), coop.json. The logs, the ini, system.txt and the save names
-//! in coop-saves.json are also passed through `redact`, with what this PC knows to be private (`Private::of`): co-op room codes, account and player uids (and the account folder names made
-//! from them), profile ids (the start of their uid), group ids (as the same hash coop-saves.json shows), the home folder (as `~`), the OS user name and the players' names
-//! (whole words), plus anything shaped like a room code, a `PKCOOP1.` invite or an IPv4 or IPv6 address. The flight recordings are not
-//! passed through it (binary): the game stores the messages that carry names, member keys or save bytes as type and size only
-//! (nxrt/coop_flight.h redact_types), so what is left is ids, hashes and state bytes.
+//! the players' launcher values), the co-op server's player files, and logs of other players' PCs. Everything is passed through `redact`,
+//! with what this PC knows to be private (`Private::of`): account and player uids (and the account folder names made from them), profile
+//! ids (the start of their uid), the home folder (as `~`), the OS user name and the players' names (whole words), plus anything shaped
+//! like a room code, a `PKCOOP1.` invite or an IPv4 or IPv6 address; then through logbundle_people.rs for what the co-op logs say about
+//! other players and the world.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
+use crate::logbundle_people::People;
 use crate::zipout::ZipOut;
 use crate::{profiles, saveimport};
 
@@ -42,10 +44,13 @@ const SECRET_KEYS: [&str; 12] =
 const MIN_WORD: usize = 3;
 /// What the launcher opens from the game folder as reports (play.rs REPORT_FILES), plus the logs of the four launches before
 /// (the game keeps five: nxrt log.h `LogOptions::keep_launches`).
-const LOGS: [&str; 9] = [
+const LOGS: [&str; 15] = [
     "pkp.log", "pkp.log.prev", "pkp.log.prev2", "pkp.log.prev3", "pkp.log.prev4", "pkp_crash.txt", "pkp_freeze.txt", "pkp_fatal.txt",
-    crate::game_stderr::FILE,
+    crate::game_stderr::FILE, "recompia-world_crash.txt", "recompia-world_freeze.txt", "recompia-world_fatal.txt",
+    "recompia-server_crash.txt", "recompia-server_freeze.txt", "recompia-server_fatal.txt",
 ];
+/// A server log older than this is from a world this PC no longer hosts.
+const SERVER_LOG_AGE: Duration = Duration::from_secs(7 * 24 * 3600);
 
 /// What a bundle must not give away. `Private::of` gathers it from this PC; tests make their own.
 #[derive(Default)]
@@ -98,7 +103,7 @@ impl Private {
 
 /// System user names every machine of a kind shares (SteamOS, Proton's prefix, Linux): nobody's name, and words the logs need
 /// ("Steam Deck", the Proton prefix path).
-const GENERIC_USERS: [&str; 5] = ["deck", "steamuser", "root", "user", "admin"];
+pub const GENERIC_USERS: [&str; 5] = ["deck", "steamuser", "root", "user", "admin"];
 
 fn user_word(p: &mut Private, name: &str) {
     if !GENERIC_USERS.iter().any(|g| g.eq_ignore_ascii_case(name)) {
@@ -219,7 +224,7 @@ fn clean_ipv6(run: &str, out: &mut String) {
 }
 
 /// Each run of `text` whose characters pass `keep` given to `f`; the characters between runs are kept.
-fn by_runs(text: &str, keep: impl Fn(char) -> bool, mut f: impl FnMut(&str, &mut String)) -> String {
+pub fn by_runs(text: &str, keep: impl Fn(char) -> bool, mut f: impl FnMut(&str, &mut String)) -> String {
     let mut out = String::with_capacity(text.len());
     let mut start = None;
     for (i, c) in text.char_indices() {
@@ -283,33 +288,84 @@ pub fn redact_ini(text: &str) -> String {
     out
 }
 
-/// "public" when `relay` is the launcher's public relay (`public_relay`, the address the page uses), else "custom".
-/// The finished zip. `system` is the text of system.txt. Fails only when nothing at all could be gathered.
-/// `launcher`: the folder with the launcher's own log.
-pub fn build(game_dir: &Path, launcher: Option<&Path>, system: &str) -> Result<Vec<u8>, String> {
+fn modified(path: &Path) -> Option<SystemTime> {
+    std::fs::metadata(path).and_then(|m| m.modified()).ok()
+}
+
+/// The co-op logs below `coop` (the folder with the players' `world-client-save*` folders and `world-servers`): name in the bundle, file.
+/// Newest first, numbered, because the folder names hold profile ids and world names.
+fn coop_logs(coop: &Path) -> Vec<(String, PathBuf)> {
+    let dirs = |at: &Path, prefix: &str, file: &str| {
+        let list = std::fs::read_dir(at).into_iter().flatten().flatten();
+        let mut found: Vec<(SystemTime, PathBuf)> = list
+            .filter(|e| e.file_name().to_string_lossy().starts_with(prefix))
+            .filter_map(|e| {
+                let log = e.path().join(file);
+                Some((modified(&log)?, log))
+            })
+            .collect();
+        found.sort_by_key(|(t, _)| std::cmp::Reverse(*t));
+        found
+    };
+    let mut out = Vec::new();
+    for (i, (_, log)) in dirs(coop, "world-client-save", "client.log").into_iter().take(4).enumerate() {
+        let n = if i == 0 { String::new() } else { format!("-{}", i + 1) };
+        out.push((format!("logs/coop-client{n}.log"), log.clone()));
+        out.push((format!("logs/coop-client{n}.log.prev"), log.with_file_name("client.log.prev")));
+    }
+    let server = dirs(&coop.join("world-servers"), "", "world-server/server.log").into_iter().next();
+    if let Some((_, log)) = server.filter(|(t, _)| t.elapsed().unwrap_or_default() < SERVER_LOG_AGE) {
+        out.push(("logs/coop-server.log".into(), log));
+    }
+    out
+}
+
+/// One file of a bundle, ready to be shown to others.
+pub struct Item {
+    pub name: String,
+    pub text: String,
+    pub modified: Option<SystemTime>,
+}
+
+/// Every file there is but system.txt, made fit for others. `launcher`: the folder with the launcher's own log. `coop`: see `coop_logs`.
+pub fn collect(game_dir: &Path, launcher: Option<&Path>, coop: Option<&Path>) -> (Vec<Item>, People) {
     let private = Private::of(game_dir);
-    let mut zip = ZipOut::new();
-    let mut count = 0;
-    for name in LOGS.iter().copied().chain(std::iter::once(crate::setuplog::FILE)) {
-        if let Some(text) = tail_of(&game_dir.join(name)) {
-            zip.add(&format!("logs/{}", name), redact(&text, &private).as_bytes())?;
-            count += 1;
-        }
+    let mut files: Vec<(String, PathBuf)> =
+        LOGS.iter().copied().chain([crate::setuplog::FILE]).map(|n| (format!("logs/{n}"), game_dir.join(n))).collect();
+    if let Some(dir) = launcher {
+        files.extend([crate::launcher_log::FILE, crate::launcher_log::PREV].map(|n| (format!("logs/{n}"), dir.join(n))));
     }
-    for name in [crate::launcher_log::FILE, crate::launcher_log::PREV] {
-        if let Some(text) = launcher.and_then(|dir| tail_of(&dir.join(name))) {
-            zip.add(&format!("logs/{}", name), redact(&text, &private).as_bytes())?;
-            count += 1;
-        }
-    }
-    if let Some(text) = tail_of(&game_dir.join(crate::settings::PKP_INI)) {
-        zip.add("settings/pkp.ini", redact(&redact_ini(&text), &private).as_bytes())?;
-        count += 1;
-    }
-    zip.add("system.txt", redact(system, &private).as_bytes())?;
-    if count == 0 {
+    files.extend(coop.map(coop_logs).unwrap_or_default());
+    files.push(("settings/pkp.ini".into(), game_dir.join(crate::settings::PKP_INI)));
+    let raw: Vec<(String, PathBuf, String)> = files.into_iter().filter_map(|(n, p)| tail_of(&p).map(|t| (n, p, t))).collect();
+    let people = People::of(raw.iter().map(|(_, _, t)| t.as_str()));
+    let items = raw
+        .into_iter()
+        .map(|(name, path, text)| {
+            let text = if name.starts_with("settings/") { redact_ini(&text) } else { text };
+            Item { text: people.cut(&redact(&text, &private)), modified: modified(&path), name }
+        })
+        .collect();
+    (items, people)
+}
+
+/// The folder with this install's co-op logs.
+pub fn coop_dir(game_dir: &Path) -> Option<PathBuf> {
+    crate::world_server::worlds_root(game_dir).parent().map(Path::to_path_buf)
+}
+
+/// The finished zip. `system` is the text of system.txt. Fails only when nothing at all could be gathered.
+pub fn build(game_dir: &Path, launcher: Option<&Path>, coop: Option<&Path>, system: &str) -> Result<Vec<u8>, String> {
+    let (items, people) = collect(game_dir, launcher, coop);
+    if items.is_empty() {
         return Err("There are no logs yet. Start the game once, then try again.".into());
     }
+    let mut zip = ZipOut::new();
+    for item in &items {
+        zip.add(&item.name, item.text.as_bytes())?;
+    }
+    // it may hold the player's own line (logbundle_cmds.rs), so the other players' names go out of it too
+    zip.add("system.txt", people.cut(&redact(system, &Private::of(game_dir))).as_bytes())?;
     Ok(zip.finish())
 }
 
@@ -393,7 +449,7 @@ mod tests {
         let own_logs = game.join("launcher");
         fs::create_dir_all(&own_logs).unwrap();
         fs::write(own_logs.join("launcher.log"), format!("uid {}\n", own)).unwrap();
-        let zip = build(&game, Some(&own_logs), "launcher 1.0\n").unwrap();
+        let zip = build(&game, Some(&own_logs), None, "launcher 1.0\n").unwrap();
         let files = read_all(&zip);
         let names: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(names, ["logs/pkp.log", "logs/launcher.log", "settings/pkp.ini", "system.txt"]);
@@ -428,7 +484,29 @@ mod tests {
         let t = tail_of(&game.join("pkp.log")).unwrap();
         assert!(t.starts_with("[earlier lines left out]\n0123") && t.ends_with("LAST\n") && t.len() <= MAX_FILE as usize + 64);
         let empty = temp("none");
-        assert!(build(&empty, None, "x").is_err());
+        assert!(build(&empty, None, None, "x").is_err());
         let _ = (fs::remove_dir_all(&game), fs::remove_dir_all(&empty));
+    }
+
+    #[test]
+    fn coop_logs_go_in_without_the_other_players_and_their_files() {
+        let game = temp("coop");
+        let uid = "ffeeddccbbaa99887766554433221100";
+        let (client, world) = (game.join("world-client-save-pabcdef01"), game.join("world-servers").join("Our Island").join("world-server"));
+        fs::create_dir_all(&client).unwrap();
+        fs::create_dir_all(&world).unwrap();
+        fs::write(client.join("client.log"), "terminal: slot 2 'Brock' waves\n").unwrap();
+        fs::write(world.join("server.log"), format!("server: starting 'Our Island'\nserver: Brock (UUID {uid}) joined slot 2 from 192.0.2.7:1\n")).unwrap();
+        fs::write(world.join("players.txt"), uid).unwrap();
+        let zip = build(&game, None, Some(&game), "x").unwrap();
+        let files = read_all(&zip);
+        let names: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names, ["logs/coop-client.log", "logs/coop-server.log", "system.txt"]);
+        let all: String = files.iter().map(|(_, d)| String::from_utf8_lossy(d).into_owned()).collect();
+        for secret in ["Brock", "Our Island", uid, "192.0.2.7"] {
+            assert!(!all.contains(secret), "{secret}: {all}");
+        }
+        assert!(all.contains("slot 2 '[player 1]' waves") && all.contains("[player 1] (UUID [uid 1]) joined slot 2 from [ip]:1"), "{all}");
+        let _ = fs::remove_dir_all(&game);
     }
 }

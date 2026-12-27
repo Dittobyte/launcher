@@ -55,10 +55,12 @@ mod keep_awake;
 mod lan;
 mod logbundle;
 mod logbundle_cmds;
+mod logbundle_people;
 mod machine_id;
 mod managed;
 #[cfg(test)]
 mod migration_tests;
+mod masked;
 mod modtopia_component;
 mod modtopia_ffi;
 mod mods;
@@ -112,6 +114,12 @@ mod releases;
 mod rename_migrate;
 mod repair;
 mod repair_cmds;
+mod report;
+mod report_cmds;
+mod report_config;
+mod report_game;
+mod report_outbox;
+mod report_picture;
 mod rollback;
 mod runtime_api;
 mod savebackup;
@@ -256,6 +264,9 @@ fn main() {
             let initial_game = game_dir(app.handle());
             components::init_all(&initial_game);
             components::update_all_async(app.package_info().version.to_string(), initial_game);
+            // "Report a bug" in the game, and reports an earlier start could not send
+            let handle = app.handle().clone();
+            report_game::start(move || game_dir(&handle));
             // The launcher's own update check (every 5 minutes) and the games' (every 30), from now on
             update_schedule::start(app.handle().clone());
             #[cfg(debug_assertions)]
@@ -267,6 +278,9 @@ fn main() {
             experiments::switch_experiment,
             config::world_player_limit,
             notify::set_notify_texts,
+            report_cmds::report_ready,
+            report_cmds::send_report,
+            report_cmds::set_report_texts,
             #[cfg(debug_assertions)]
             testhook::test_report,
             config::get_config,

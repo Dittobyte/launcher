@@ -679,7 +679,7 @@ export function render(host, ctx) {
         store.patch({ playError: null }, 'game');
         return;
       case 'report-problem':
-        reportProblem('recompia');
+        reportProblem('recompia', { crash: store.state.game?.crashed === true });
         break;
       case 'dismiss-update-error':
         store.patch({ updateError: null }, 'update');

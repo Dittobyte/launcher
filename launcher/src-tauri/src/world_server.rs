@@ -1659,6 +1659,7 @@ pub fn join_server(
         cmd.env_remove("NXRT_PKP_WORLD_RELAY");
         cmd.env_remove("NXRT_PKP_WORLD_SERVER_ID");
     }
+    crate::report_game::give_to(&mut cmd);
     // The game also keeps a missing shader in shader_cache/missing, which the next Play or Set up translates into the cache.
     let turn = crate::game_process::give_translator(&mut cmd, game_dir);
     let spawned = cmd.spawn();

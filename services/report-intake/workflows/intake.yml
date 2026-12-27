@@ -1,0 +1,47 @@
+# Turns the launcher's raw reports into readable issues and keeps their logs for 90 days as an artifact (../intake.py).
+# In the reports repository this file is .github/workflows/intake.yml and the script is scripts/intake.py.
+# A report's text never reaches a shell line or an expression here: only the script reads it, over the API.
+name: Report intake
+
+on:
+  issues:
+    types: [opened]
+  schedule:
+    - cron: '17 */6 * * *'   # reports whose logs came late, and runs that failed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+# one run at a time; each run takes every report that waits, so a run left out loses nothing
+concurrency:
+  group: report-intake
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    if: github.event_name != 'issues' || github.event.issue.title == 'report'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read the reports
+        run: python3 -I scripts/intake.py prepare work/logs
+      - name: Keep the logs
+        id: logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-logs
+          path: work/logs/*.zip
+          if-no-files-found: ignore
+          retention-days: 90
+      # only after the upload: this step deletes the comments that carried the logs
+      - name: Write the issues
+        env:
+          LOGS_URL: ${{ steps.logs.outputs.artifact-url }}
+        run: python3 -I scripts/intake.py finish work/logs

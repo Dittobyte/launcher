@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.0
+
+- **Save logs for a bug report** now includes the co-op logs of this PC. Other players' names and ids, and the name of the world, are taken out.
+
 ## 1.2.3
 
 - **Save Editor:** updated to [Pokopia Editor 1.16.0](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.16.0).

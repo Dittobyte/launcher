@@ -317,6 +317,7 @@ fn game_command(exe: &Path, dir: &Path, clock: Option<ClockOverride>, without_mo
     if safe_graphics {
         use_safe_graphics(&mut cmd);
     }
+    crate::report_game::give_to(&mut cmd);
     #[cfg(target_os = "linux")]
     {
         if let Some(size) = mesa_shader_cache_size(std::env::var_os(MESA_SHADER_CACHE_VAR).as_deref()) {

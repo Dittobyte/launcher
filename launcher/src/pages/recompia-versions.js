@@ -12,6 +12,7 @@ import { EXPERIMENTAL, LATEST, STABLE, channelOf, channelOptions, pickKind, pick
 import { formatDate, parseReleaseName, render as renderNote } from '../markdown.js';
 import { OVERVIEW_TAG, overviewEntry } from '../testing-log.js';
 import { REPORT_URL } from '../launcher-settings-model.js';
+import { openLinkOrReport } from '../report-dialog.js';
 import { RELEASES_PAGE_URL, updateErrorText, updateSummaryParts } from '../updates-model.js';
 import { button, errText, esc, icon, metaJoin, patchHtml, problem, progress, row, select, toast } from '../ui/index.js';
 import { askExperimental, confirmVersionInstall } from './recompia-versions-dialogs.js';
@@ -509,7 +510,7 @@ export function render(host, ctx) {
   const onClick = (e) => {
     const link = e.target.closest('[data-url]');
     if (link) {
-      api.openLink({ url: link.dataset.url }).catch((err) => toast(errText(err), 'error'));
+      openLinkOrReport(link.dataset.url);
       return;
     }
 

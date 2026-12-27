@@ -13,6 +13,7 @@ import {
   recordPlayStart,
   saveRecoveryStore,
 } from './recover-model.js';
+import { reportBug } from './report-dialog.js';
 import { errText, toast } from './ui/index.js';
 
 let data = loadRecoveryStore();
@@ -48,10 +49,19 @@ export function resetRecovery(gameId, version) {
 }
 
 /**
+ * "Report this problem": Recompia's reports are sent by the launcher when this build can (report-dialog.js); every other one goes through
+ * the game's issue form.
+ */
+export function reportProblem(gameId, { crash = false } = {}) {
+  const fallback = () => openIssueForm(gameId);
+  return gameId === 'recompia' ? reportBug({ crash, fallback }) : fallback();
+}
+
+/**
  * Makes the log bundle (Recompia, which also opens its folder) or opens the game folder (Zonith/Crest),
  * then opens that game's clean GitHub issue form URL with no personal data or paths in the address.
  */
-export async function reportProblem(gameId) {
+async function openIssueForm(gameId) {
   const url = issueUrlFor(gameId);
   if (gameId === 'recompia') {
     try {

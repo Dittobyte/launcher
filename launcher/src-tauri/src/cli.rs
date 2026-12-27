@@ -8,7 +8,7 @@ use std::sync::Arc;
 use crate::cli_progress::{self, Output};
 use crate::config::{self, Config};
 use crate::profile_cmds::PROFILE_GAME_RUNNING;
-use crate::{dump, guard, lan, mods, nsp, paths, play_run, profiles, relay, settings, setup_run, shaders, themes, unpack};
+use crate::{dump, guard, lan, mods, nsp, paths, play_run, profiles, relay, report_game, settings, setup_run, shaders, themes, unpack};
 
 /// `--host [options]`: the relay alone, no window, log lines on stdout, until Ctrl+C. Listens on 0.0.0.0:47610 by default. The options are
 /// the relay crate's (pokopia_relay::cli, shared with the standalone `pokopia-relay` server); `--no-udp`: no relay UDP (game datagrams stay
@@ -299,7 +299,11 @@ fn play(options: InstallArgs) -> Result<i32, String> {
     }
     let run = play_run::Run::new(&dir, &cfg, false, false)?;
     println!("{}", run.initial_status().message);
+    // "Report a bug" in the game, with no window open to take it
+    let game = dir.clone();
+    report_game::start(move || game.clone());
     let end = run.run(|status| println!("{}", status.message), || || {})?;
+    report_game::serve(&dir);
     println!("{}", end.message);
     Ok(end.code.unwrap_or(1))
 }

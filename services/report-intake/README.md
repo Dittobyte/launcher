@@ -33,6 +33,8 @@ Without the two build values below nothing is sent: the launcher saves the logs 
 6. **Mail.** Watch the repository for issues with care: GitHub also mails the comments that carry the logs, and deleting a comment does not
    take back a mail.
 7. **Try it.** Send one report from the finished build. The issue should be rewritten within a few minutes and have no comments left.
+8. **Changelog.** The first release that can send says so: "**Report a bug** now sends the report for you, with the logs. No GitHub account is
+   needed. In the game press **F1**. Nothing is sent unless you press **Send**."
 
 ## What the token means
 

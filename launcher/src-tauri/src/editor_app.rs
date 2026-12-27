@@ -108,7 +108,8 @@ pub fn serve_pages(p: &Package, program: &Path) -> Option<String> {
     found.then(|| format!("{}/editor.js", app.file_name().unwrap_or_default().to_string_lossy()))
 }
 
-/// The `editor-ui` protocol: `<app folder>/<file>`, a file of its `editor/web/`.
+/// The `editor-ui` protocol: `<app folder>/<file>`, a file of its `editor/web/`, or `<app folder>/icons/<file>`, one of the pictures
+/// the editor made from the player's game files.
 pub fn respond(request: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
     let app = PAGES.lock().unwrap_or_else(|e| e.into_inner()).clone();
     respond_from(app.as_deref(), request)
@@ -118,7 +119,9 @@ fn respond_from(app: Option<&Path>, request: &tauri::http::Request<Vec<u8>>) -> 
     let path = crate::local_files::percent_decode(request.uri().path());
     let file = app.and_then(|app| {
         let (folder, file) = path.trim_start_matches('/').split_once('/')?;
-        (app.file_name()? == folder).then(|| (app.join("editor").join(WEB), file))
+        let editor = app.join("editor");
+        let root = if file.starts_with("icons/") { editor.join("lib").join("data") } else { editor.join(WEB) };
+        (app.file_name()? == folder).then_some((root, file))
     });
     match file {
         Some((root, file)) => crate::local_files::respond_file(&root, file),
@@ -227,6 +230,10 @@ mod tests {
         fs::create_dir_all(&web).unwrap();
         fs::write(web.join("editor.js"), "export const a = 1;").unwrap();
         fs::write(app.join("editor").join("secret.txt"), "x").unwrap();
+        let icons = app.join("editor").join("lib").join("data").join("icons");
+        fs::create_dir_all(&icons).unwrap();
+        fs::write(icons.join("a.png"), "x").unwrap();
+        fs::write(icons.join("../item.txt"), "x").unwrap();
         let program = app.join("editor").join(PROGRAM);
         let p = package(&install, &root).unwrap();
         assert_eq!(serve_pages(&p, &program), None, "an editor that says nothing of pages sends pictures");
@@ -239,7 +246,8 @@ mod tests {
         };
         let ok = get("app-v2-aa/editor.js");
         assert_eq!((ok.status().as_u16(), ok.headers()["Content-Type"].to_str().unwrap()), (200, "text/javascript; charset=utf-8"));
-        for path in ["app-v1-aa/editor.js", "editor.js", "app-v2-aa/", "app-v2-aa/../secret.txt", "app-v2-aa/%2e%2e/secret.txt", "app-v2-aa/none.js"] {
+        assert_eq!(get("app-v2-aa/icons/a.png").headers()["Content-Type"], "image/png");
+        for path in ["app-v2-aa/icons/../item.txt", "app-v2-aa/item.txt", "app-v1-aa/editor.js", "editor.js", "app-v2-aa/", "app-v2-aa/../secret.txt", "app-v2-aa/%2e%2e/secret.txt", "app-v2-aa/none.js"] {
             assert_eq!(get(path).status().as_u16(), 404, "{path}");
         }
         let _ = fs::remove_dir_all(&root);

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Builds the launcher's save editor: Pokopia Editor (github.com/cycalo/Pokopia-Editor, GPL-3.0) at the release in PIN, with host/ as
-its program (host/main.py). Runs on the platform it builds for (.github/workflows/release.yml).
+its program (host/main.py). A release with pages of its own (launcher/backend and launcher/web in its source) is packed with those
+instead, without Qt. Runs on the platform it builds for (.github/workflows/release.yml).
 
     python build.py OUT_DIR [--source CLONE]       needs git and the packages in requirements.txt
 
@@ -41,6 +42,7 @@ ICONS = {'items', 'reactions', 'skills', 'villagers', 'wardrobe'}
 TOOLS = ('extract_names', 'extract_catalog_tables', 'extract_quest_table', 'extract_wardrobe_icons', 'extract_language_names',
          'extract_icons', 'extract_item_tags', 'rom_tables')
 # not packed on Linux: what a graphics driver shares with the program
+PAGES = 1    # the kind of pages the launcher shows (src-tauri/src/editor_app.rs, UI)
 SYSTEMS = ('libstdc++', 'libgcc_s', 'libX11', 'libX11-xcb', 'libxcb-*', 'libXext', 'libXfixes', 'libgbm', 'libdrm', 'libexpat')
 
 
@@ -102,11 +104,17 @@ def pictures(icons):
     return out
 
 
+def has_pages(src):
+    return os.path.isfile(f'{src}/launcher/backend/main.py') and os.path.isfile(f'{src}/launcher/web/editor.js')
+
+
 def resources(src, into):
     data, new = f'{src}/data', f'{into}/data'
     os.makedirs(new)     # where every module of the editor looks for its data
     icon = f'{HERE}/../src-tauri/icons'
     for f in sorted(os.listdir(data)):
+        if f in ('shaders', 'fonts') and has_pages(src):
+            continue        # its pages have their own, and the launcher's font
         if f in KEEP or KEEP_PATTERN.fullmatch(f):
             (shutil.copytree if os.path.isdir(f'{data}/{f}') else shutil.copy)(f'{data}/{f}', f'{new}/{f}')
         elif f in SHORT:
@@ -147,7 +155,10 @@ def resources(src, into):
         text = open(f'{src}/tools/extract_icons.py', encoding='utf-8').read()
         if gone := [m for m in missing if not re.search(rf'\b{m}\b', text)]:
             fail(f'tools/extract_icons.py has no {gone} any more: host/gamedata.py needs them')
-    shutil.copytree(f'{src}/mods', f'{into}/mods')
+    if has_pages(src):
+        shutil.copytree(f'{src}/launcher/web', f'{into}/../web')
+    else:
+        shutil.copytree(f'{src}/mods', f'{into}/mods')
     for f in ('LICENSE', 'CREDITS.md'):
         shutil.copy(f'{src}/{f}', into)
 
@@ -165,20 +176,30 @@ def modules(src):
                 used |= {a.name for a in n.names}
             elif isinstance(n, ast.ImportFrom) and n.module:
                 used.add(n.module)
-    return own + sorted(u for u in used if u.split('.')[0] not in tools)
+    used = sorted(u for u in used if u.split('.')[0] not in tools)
+    return used if has_pages(src) else own + used      # its program names what it needs itself
 
 
 def program(src, work):
     args = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--onedir', '--console', '--name', 'editor', '--contents-directory', 'lib',
-            '--distpath', f'{work}/dist', '--workpath', f'{work}/build', '--specpath', work, '--paths', src, '--paths', f'{HERE}/host',
-            '--hidden-import', 'PySide6.QtTest', '--hidden-import', 'gamedata', '--hidden-import', 'stage', '--hidden-import', 'rhi_widget', '--hidden-import', 'wire']
+            '--distpath', f'{work}/dist', '--workpath', f'{work}/build', '--specpath', work, '--paths', src]
+    if has_pages(src):
+        # host/ comes last: of it only gamedata.py is wanted, and the two have a wire.py each
+        main = f'{src}/launcher/backend/main.py'
+        args += ['--paths', f'{src}/launcher/backend', '--paths', f'{HERE}/host', '--hidden-import', 'gamedata',
+                 '--exclude-module', 'PySide6', '--exclude-module', 'shiboken6']
+    else:
+        main = f'{HERE}/host/main.py'
+        args += ['--paths', f'{HERE}/host']
+        for m in ('PySide6.QtTest', 'gamedata', 'stage', 'rhi_widget', 'wire'):
+            args += ['--hidden-import', m]
     if sys.platform == 'win32':
         args += ['--icon', f'{HERE}/../src-tauri/icons/icon.ico']
     for m in modules(src):
         args += ['--hidden-import', m]
     for m in ('tkinter', 'unittest', 'pydoc', 'test', 'numpy', 'PySide6.QtQml', 'PySide6.QtQuick'):
         args += ['--exclude-module', m]
-    run(*args, f'{HERE}/host/main.py')
+    run(*args, main)
     app = f'{work}/dist/editor'
     # The player's graphics driver is newer than the system this is built on and loads into the same program: it must find its own
     # libraries, not older ones from here.
@@ -188,11 +209,11 @@ def program(src, work):
     return app
 
 
-def licences(into):
+def licences(into, qt):
     """The licence texts of what PyInstaller packed, from the installed packages."""
     from importlib import metadata
     os.makedirs(into)
-    for dist in ('PySide6-Essentials', 'shiboken6', 'pillow', 'pyinstaller'):
+    for dist in (('PySide6-Essentials', 'shiboken6') if qt else ()) + ('pillow', 'pyinstaller'):
         d, found = metadata.distribution(dist), 0
         for f in d.files or ():
             if re.search(r'(^|/)(LICENSE|LICENCE|COPYING)[^/]*$', str(f), re.I) and os.path.isfile(f.locate()):
@@ -203,12 +224,12 @@ def licences(into):
         if os.path.isfile(p):
             shutil.copy(p, f'{into}/Python-LICENSE.txt')
             break
-    for name in ('LGPL-3.0', 'GPL-3.0'):
+    for name in ('LGPL-3.0', 'GPL-3.0') if qt else ():
         text = next(f for f in (f'{HERE}/../licenses/LICENSE.AppImage-libraries.{name}.txt', f'{HERE}/../../LICENSE') if os.path.isfile(f))
         shutil.copy(text, f'{into}/Qt-{name}.txt')
-    write(f'{into}/SOURCES.txt', 'Pokopia Editor and its host: Pokopia-Editor-source-<release>.tar.gz on the launcher\'s release page.\n'
+    write(f'{into}/SOURCES.txt', 'Pokopia Editor and its host: Pokopia-Editor-source-<release>.tar.gz on the launcher\'s release page.\n' + (
           'Qt and PySide6 (LGPL-3.0), unchanged: https://download.qt.io/official_releases/QtForPython/\n'
-          'The Qt libraries are the separate files in lib/PySide6 and can be replaced by other builds of the same version.\n')
+          'The Qt libraries are the separate files in lib/PySide6 and can be replaced by other builds of the same version.\n' if qt else ''))
 
 
 def without_game_content(folder, names):
@@ -238,8 +259,9 @@ def main():
         src = source(a.source and os.path.abspath(a.source), tag, commit, f'{work}/src')
         app = program(src, work)
         resources(src, f'{app}/lib')
-        licences(f'{app}/licenses')
+        licences(f'{app}/licenses', not has_pages(src))
         run(f'{app}/editor', '--check', timeout=120)
+        pages = has_pages(src)
         pack(f'{a.out}/editor.tar.gz', app, 'editor')
         s = f'{work}/source'
         shutil.copytree(src, f'{s}/Pokopia-Editor', ignore=without_game_content)
@@ -247,7 +269,7 @@ def main():
         pack(f'{a.out}/source.tar.gz', s, f'save-editor-source-{tag}')
     with open(f'{a.out}/editor.tar.gz', 'rb') as f:
         build = hashlib.file_digest(f, 'sha256').hexdigest()[:12]     # the launcher unpacks another build into another folder
-    write(f'{a.out}/editor.json', json.dumps({'tag': tag, 'build': build}) + '\n')
+    write(f'{a.out}/editor.json', json.dumps({'tag': tag, 'build': build, **({'ui': PAGES} if pages else {})}) + '\n')
 
 
 if __name__ == '__main__':

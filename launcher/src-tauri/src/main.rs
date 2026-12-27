@@ -207,6 +207,8 @@ fn main() {
         // the themes (themes.rs): their pictures, read only, from the player's themes folder or the community packs' folder
         .register_uri_scheme_protocol(themes::PROTOCOL, |_, request| themes::respond(&request))
         .register_uri_scheme_protocol(griddb::PROTOCOL, |_, request| griddb::respond(&request))
+        // the save editor's own pages, read only, from the unpacked editor that is open
+        .register_uri_scheme_protocol(editor_app::PROTOCOL, |_, request| editor_app::respond(&request))
         .register_uri_scheme_protocol(pictures::PROTOCOL, |_, request| pictures::respond(&request))
         .setup(move |app| {
             themes::init_default();

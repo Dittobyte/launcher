@@ -7,11 +7,15 @@
 //! `<app local data>/save-editor/` holds `app-<release>-<build>/editor/`, the unpacked program, to which it adds the names and pictures
 //! it makes from the player's game files, and `state/`, the player's editor settings and 3D models. A new package takes a new folder
 //! and the old one goes, so an unpacking that was cut off never counts as a program.
+//!
+//! An editor with pages of its own (`"ui": 1` in `editor.json`) has them in `editor/web/`. The window loads them from there, read only,
+//! through the `editor-ui` protocol, so its pages and its program are always of one version. One without is drawn as a picture.
 
 use serde::Deserialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
+use std::sync::Mutex;
 
 const ARCHIVE: &str = "editor.tar.gz";
 const RECORD: &str = "editor.json";
@@ -23,6 +27,9 @@ struct Record {
     tag: String,
     /// tells two builds of one release apart
     build: String,
+    /// the kind of pages it brings; 0: none, it sends pictures
+    #[serde(default)]
+    ui: u32,
 }
 
 /// The save editor package that came with this launcher.
@@ -31,12 +38,13 @@ pub struct Package {
     dir: PathBuf,
     pub tag: String,
     build: String,
+    ui: u32,
 }
 
 fn package_in(dir: PathBuf) -> Option<Package> {
     let r: Record = serde_json::from_str(&fs::read_to_string(dir.join(RECORD)).ok()?).ok()?;
     let plain = |s: &str| !s.is_empty() && s.len() < 60 && s.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
-    (dir.join(ARCHIVE).is_file() && plain(&r.tag) && plain(&r.build)).then_some(Package { dir, tag: r.tag, build: r.build })
+    (dir.join(ARCHIVE).is_file() && plain(&r.tag) && plain(&r.build)).then_some(Package { dir, tag: r.tag, build: r.build, ui: r.ui })
 }
 
 /// `PKP_SAVE_EDITOR` (a build of your own), else beside the launcher, then in the game folder.
@@ -79,6 +87,43 @@ pub fn program(root: &Path, p: &Package, unpacking: impl FnOnce()) -> Result<Pat
         }
     }
     Ok(program)
+}
+
+/// The protocol the window loads the editor's own pages through (http://editor-ui.localhost/ on Windows, editor-ui://localhost/ elsewhere).
+pub const PROTOCOL: &str = "editor-ui";
+/// The pages this launcher can show (src/pages/recompia-save-editor.js).
+const UI: u32 = 1;
+const WEB: &str = "web";
+
+/// The unpacked editor whose pages are served, `app-<release>-<build>`; None before one with pages was opened.
+static PAGES: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Serves the pages of the unpacked `program` of `p` from now on. Returns the path of its page module in the protocol, or None when it
+/// has none this launcher can show.
+pub fn serve_pages(p: &Package, program: &Path) -> Option<String> {
+    let app = program.parent()?.parent()?;
+    let found = p.ui == UI && program.with_file_name(WEB).join("editor.js").is_file();
+    *PAGES.lock().unwrap_or_else(|e| e.into_inner()) = found.then(|| app.to_path_buf());
+    // the version is in the address, so the window never shows pages it kept from another one
+    found.then(|| format!("{}/editor.js", app.file_name().unwrap_or_default().to_string_lossy()))
+}
+
+/// The `editor-ui` protocol: `<app folder>/<file>`, a file of its `editor/web/`.
+pub fn respond(request: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    let app = PAGES.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    respond_from(app.as_deref(), request)
+}
+
+fn respond_from(app: Option<&Path>, request: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    let path = crate::local_files::percent_decode(request.uri().path());
+    let file = app.and_then(|app| {
+        let (folder, file) = path.trim_start_matches('/').split_once('/')?;
+        (app.file_name()? == folder).then(|| (app.join("editor").join(WEB), file))
+    });
+    match file {
+        Some((root, file)) => crate::local_files::respond_file(&root, file),
+        None => crate::local_files::not_found(),
+    }
 }
 
 /// The romfs the game plays, from `[fs] romfs` (relative paths are relative to the game folder).
@@ -170,6 +215,33 @@ mod tests {
         assert!(!root.join("data/app-v1.15.0-aa").exists());
         fs::write(install.join("tools/pokohex").join(RECORD), r#"{"tag":"../x","build":"aa"}"#).unwrap();
         assert_eq!(package(&install, &root), None);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn pages_are_served_only_from_the_open_editor() {
+        let root = scratch("pages");
+        let install = launcher(&root, "aa", "one");
+        let app = root.join("app-v2-aa");
+        let web = app.join("editor").join(WEB);
+        fs::create_dir_all(&web).unwrap();
+        fs::write(web.join("editor.js"), "export const a = 1;").unwrap();
+        fs::write(app.join("editor").join("secret.txt"), "x").unwrap();
+        let program = app.join("editor").join(PROGRAM);
+        let p = package(&install, &root).unwrap();
+        assert_eq!(serve_pages(&p, &program), None, "an editor that says nothing of pages sends pictures");
+        assert_eq!(serve_pages(&Package { ui: UI + 1, ..p.clone() }, &program), None, "pages of a later kind");
+        assert_eq!(serve_pages(&Package { ui: UI, ..p }, &program).as_deref(), Some("app-v2-aa/editor.js"));
+
+        let get = |path: &str| {
+            let r = tauri::http::Request::builder().uri(format!("http://editor-ui.localhost/{path}")).body(Vec::new()).unwrap();
+            respond_from(Some(&app), &r)
+        };
+        let ok = get("app-v2-aa/editor.js");
+        assert_eq!((ok.status().as_u16(), ok.headers()["Content-Type"].to_str().unwrap()), (200, "text/javascript; charset=utf-8"));
+        for path in ["app-v1-aa/editor.js", "editor.js", "app-v2-aa/", "app-v2-aa/../secret.txt", "app-v2-aa/%2e%2e/secret.txt", "app-v2-aa/none.js"] {
+            assert_eq!(get(path).status().as_u16(), 404, "{path}");
+        }
         let _ = fs::remove_dir_all(&root);
     }
 

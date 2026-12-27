@@ -18,6 +18,8 @@ pub fn content_type(path: &Path) -> &'static str {
         Some("webp") => "image/webp",
         Some("jpg" | "jpeg") => "image/jpeg",
         Some("json") => "application/json",
+        Some("js") => "text/javascript; charset=utf-8",
+        Some("css") => "text/css; charset=utf-8",
         Some("txt") => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     }
@@ -26,14 +28,22 @@ pub fn content_type(path: &Path) -> &'static str {
 /// The answer to a protocol request for a file of `root`: the bytes, or 404. Any origin may read it (the window's own origin differs
 /// from the protocol's, and the pictures are drawn to a canvas).
 pub fn respond(root: &Path, request: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    respond_file(root, &percent_decode(request.uri().path()))
+}
+
+/// The same for a path that is decoded already.
+pub fn respond_file(root: &Path, path: &str) -> tauri::http::Response<Vec<u8>> {
     let builder = tauri::http::Response::builder().header("Access-Control-Allow-Origin", "*");
-    let path = percent_decode(request.uri().path());
-    let file = safe_path(&path).map(|p| root.join(p));
+    let file = safe_path(path).map(|p| root.join(p));
     match file.as_deref().map(|f| (f, std::fs::read(f))) {
         Some((f, Ok(bytes))) => builder.header("Content-Type", content_type(f)).body(bytes),
         _ => builder.status(404).body(Vec::new()),
     }
     .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+}
+
+pub fn not_found() -> tauri::http::Response<Vec<u8>> {
+    tauri::http::Response::builder().status(404).body(Vec::new()).unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
 }
 
 pub fn percent_decode(s: &str) -> String {

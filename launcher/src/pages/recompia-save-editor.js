@@ -1,13 +1,15 @@
 // Recompia Save Editor sub-page: the active profile's save in Pokopia Editor (GPL-3.0, github.com/cycalo/Pokopia-Editor), which runs
-// without a window and is drawn here (editor-stage.js). Rust (editor_cmds.rs) unpacks and starts it and backs the save up first. The
+// without a window. It brings its own page (`pages` message; loaded by editor-pages.js); one that does not is drawn here as a picture
+// (editor-stage.js). Rust (editor_cmds.rs) unpacks and starts it and backs the save up first. The
 // editor lives as long as this page: leaving it, or pressing Play, closes it, after a question when there are unsaved edits.
 import '../style/saves.css';
 import { Channel } from '@tauri-apps/api/core';
 import { api } from '../api.js';
 import { language, t } from '../i18n.js';
 import { store } from '../store.js';
+import { loadPages } from '../editor-pages.js';
 import { mountStage } from '../editor-stage.js';
-import { preparePercent } from '../editor-stage-model.js';
+import { preparePercent, readMessage } from '../editor-stage-model.js';
 import { isGameBusy } from '../saves-model.js';
 import { button, confirm, errText, esc, problem, progress } from '../ui/index.js';
 
@@ -18,6 +20,7 @@ export async function render(el, ctx) {
   let running = false;
   let dirty = false;
   let waitsForGame = false;
+  let pages = null;        // the editor's own page module, when it has one
 
   function stop() {
     stage?.dispose();
@@ -50,14 +53,33 @@ export async function render(el, ctx) {
   }
 
   function onMessage(m) {
-    if (m.t === 'unpack') wait(t('Unpacking the save editor. This happens once per version.'));
+    if (m.t === 'pages') pages = m.module;
+    else if (m.t === 'unpack') wait(t('Unpacking the save editor. This happens once per version.'));
     else if (m.t === 'prepare') wait(t("Making the editor's names and pictures from your game files. This happens once per version."), preparePercent(m));
     else if (m.t === 'starting') wait(t('Starting the save editor'));
-    else if (m.t === 'ready') { wait(''); stage?.focus(); }
+    else if (m.t === 'ready') { if (pages) showPages(); else { wait(''); stage?.focus(); } }
     else if (m.t === 'edited') dirty = Boolean(m.edited);
     else if (m.t === 'ended') {
       if (m.error) card({ tone: 'danger', body: t('The save editor stopped: {error}', { error: errText(m.error) }), action: t('Open the save editor') });
       else card({ body: t('The save editor is closed.'), action: t('Open the save editor') });
+    }
+  }
+
+  /** The editor's own page takes the place of its picture. */
+  async function showPages() {
+    const mine = run;
+    try {
+      const { mount } = await loadPages(pages);
+      if (gone || mine !== run) return;
+      stage?.dispose();
+      wait('');
+      stage = mount(el.querySelector('#ed-stage'));
+      stage.focus();
+    } catch (e) {
+      if (gone || mine !== run) return;
+      console.error('save editor pages', e);
+      await close();
+      card({ tone: 'danger', body: t('The save editor stopped: {error}', { error: errText(e) }), action: t('Try again') });
     }
   }
 
@@ -68,6 +90,7 @@ export async function render(el, ctx) {
       return card({ body: t('The game is running. Close it first, then edit the save.') });
     }
     waitsForGame = false;
+    pages = null;
     running = true;
     const mine = ++run;
     el.innerHTML = `<div class="ed-root"><div class="ed-stage" id="ed-stage"></div><div class="ed-wait" id="ed-wait"></div></div>`;
@@ -75,7 +98,14 @@ export async function render(el, ctx) {
     stage = view;
     wait(t('Starting the save editor'));
     const page = new Channel();
-    page.onmessage = (buffer) => { if (mine === run && stage === view) view.receive(buffer); };
+    page.onmessage = (buffer) => {
+      if (mine !== run || !stage) return;
+      if (stage !== view) {              // the editor's own page takes everything; the launcher needs only these two
+        const m = readMessage(buffer);
+        if (m?.t === 'edited' || m?.t === 'ended') return onMessage(m);
+      }
+      stage.receive(buffer);
+    };
     try {
       await api.editorOpen({ page, language });
     } catch (e) {

@@ -159,6 +159,13 @@ class Intake(unittest.TestCase):
         self.assertEqual(list(self.folder.iterdir()), [])
         self.assertEqual(sorted(p.name for p in self.folder.parent.iterdir()), ["logs", "plan.json"])
 
+    def test_a_forged_line_of_ours_stops_nothing(self):
+        for state in ('{"id": [], "signature": [1]}', '{"id": "%s", "count": "x", "signature": "%s"}' % ("0" * 32, "0" * 16), "[" * 40_000):
+            self.hub.open_issue(f"{intake.MARK} {state} -->\n", title="Crash: forged")
+        number = self.send()
+        self.run_action()
+        self.assertEqual((self.hub.issues[number]["title"], self.hub.of(number)), ("the roof is gone", []))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -293,9 +293,19 @@ def state_of(issue):
     match = re.fullmatch(re.escape(MARK) + r" (\{.*\}) -->\s*", first)
     try:
         state = json.loads(match.group(1)) if match else None
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
-    return state if isinstance(state, dict) else None
+    return state if is_state(state) else None
+
+
+def is_state(state):
+    """Anyone with the launcher's token can write such a line too: only the shapes written here are taken."""
+    if not isinstance(state, dict) or not isinstance(state.get("id"), str) or not HEX32.fullmatch(state["id"]):
+        return False
+    sign = state.get("signature")
+    if sign is not None and not (isinstance(sign, str) and re.fullmatch(r"[0-9a-f]{16}", sign)):
+        return False
+    return all(type(state.get(key, 1)) is int and 0 < state.get(key, 1) < 10**9 for key in ("count", "duplicate_of"))
 
 
 # ---- the two steps --------------------------------------------------------------------------------------------------------------
@@ -354,8 +364,13 @@ def prepare(folder, patience=PATIENCE):
     now = datetime.datetime.now(datetime.timezone.utc)
     raw = sorted((i for i in pages("issues?state=open&sort=created&direction=desc") if is_raw(i)), key=lambda i: i["number"])
     plan = []
+    until = time.monotonic() + patience  # one wait for all: many unfinished reports must not use up the run
     for issue in raw:
-        step = plan_one(issue, folder, now, patience)
+        try:
+            step = plan_one(issue, folder, now, max(0, until - time.monotonic()))
+        except Exception as error:  # one report must not stop the others
+            print(f"#{issue['number']}: not read, {type(error).__name__}")
+            continue
         if step:
             plan.append(step)
     (folder.parent / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
@@ -393,37 +408,48 @@ def finish(folder):
             have = known.get(state["signature"])
             if not have or (have["state"] != "open" and issue["state"] == "open"):
                 known[state["signature"]] = issue
+    failed = 0
     for step in plan:
-        number = step["number"]
-        if "bad" in step:
-            api("PATCH", f"issues/{number}", {"title": "Not a report", "body": "This was not one of the launcher's reports.", "state": "closed", "state_reason": "not_planned"})
-            drop(step.get("comments", []))
-            print(f"#{number}: closed, {step['bad']}")
-            continue
-        head, sign = step["head"], step["sign"]
-        twin = ids.get(head["id"])
-        have = known.get(sign["key"]) if sign else None
-        logs = "not here" if step["missing"] else f"`report-{number}.zip` in [the logs of this run]({url}), for 90 days"
-        change = {"title": title_of(head, sign), "body": issue_body(number, head, step["facts"], sign, logs, step["missing"]), "labels": ["crash" if sign else "problem"]}
-        if twin and twin != number:
-            # the launcher sent it twice because the first answer got lost
-            change |= {"state": "closed", "state_reason": "not_planned"}
-            change["body"] += f"\n\nThe same report as #{twin}."
-        elif have and have["state"] == "open":
-            line, _, rest = change["body"].partition("\n")
-            state = {"id": head["id"], "duplicate_of": have["number"]}
-            change["body"] = f"{MARK} {json.dumps(state)} -->\n{rest}\n\nThe same crash as #{have['number']}."
-            change |= {"state": "closed", "state_reason": "not_planned"}
-        elif have:
-            change["body"] += f"\n\nThis crash was reported before in #{have['number']}, which is closed."
-        written = api("PATCH", f"issues/{number}", change)
-        if have and have["state"] == "open" and written and change.get("state") == "closed" and not (twin and twin != number):
-            count_up(have, state_of(have), number)
-        elif sign and written and change.get("state") != "closed":
-            known[sign["key"]] = {"number": number, "state": "open", "body": change["body"]}
-        ids.setdefault(head["id"], number)
-        drop(step["comments"])
-        print(f"#{number}: written")
+        try:
+            write_one(step, url, known, ids)
+        except Exception as error:  # one report must not stop the others
+            failed += 1
+            print(f"#{step['number']}: not written, {type(error).__name__}")
+    if failed:
+        raise SystemExit(f"{failed} reports not written")
+
+
+def write_one(step, url, known, ids):
+    number = step["number"]
+    if "bad" in step:
+        api("PATCH", f"issues/{number}", {"title": "Not a report", "body": "This was not one of the launcher's reports.", "state": "closed", "state_reason": "not_planned"})
+        drop(step.get("comments", []))
+        print(f"#{number}: closed, {step['bad']}")
+        return
+    head, sign = step["head"], step["sign"]
+    twin = ids.get(head["id"])
+    have = known.get(sign["key"]) if sign else None
+    logs = "not here" if step["missing"] else f"`report-{number}.zip` in [the logs of this run]({url}), for 90 days"
+    change = {"title": title_of(head, sign), "body": issue_body(number, head, step["facts"], sign, logs, step["missing"]), "labels": ["crash" if sign else "problem"]}
+    if twin and twin != number:
+        # the launcher sent it twice because the first answer got lost
+        change |= {"state": "closed", "state_reason": "not_planned"}
+        change["body"] += f"\n\nThe same report as #{twin}."
+    elif have and have["state"] == "open":
+        line, _, rest = change["body"].partition("\n")
+        state = {"id": head["id"], "duplicate_of": have["number"]}
+        change["body"] = f"{MARK} {json.dumps(state)} -->\n{rest}\n\nThe same crash as #{have['number']}."
+        change |= {"state": "closed", "state_reason": "not_planned"}
+    elif have:
+        change["body"] += f"\n\nThis crash was reported before in #{have['number']}, which is closed."
+    written = api("PATCH", f"issues/{number}", change)
+    if have and have["state"] == "open" and written and change.get("state") == "closed" and not (twin and twin != number):
+        count_up(have, state_of(have), number)
+    elif sign and written and change.get("state") != "closed":
+        known[sign["key"]] = {"number": number, "state": "open", "body": change["body"]}
+    ids.setdefault(head["id"], number)
+    drop(step["comments"])
+    print(f"#{number}: written")
 
 
 def sweep():
@@ -448,8 +474,10 @@ def main():
     if step == "prepare":
         prepare(folder)
     elif step == "finish":
-        finish(folder)
-        sweep()
+        try:
+            finish(folder)
+        finally:
+            sweep()
     else:
         raise SystemExit(__doc__)
 

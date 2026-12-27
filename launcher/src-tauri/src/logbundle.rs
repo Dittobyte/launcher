@@ -328,7 +328,7 @@ pub struct Item {
 }
 
 /// Every file there is but system.txt, made fit for others. `launcher`: the folder with the launcher's own log. `coop`: see `coop_logs`.
-pub fn collect(game_dir: &Path, launcher: Option<&Path>, coop: Option<&Path>) -> Vec<Item> {
+pub fn collect(game_dir: &Path, launcher: Option<&Path>, coop: Option<&Path>) -> (Vec<Item>, People) {
     let private = Private::of(game_dir);
     let mut files: Vec<(String, PathBuf)> =
         LOGS.iter().copied().chain([crate::setuplog::FILE]).map(|n| (format!("logs/{n}"), game_dir.join(n))).collect();
@@ -339,12 +339,14 @@ pub fn collect(game_dir: &Path, launcher: Option<&Path>, coop: Option<&Path>) ->
     files.push(("settings/pkp.ini".into(), game_dir.join(crate::settings::PKP_INI)));
     let raw: Vec<(String, PathBuf, String)> = files.into_iter().filter_map(|(n, p)| tail_of(&p).map(|t| (n, p, t))).collect();
     let people = People::of(raw.iter().map(|(_, _, t)| t.as_str()));
-    raw.into_iter()
+    let items = raw
+        .into_iter()
         .map(|(name, path, text)| {
             let text = if name.starts_with("settings/") { redact_ini(&text) } else { text };
             Item { text: people.cut(&redact(&text, &private)), modified: modified(&path), name }
         })
-        .collect()
+        .collect();
+    (items, people)
 }
 
 /// The folder with this install's co-op logs.
@@ -354,7 +356,7 @@ pub fn coop_dir(game_dir: &Path) -> Option<PathBuf> {
 
 /// The finished zip. `system` is the text of system.txt. Fails only when nothing at all could be gathered.
 pub fn build(game_dir: &Path, launcher: Option<&Path>, coop: Option<&Path>, system: &str) -> Result<Vec<u8>, String> {
-    let items = collect(game_dir, launcher, coop);
+    let (items, people) = collect(game_dir, launcher, coop);
     if items.is_empty() {
         return Err("There are no logs yet. Start the game once, then try again.".into());
     }
@@ -362,7 +364,8 @@ pub fn build(game_dir: &Path, launcher: Option<&Path>, coop: Option<&Path>, syst
     for item in &items {
         zip.add(&item.name, item.text.as_bytes())?;
     }
-    zip.add("system.txt", redact(system, &Private::of(game_dir)).as_bytes())?;
+    // it may hold the player's own line (logbundle_cmds.rs), so the other players' names go out of it too
+    zip.add("system.txt", people.cut(&redact(system, &Private::of(game_dir))).as_bytes())?;
     Ok(zip.finish())
 }
 

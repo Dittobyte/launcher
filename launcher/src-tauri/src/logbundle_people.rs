@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use crate::logbundle::{by_runs, GENERIC_USERS};
 
-/// Names shorter than this are cut only where they stand in quotes: as plain words they would take ordinary words with them.
+/// Shorter names in Latin letters are cut only where they stand in quotes: as plain words they would take ordinary words with them.
 const MIN_WORD: usize = 3;
 /// What the game calls a player without a name: nobody's name, and a word the logs use.
 const NO_NAMES: [&str; 3] = ["", "Player", "?"];
@@ -73,10 +73,10 @@ impl People {
                     name(&head[head.rfind(": ").map_or(0, |i| i + 2)..]);
                 }
             }
-            for key in ["player '", "player='", "identity '", "profile's '", "nickname '", "nickname='"] {
+            for key in ["player '", "player='", "player as '", "joined as '", "chose the name '", "chosen name '", "character name '", "(was '", "identity '", "profile's '", "nickname '", "nickname='"] {
                 quoted(line, key).into_iter().for_each(&mut name);
             }
-            if line.contains("player UUID") || line.contains("identity of slot") {
+            if line.contains("UUID") || line.contains("identity of slot") {
                 quoted(line, "name '").into_iter().for_each(&mut name);
             }
             for (i, _) in line.match_indices("slot ") {
@@ -85,6 +85,12 @@ impl People {
                 if line.contains("logs: gather") {
                     rest.strip_prefix(" (").and_then(|r| r.split(')').next()).into_iter().for_each(&mut name);
                 }
+            }
+            if let Some((_, rest)) = line.split_once("server: join of ") {
+                rest.split_once(" from ").map(|(n, _)| n).into_iter().for_each(&mut name);
+            }
+            if let Some((_, rest)) = line.split_once("Link Play host ") {
+                rest.split_once(" (").and_then(|(_, r)| r.rsplit_once(", ")).map(|(n, _)| n).into_iter().for_each(&mut name);
             }
             for tail in [" left slot ", " did not come back", " from slot "] {
                 line.find(tail).and_then(|i| name_before_short_id(&line[..i])).into_iter().for_each(&mut name);
@@ -122,12 +128,18 @@ impl People {
         s = cut_after(&s, "server id '", |c| matches!(c, '\'' | '\n'), |_| true, "[server]");
         s = cut_after(&s, "starting '", |c| matches!(c, '\'' | '\n'), |_| true, "[world]");
         s = cut_after(&s, "token ", |c| !c.is_ascii_hexdigit(), |t| t.len() == 16, "[removed]");
+        s = cut_after(&s, "town name: \"", |c| matches!(c, '"' | '\n'), |_| true, "[town]");
+        // a server typed as a host name; addresses in numbers are gone already (logbundle.rs)
+        for key in ["connecting to ", "connecting via relay ", "ldn: relay ", "relay at "] {
+            s = cut_after(&s, key, char::is_whitespace, is_host, "[host]");
+        }
         for w in &self.worlds {
             s = s.replace(&format!("'{w}'"), "'[world]'");
         }
         for (name, with) in &self.names {
             s = s.replace(&format!("'{name}'"), &format!("'{with}'"));
-            if name.chars().count() >= MIN_WORD && !name.bytes().all(|b| b.is_ascii_digit()) {
+            // two letters of Chinese or Japanese are a whole name, and no ordinary word of a log
+            if (name.chars().count() >= MIN_WORD || !name.is_ascii()) && !name.bytes().all(|b| b.is_ascii_digit()) {
                 s = replace_word(&s, name, with);
             }
         }
@@ -144,6 +156,12 @@ impl People {
             }
         })
     }
+}
+
+/// `name.domain`, a port aside.
+fn is_host(value: &str) -> bool {
+    let name = value.trim_end_matches([':', '.', ',']).split(':').next().unwrap_or("");
+    name.contains('.') && name.bytes().any(|b| b.is_ascii_alphabetic()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
 }
 
 /// `hay` with what follows each `key`, up to a character `end` takes, replaced by `with` when `wanted` says so. Something already cut
@@ -210,6 +228,15 @@ mod tests {
         assert_eq!(cut("server: console kicks Brock 01234567 from slot 2 (x)"), "server: console kicks [player 1] 01234567 from slot 2 (x)");
         assert_eq!(cut("logs: gather 1 starts: asking 2 players (Ash K, D'Arc)\nD'Arc"), "logs: gather 1 starts: asking 2 players ([player 1], [player 2])\n[player 2]");
         assert_eq!(cut("actions: intent 4 talk from slot 1 'D'Arc' refused"), "actions: intent 4 talk from slot 1 '[player 1]' refused");
+    }
+
+    #[test]
+    fn short_names_new_names_host_names_and_the_town() {
+        assert_eq!(cut(&format!("server: 小明 (UUID {A}) joined slot 1\nbodies: seated for 小明 (slot 1)")), "server: [player 1] (UUID [uid 1]) joined slot 1\nbodies: seated for [player 1] (slot 1)");
+        assert_eq!(cut("title: the player chose the name 'Brock'\nrecords: Brock"), "title: the player chose the name '[player 1]'\nrecords: [player 1]");
+        assert_eq!(cut("server: join of Brock from [ip]:5 refused"), "server: join of [player 1] from [ip]:5 refused");
+        assert_eq!(cut("terminal: connecting to home.example.org:47610\nldn: relay error 3: x.y"), "terminal: connecting to [host]\nldn: relay error 3: x.y");
+        assert_eq!(cut("town name: \"Our Town\", language 1"), "town name: \"[town]\", language 1");
     }
 
     #[test]

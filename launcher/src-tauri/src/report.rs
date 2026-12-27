@@ -169,9 +169,9 @@ pub fn pack(ask: &Ask, items: &[Item], system: &str) -> Result<Packed, String> {
 /// The report of this install.
 pub fn make(ask: &Ask, game_dir: &Path) -> Result<Packed, String> {
     let private = logbundle::Private::of(game_dir);
-    let items = logbundle::collect(game_dir, crate::launcher_log::dir(), logbundle::coop_dir(game_dir).as_deref());
+    let (items, people) = logbundle::collect(game_dir, crate::launcher_log::dir(), logbundle::coop_dir(game_dir).as_deref());
     // the line is the player's own words, but what the logs must not show they must not either
-    let ask = Ask { text: logbundle::redact(&ask.text, &private), picture: ask.picture.clone(), ..*ask };
+    let ask = Ask { text: people.cut(&logbundle::redact(&ask.text, &private)), picture: ask.picture.clone(), ..*ask };
     pack(&ask, &items, &logbundle::redact(&crate::logbundle_cmds::system_text(), &private))
 }
 

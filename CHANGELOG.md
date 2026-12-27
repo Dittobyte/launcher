@@ -5,6 +5,7 @@ What players notice, newest first. A release's notes are its section here (`.git
 ## 1.2.2
 
 - **Co-op** no longer leaves out characters, items and outlines whose shaders are not prepared yet: the game prepares each one when it first appears, as in single-player. That can cause a short stutter. With two players on one PC, only the first game does this.
+- **Set up** notices when game files of another version replaced the old ones in the same folder. It used to keep the old version's shaders, which could make characters black and items invisible. If that happened to you, the launcher now asks you to finish the update: it translates only the shaders that changed. Shaders that are right are not touched.
 
 ## 1.2.1
 

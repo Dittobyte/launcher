@@ -561,6 +561,7 @@ export default {
   'Press Set up to build the game and prepare its shaders.': '「セットアップ」を押して、ゲームをビルドし、シェーダーを準備してください。',
   'This version fixes how some shaders are translated. Press Finish update: it translates only those shaders again.': 'このバージョンは一部のシェーダーの変換方法を修正します。「アップデートを完了」を押してください。該当するシェーダーだけをもう一度変換します。',
   'Your update holds only the files it changes, so the launcher now adds the missing ones from the base game. Press Finish update so their shaders are prepared too.': 'このアップデートには変更されるファイルしか含まれていないため、ランチャーは不足分をベースゲームから追加します。それらのシェーダーも準備するために、「アップデートを完了」を押してください。',
+  'Your game files changed to another version, so some shaders no longer fit. Press Finish update: it translates only the shaders that changed.': 'ゲームファイルが別のバージョンに変わったため、一部のシェーダーが合わなくなりました。「アップデートを完了」を押してください。変更されたシェーダーだけを変換します。',
   'pkp.exe was not found in {1}. Put the launcher next to pkp.exe or set the game folder in Settings.': '{1} に pkp.exe が見つかりません。ランチャーを pkp.exe の隣に置くか、設定でゲームフォルダーを指定してください。',
   'Setup is already running.': 'セットアップはすでに実行中です。',
   'Checking the setup tools...': 'セットアップツールを確認中...',

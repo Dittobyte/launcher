@@ -561,6 +561,7 @@ export default {
   'Press Set up to build the game and prepare its shaders.': '按「設定」來建置遊戲並準備其著色器。',
   'This version fixes how some shaders are translated. Press Finish update: it translates only those shaders again.': '此版本修正了部分著色器的轉換方式。請按「完成更新」：它只會重新轉換那些著色器。',
   'Your update holds only the files it changes, so the launcher now adds the missing ones from the base game. Press Finish update so their shaders are prepared too.': '你的更新只包含它所變更的檔案，因此啟動器現在會從基礎遊戲中補上缺少的檔案。請按「完成更新」，以便同時準備它們的著色器。',
+  'Your game files changed to another version, so some shaders no longer fit. Press Finish update: it translates only the shaders that changed.': '你的遊戲檔案已變為另一個版本，因此部分著色器不再適用。請按「完成更新」：它只會轉換有變更的著色器。',
   'pkp.exe was not found in {1}. Put the launcher next to pkp.exe or set the game folder in Settings.': '在 {1} 中找不到 pkp.exe。請將啟動器放在 pkp.exe 旁邊，或在設定中指定遊戲資料夾。',
   'Setup is already running.': '設定已在進行中。',
   'Checking the setup tools...': '正在檢查設定工具...',

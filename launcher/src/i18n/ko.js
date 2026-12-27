@@ -561,6 +561,7 @@ export default {
   'Press Set up to build the game and prepare its shaders.': '설정을 눌러 게임을 빌드하고 셰이더를 준비하세요.',
   'This version fixes how some shaders are translated. Press Finish update: it translates only those shaders again.': '이 버전은 일부 셰이더의 변환 방식을 수정합니다. 업데이트 마무리를 누르세요. 해당 셰이더만 다시 변환합니다.',
   'Your update holds only the files it changes, so the launcher now adds the missing ones from the base game. Press Finish update so their shaders are prepared too.': '이 업데이트에는 변경되는 파일만 들어 있으므로, 런처가 부족한 파일을 기본 게임에서 추가합니다. 그 셰이더도 준비되도록 업데이트 마무리를 누르세요.',
+  'Your game files changed to another version, so some shaders no longer fit. Press Finish update: it translates only the shaders that changed.': '게임 파일이 다른 버전으로 바뀌어 일부 셰이더가 더 이상 맞지 않습니다. 업데이트 마무리를 누르세요. 바뀐 셰이더만 변환합니다.',
   'pkp.exe was not found in {1}. Put the launcher next to pkp.exe or set the game folder in Settings.': '{1}에서 pkp.exe를 찾을 수 없습니다. 런처를 pkp.exe 옆에 두거나 설정에서 게임 폴더를 지정하세요.',
   'Setup is already running.': '설정이 이미 진행 중입니다.',
   'Checking the setup tools...': '설정 도구를 확인하는 중...',

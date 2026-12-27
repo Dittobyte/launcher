@@ -119,8 +119,10 @@ fn main() {
             last = p.message;
         }
     };
-    // as Set up does (setup_job.rs): a finished cache of this romfs is not set up again, only given the link data's shaders it lacks
-    let done = shaders::read_marker(&job.game_dir).romfs == job.romfs_key() && shaders::is_complete(&job.game_dir) && shaders::rows_missing(&job.game_dir).is_none();
+    // as Set up does (setup_job.rs): a finished cache of this romfs and game version is not set up again, only given the link data's shaders it lacks
+    let marker = shaders::read_marker(&job.game_dir);
+    let same = marker.romfs == job.romfs_key() && !shaders::game::changed(&marker, &job.main);
+    let done = same && shaders::is_complete(&job.game_dir) && shaders::rows_missing(&job.game_dir).is_none();
     let r = if done { Ok(true) } else { shaders::run(&job, &tools, &CANCEL, false, &mut report) }
         .and_then(|ok| if ok { shaders::add_linkdata(&job, &tools, &CANCEL, &mut report) } else { Ok(false) });
     match r {

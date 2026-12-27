@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Only edit the requested keys. Ceus writes its own settings on exit, so take its job claim first.
+//! Edit requested keys and clear unsupported frame modes. Ceus writes its own settings on exit, so take its job claim first.
 use crate::ceus_cmds::{claim, data_dir};
 use serde::Serialize;
 use std::{collections::BTreeMap, fs, io, path::Path};
@@ -84,7 +84,30 @@ fn field(line: &str) -> Option<(&str, &str)> {
     editable(k.trim()).then_some((k.trim(), v.trim()))
 }
 
-fn patch(text: &str, edits: Values) -> Result<String, String> {
+fn locked(key: &str) -> bool {
+    matches!(key, "fps60" | "fps60_lock" | "framegen")
+}
+
+fn enforce_frame_rate(text: &str, edits: &mut Values) {
+    for (key, value) in text.lines().filter_map(field) {
+        if locked(key) && value != "0" {
+            edits.insert(key.into(), "0".into());
+        }
+    }
+}
+
+pub(crate) fn prepare_play(dir: &Path) -> Result<(), String> {
+    let text = read_ini(dir)?;
+    let mut edits = Values::new();
+    enforce_frame_rate(&text, &mut edits);
+    if !edits.is_empty() {
+        crate::settings::write_atomic(&dir.join("ceus.ini"), &patch(&text, edits)?)?;
+    }
+    Ok(())
+}
+
+fn patch(text: &str, mut edits: Values) -> Result<String, String> {
+    enforce_frame_rate(text, &mut edits);
     let mut output = String::new();
     for line in text.split_inclusive('\n') {
         if !field(line).is_some_and(|(k, _)| edits.contains_key(k)) {
@@ -102,6 +125,10 @@ fn patch(text: &str, edits: Values) -> Result<String, String> {
         {
             return Err("Invalid Ceus setting.".into());
         }
+        if key == "gpu_prepare_shaders" && !matches!(value.as_str(), "auto" | "on" | "off") {
+            return Err("Invalid Ceus setting.".into());
+        }
+        let value = if locked(&key) { "0" } else { &value };
         output.push_str(&format!("{key} = {value}\n"));
     }
     Ok(output)
@@ -111,7 +138,7 @@ fn snapshot(dir: &Path) -> Result<CeusSettings, String> {
     let values = read_ini(dir)?
         .lines()
         .filter_map(field)
-        .map(|(k, v)| (k.into(), v.into()))
+        .map(|(k, v)| (k.into(), if locked(k) { "0" } else { v }.into()))
         .collect();
     let fonts = dir.join("fonts");
     Ok(CeusSettings {
@@ -197,6 +224,34 @@ mod tests {
         ] {
             assert!(patch(text, Values::from([(k.into(), v.into())])).is_err());
         }
+    }
+    #[test]
+    fn legacy_and_direct_frame_edits_stay_at_30_fps() {
+        let root = crate::fsutil::temp_beside(&std::env::temp_dir().join("ceus-fps-test"));
+        fs::create_dir_all(&root).unwrap();
+        prepare_play(&root).unwrap();
+        let ini = root.join("ceus.ini");
+        assert!(!ini.exists());
+        fs::write(
+            &ini,
+            "fps60=1\nframegen=1\nfps60_lock=1\nfps60=1\nvolume=2\n",
+        )
+        .unwrap();
+        let values = snapshot(&root).unwrap().values;
+        prepare_play(&root).unwrap();
+        let text = read_ini(&root).unwrap();
+        assert!(text.starts_with("volume=2\n"));
+        for key in ["fps60", "fps60_lock", "framegen"] {
+            assert_eq!(values[key], "0");
+            assert_eq!(text.matches(&format!("{key} = 0\n")).count(), 1);
+            let edits = Values::from([(key.into(), "1".into())]);
+            assert_eq!(patch("", edits).unwrap(), format!("{key} = 0\n"));
+        }
+        for mode in ["auto", "off", "on", "invalid"] {
+            let edits = Values::from([("gpu_prepare_shaders".into(), mode.into())]);
+            assert_eq!(patch(&text, edits).is_ok(), mode != "invalid");
+        }
+        fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn import_and_remove_keep_unrelated_files() {

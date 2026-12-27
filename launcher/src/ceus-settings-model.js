@@ -220,20 +220,20 @@ export const sections = {
       '3x',
       '4x',
     ]),
-    pick(
-      'fps60',
-      'Frame rate',
-      '0',
-      [
-        ['0', '30 FPS'],
-        ['1', msg('60 FPS (experimental)')],
-      ],
-      msg('At 60 FPS, thrown food disappears too soon.'),
-    ),
-    flag('fps60_lock', msg('Lock to 60 FPS'), true),
+    { ...flag('fps60', '60 FPS', false, msg('Ceus currently runs at 30 FPS only.')), locked: true },
     flag('show_fps', msg('Show FPS')),
-    flag('framegen', msg('Frame generation')),
-    flag('hud_decoupling', msg('Separate HUD from frame generation'), true),
+    { ...flag('framegen', msg('Frame generation'), false, msg('Ceus currently runs at 30 FPS only.')), locked: true },
+    pick(
+      'gpu_prepare_shaders',
+      msg('Shader loading'),
+      'auto',
+      [
+        ['auto', 'Auto'],
+        ['off', msg('Quick Play')],
+        ['on', msg('Preload all')],
+      ],
+      msg('Quick Play loads shaders as you play. Preload all prepares known shaders before startup to reduce stutter.'),
+    ),
     pick('present_mode', 'VSync', 'mailbox', [
       ['mailbox', msg('Off (low latency)')],
       ['fifo', 'On'],
@@ -309,7 +309,6 @@ export const sections = {
     xfb_mirror: msg('Transform feedback mirror'),
     robust_access: msg('Robust access'),
     texture_prefetch: msg('Texture prefetch'),
-    prepare_shaders: msg('Prepare shaders'),
     pages_outside: msg('Pages outside'),
   }).map(([key, label]) =>
     pick('gpu_' + key, label, 'auto', [
@@ -365,6 +364,13 @@ export const sections = {
 };
 
 export function valueOf(field, values) {
+  if (field.locked) return field.initial;
+  if (field.key === 'gpu_prepare_shaders') {
+    const mode = values[field.key];
+    if (mode === '1' || mode === 'on') return 'on';
+    if (mode === '0' || mode === 'off') return 'off';
+    return 'auto';
+  }
   if (field.key === 'video_recommended') {
     return values.video_recommended === 'auto' || !Object.keys(values).length ? 'auto' : 'done';
   }
@@ -372,9 +378,10 @@ export function valueOf(field, values) {
 }
 
 export function editsFor(field, value, values) {
+  if (field.locked) return {};
   const edits = { [field.key]: value };
   if (!Object.keys(values).length) edits.video_recommended ??= 'auto';
-  if (['resolution', 'fps60', 'aniso16', 'fps60_lock'].includes(field.key)) edits.video_recommended = 'done';
+  if (['resolution', 'aniso16'].includes(field.key)) edits.video_recommended = 'done';
   if (field.key === 'aspect') edits.aspect_asked = '1';
   if (field.key === 'fullscreen') edits.screen_mode_set = '1';
   if (field.key === 'volume') edits.volume_v2 = '1';

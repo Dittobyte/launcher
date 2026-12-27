@@ -15,6 +15,20 @@ const edits = (key, value, values = { video_recommended: 'done' }) =>
     value,
     values,
   );
+for (const key of ['fps60', 'framegen']) {
+  const field = sections.Video.find((f) => f.key === key);
+  assert.ok(field.locked && field.detail);
+  assert.equal(valueOf(field, { [key]: '1' }), '0');
+  assert.deepEqual(edits(key, '1'), {});
+}
+assert.ok(!fields.some((f) => f.key === 'fps60_lock'));
+const shaders = sections.Video.find((f) => f.key === 'gpu_prepare_shaders');
+assert.equal(valueOf(shaders, {}), 'auto');
+for (const [mode, value] of shaders.choices) {
+  assert.equal(valueOf(shaders, edits(shaders.key, mode)), mode, value);
+}
+assert.equal(valueOf(shaders, { gpu_prepare_shaders: '0' }), 'off');
+assert.equal(valueOf(shaders, { gpu_prepare_shaders: '1' }), 'on');
 assert.equal(sections.Controller.length, 16);
 assert.equal(sections.Keyboard.length, 24);
 assert.equal(fields.filter((f) => f.key.startsWith('bind_mouse_')).length, 5);

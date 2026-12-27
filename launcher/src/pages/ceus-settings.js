@@ -8,6 +8,7 @@ import { store } from '../store.js';
 import { button, confirm, errText, esc, patchHtml, row, select, slider, toast, toggleSwitch } from '../ui/index.js';
 
 function fieldRow(f, values, reason) {
+  if (f.locked) reason = t(f.detail);
   const label = t(f.label);
   const value = valueOf(f, values);
   const id = 'ceus-' + f.key;

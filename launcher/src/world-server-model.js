@@ -61,6 +61,12 @@ export let MAX_PLAYERS = 3;
 export function setHostingLimit(limit) {
   MAX_PLAYERS = limit === 4 ? 4 : 3;
 }
+// Keep opt-ins separate from the ordinary 1-3 setting, including when quick-starting a different world.
+export function fourPlayerHosting(host, folderId, setup) {
+  return MAX_PLAYERS === 3 && setup?.four_player_opt_in === true && Boolean(folderId)
+    && Array.isArray(host?.four_player_worlds) && host.four_player_worlds.includes(folderId);
+}
+
 export const READY_MARKER = 'bodies: stage up';
 // kExitStuck in pkp_server_feature.cpp: a scene was stuck, so the world could not be saved, and nobody was playing.
 export const EXIT_STUCK = 75;

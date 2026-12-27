@@ -7,7 +7,7 @@ import { joinProfile, pickJoinProfile } from '../join-profile.js';
 import { store } from '../store.js';
 import { confirm, errText, esc, toast } from '../ui/index.js';
 import {
-  DEFAULT_PORT, MAX_PLAYERS, copyName, entryUsesRelay, firstWorld, isServerReady, newServerId,
+  DEFAULT_PORT, MAX_PLAYERS, copyName, fourPlayerHosting, entryUsesRelay, firstWorld, isServerReady, newServerId,
   normalizeMaxPlayers, parseMaxPlayers, parsePort, relayOrPublic, validateHostSettings, worldFit,
 } from '../world-server-model.js';
 import {
@@ -149,6 +149,7 @@ function normalizeHost(cfgHost, status, worlds, game) {
     port: cfgHost?.port || DEFAULT_PORT,
     password: cfgHost?.password || '',
     max_players: normalizeMaxPlayers(cfgHost?.max_players),
+    four_player_worlds: Array.isArray(cfgHost?.four_player_worlds) ? cfgHost.four_player_worlds : [],
     mode: cfgHost?.mode || 'relay',
     relay: cfgHost?.relay || '',
     server_id: cfgHost?.server_id || newServerId(),
@@ -163,6 +164,12 @@ export function isStopping(coop = current()) {
 async function externalWorldFor(worldDir, worlds) {
   if (!worldDir || worlds.some((w) => w.path === worldDir)) return null;
   return api.worldServerFolder({ worldDir });
+}
+
+function newWorldHost(created) {
+  const h = current().host;
+  // Some filesystems reuse a deleted folder's creation time or inode.
+  return { ...h, world_dir: created.path, four_player_worlds: (h.four_player_worlds || []).filter((id) => id !== created.folder_id) };
 }
 
 function worldNeedsInit(worldDir, coop = current()) {
@@ -395,6 +402,8 @@ export const coopStore = {
     const c = current();
     const targetDir = worldDir || c.host.world_dir;
     const host = { ...c.host, ...(hostOverrides || {}), world_dir: targetDir };
+    const folder = allOwnWorlds(c).find((w) => w.path === targetDir)?.folder_id;
+    const four = fourPlayerHosting(host, folder, c.setup);
     const failStart = (message, retryable = true) => {
       patch({
         actionError: {
@@ -428,7 +437,8 @@ export const coopStore = {
             worldDir: targetDir,
             port: parsePort(host.port, DEFAULT_PORT) ?? DEFAULT_PORT,
             password: host.password,
-            maxPlayers: parseMaxPlayers(host.max_players, MAX_PLAYERS) ?? MAX_PLAYERS,
+            maxPlayers: four ? 4 : (parseMaxPlayers(host.max_players, MAX_PLAYERS) ?? MAX_PLAYERS),
+            fourPlayerFolder: four ? folder : null,
             mode: host.mode,
             relay: relayOrPublic(host.relay),
             serverId: host.server_id,
@@ -614,7 +624,7 @@ export const coopStore = {
     try {
       const created = await api.worldServerCopyForNewerGame({ worldDir, profileId: c.profiles.length > 1 ? c.joinProfileId : null });
       const worlds = await api.worldServerWorlds().catch(() => current().worlds);
-      const host = { ...current().host, world_dir: created.path };
+      const host = newWorldHost(created);
       patch({ worlds, host });
       coopStore.rememberLastWorld({ kind: 'own', path: created.path });
       await coopStore.refreshBackups(created.path);
@@ -634,7 +644,7 @@ export const coopStore = {
     try {
       const created = await api.worldServerCreateNew({ name: name || t('My World') });
       const worlds = await api.worldServerWorlds().catch(() => current().worlds);
-      const host = { ...current().host, world_dir: created.path };
+      const host = newWorldHost(created);
       patch({ worlds, host });
       coopStore.rememberLastWorld({ kind: 'own', path: created.path });
       await coopStore.refreshBackups(created.path);
@@ -663,7 +673,7 @@ export const coopStore = {
         profileId: c.profiles.length > 1 ? c.joinProfileId : null,
       });
       const worlds = await api.worldServerWorlds().catch(() => current().worlds);
-      const host = { ...current().host, world_dir: created.path };
+      const host = newWorldHost(created);
       patch({ worlds, host });
       coopStore.rememberLastWorld({ kind: 'own', path: created.path });
       await coopStore.refreshBackups(created.path);

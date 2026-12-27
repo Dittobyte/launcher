@@ -382,6 +382,38 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   store.patch({ coop: { ...store.state.coop, host: saved } }, 'coop');
 }
 
+// New stable packages allow only the explicitly selected world to use the fourth seat.
+{
+  const model = await import('../src/world-server-model.js');
+  const saved = store.state.coop;
+  const path = 'D:/WorldServers/Demo World';
+  const setup = { state: 'ready', four_player_opt_in: true };
+  check(!model.fourPlayerHosting({ max_players: 4 }, path, setup), 'Legacy limits never opt a world in');
+  const folder = path + ':42';
+  const worlds = saved.worlds.map((w) => w.path === path ? { ...w, folder_id: folder } : w);
+  store.patch({ coop: { ...saved, setup, worlds } }, 'coop');
+  const host = fakeDocument.createElement('div');
+  bodyEl.appendChild(host);
+  const { ctx, cleanup } = makeCtx({ subpage: 'world', params: { path, name: 'Demo World' } });
+  const dispose = worldMod.render(host, ctx);
+  await tick();
+  check(host.querySelector('#ws-four-players')?.getAttribute('aria-checked') === 'false', 'Experimental hosting starts off');
+  host.querySelector('#ws-four-players')?.click();
+  await tick(30);
+  const opted = store.state.coop.host;
+  check(model.fourPlayerHosting(opted, folder, setup), 'Selected world opts in');
+  check(!model.fourPlayerHosting(opted, path + ':43', setup), 'Other worlds keep their limit');
+  check(!model.fourPlayerHosting(opted, folder, {}), 'Older game packages cannot opt in');
+  check(!host.querySelector('#ws-max-players'), 'Fourth seat replaces the ordinary limit while enabled');
+  host.querySelector('#ws-four-players')?.click();
+  await tick(30);
+  check(!model.fourPlayerHosting(store.state.coop.host, folder, setup), 'Disabling restores normal hosting');
+  dispose?.();
+  cleanup();
+  host.remove();
+  store.patch({ coop: saved }, 'coop');
+}
+
 // 4. Own world detail: start, console command, saveFails warning, backup, stop
 {
   const host = fakeDocument.createElement('div');

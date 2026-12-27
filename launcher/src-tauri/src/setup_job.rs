@@ -146,7 +146,7 @@ pub async fn coop_setup(app: AppHandle) -> Result<gamebuild::Coop, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let tools = package_dir().join("tools");
         if !gamebuild::is_package_b(&tools) && crate::world_server::has_programs(&dir) {
-            return gamebuild::Coop { state: "ready", error: String::new() }; // a development tree: CMake built them
+            return gamebuild::Coop { four_player_opt_in: false, state: "ready", error: String::new() }; // a development tree: CMake built them
         }
         gamebuild::coop_state(&dir, &tools)
     })

@@ -7,9 +7,6 @@ What players notice, newest first. A release's notes are its section here (`.git
 - **Report a bug** now sends the report for you, with the logs. No GitHub account is needed. In Recompia 0.28.4 or newer you can also press **F1** in the game, type a line and send. Nothing is sent unless you press **Send**. Names and ids are taken out of the logs first.
 - **Save logs for a bug report** now includes the co-op logs of this PC. Other players' names and ids, and the name of the world, are taken out.
 - **Set up** now runs its Vulkan graphics check in an isolated process and retries without third-party Vulkan layers if an overlay or layer fails to initialize, instead of falsely reporting "No Vulkan GPU found". Loader details are written to `setup.log` when the check fails.
-
-## 1.2.3
-
 - **Save Editor:** updated to [Pokopia Editor 1.16.0](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.16.0).
 
 ## 1.2.2

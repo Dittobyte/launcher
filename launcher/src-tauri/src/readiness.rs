@@ -98,6 +98,8 @@ pub struct ReadyFacts {
     pub started: bool,
     /// the base romfs now layered under the update is not the one the shaders were made from (#128)
     pub base_changed: bool,
+    /// the shaders were made from another game version, whose files were in the same folder (shader_game.rs)
+    pub game_changed: bool,
 }
 
 pub fn readiness_of(f: &ReadyFacts) -> Readiness {
@@ -128,6 +130,9 @@ pub fn readiness_of(f: &ReadyFacts) -> Readiness {
     }
     if !f.shaders_complete {
         return unfinished();
+    }
+    if f.game_changed {
+        return Readiness::of("rebase", "Your game files changed to another version, so some shaders no longer fit. Press Finish update: it translates only the shaders that changed.");
     }
     if f.base_changed {
         return Readiness::of("rebase", "Your update holds only the files it changes, so the launcher now adds the missing ones from the base game. Press Finish update so their shaders are prepared too.");
@@ -272,6 +277,7 @@ pub fn readiness(cfg: &Config, dir: &Path) -> Probe {
         shaders_complete: shaders::quick::ready(dir, cfg.quick_shaders),
         started: setup_started(dir),
         base_changed,
+        game_changed: shaders::game::changed(&shaders::read_marker(dir), &Path::new(&paths.exefs).join("main")),
     });
     Probe { readiness, paths: Some(paths), dump: Some(dump) }
 }
@@ -319,4 +325,34 @@ pub async fn launcher_state(app: AppHandle) -> Result<LauncherState, String> {
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shaders_of_another_game_version_ask_for_set_up() {
+        let mut f = ReadyFacts {
+            game_dir: String::new(),
+            exe_exists: true,
+            runtime_missing: false,
+            runtime_name: "",
+            builds_exe: true,
+            built: gamebuild::Built::Current,
+            mod_plan_changed: false,
+            needs_retranslation: false,
+            shaders_complete: true,
+            started: true,
+            base_changed: false,
+            game_changed: false,
+        };
+        assert_eq!(readiness_of(&f).kind, "ready");
+        f.game_changed = true;
+        let r = readiness_of(&f);
+        assert_eq!(r.kind, "rebase");
+        assert!(r.detail.contains("another version"));
+        f.shaders_complete = false;
+        assert_eq!(readiness_of(&f).kind, "resume", "a Set up that is under way is finished first");
+    }
 }

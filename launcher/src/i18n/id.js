@@ -561,6 +561,7 @@ export default {
   'Press Set up to build the game and prepare its shaders.': 'Tekan Siapkan untuk membangun game dan menyiapkan shadernya.',
   'This version fixes how some shaders are translated. Press Finish update: it translates only those shaders again.': 'Versi ini memperbaiki cara beberapa shader diterjemahkan. Tekan Selesaikan pembaruan: hanya shader tersebut yang akan diterjemahkan ulang.',
   'Your update holds only the files it changes, so the launcher now adds the missing ones from the base game. Press Finish update so their shaders are prepared too.': 'Pembaruan Anda hanya berisi file yang berubah, jadi launcher sekarang menambahkan file yang kurang dari game dasar. Tekan Selesaikan pembaruan agar shadernya ikut disiapkan.',
+  'Your game files changed to another version, so some shaders no longer fit. Press Finish update: it translates only the shaders that changed.': 'File game Anda kini versi lain, jadi beberapa shader tidak cocok lagi. Tekan Selesaikan pembaruan: hanya shader yang berubah yang akan diterjemahkan.',
   'pkp.exe was not found in {1}. Put the launcher next to pkp.exe or set the game folder in Settings.': 'pkp.exe tidak ditemukan di {1}. Letakkan launcher di sebelah pkp.exe atau atur folder game di Pengaturan.',
   'Setup is already running.': 'Penyiapan sudah berjalan.',
   'Checking the setup tools...': 'Memeriksa alat penyiapan...',

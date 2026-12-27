@@ -215,7 +215,8 @@ pub async fn preflight(app: AppHandle) -> Result<preflight::Report, String> {
     let tools_dir = package_dir().join("tools");
     tauri::async_runtime::spawn_blocking(move || {
         let build_pending = gamebuild::is_package_b(&tools_dir) && !gamebuild::is_built(&dir, &tools_dir, cfg.build_options());
-        let facts = preflight::probe(&dir, &preflight::remaining_of(&dir, build_pending, compact));
+        let main = crate::readiness::game_paths(&cfg).map(|(paths, _)| std::path::Path::new(&paths.exefs).join("main"));
+        let facts = preflight::probe(&dir, &preflight::remaining_of(&dir, main.as_deref(), build_pending, compact));
         let report = preflight::evaluate(&facts);
         // into the setup log too: a failed setup report then shows what the PC looked like
         let log = setuplog::SetupLog::open(&dir);

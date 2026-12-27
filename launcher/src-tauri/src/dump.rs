@@ -215,6 +215,11 @@ fn gb(b: u64) -> f64 {
     b as f64 / 1e9
 }
 
+/// The build ID of game version 2.0.1a.
+pub(crate) const BUILD_ID_2_0_1: &str = "76a489f3bd3642fa5e18bd83d32c98bacc5f7d0e";
+/// The build ID of game version 3.0.0.
+pub(crate) const BUILD_ID_3_0_0: &str = "24b7f2793553d9d274609fdd0db4b90f032c50db";
+
 /// Build ID of a decrypted NSO (20 bytes at 0x40), lower-case hex; None if the file is missing, short or not an NSO.
 pub(crate) fn main_build_id(main: &Path) -> Option<String> {
     let mut h = [0u8; NSO_ID_END];

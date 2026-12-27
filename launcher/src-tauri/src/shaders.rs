@@ -17,12 +17,14 @@
 //! Compact storage (shader_archive.rs): when the cache has a shader archive, or a new setup asks for one (`Job::compact`), every chunk is
 //! moved into the archive as soon as it is committed, so the loose files never pile up. A cache of loose files stays loose until the
 //! player makes it smaller (main.rs compact_shaders).
-//! Its only crate-local imports are host.rs (with download.rs) and shader_archive.rs, so `examples/shader_setup.rs` can build them alone.
+//! Its only crate-local imports are host.rs (with download.rs), dump.rs and shader_archive.rs, so `examples/shader_setup.rs` can build them alone.
 
 #[path = "native_shaders.rs"]
 pub mod native;
 #[path = "quick_shaders.rs"]
 pub mod quick;
+#[path = "shader_game.rs"]
+pub mod game;
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -169,6 +171,8 @@ pub struct Marker {
     /// before its first chunk is packed keeps the choice. Empty: a cache from before the archive (it is loose). Packing and unpacking
     /// in Settings change it (set_storage).
     pub storage: String,
+    /// The build ID of the game the shaders come from (shader_game.rs). Empty: a cache from before it was recorded.
+    pub game: String,
 }
 
 /// Where a setup job stands. The page gets the lowercase word: "idle", "running", "done", "error", "cancelled".
@@ -828,11 +832,7 @@ pub fn run(job: &Job, tools: &Tools, cancel: &AtomicBool, quick: bool, mut repor
     let spirv = job.game_dir.join(SPIRV_REL);
     fs::create_dir_all(&spirv).map_err(|e| format!("cannot create {}: {}", spirv.display(), e))?;
     crate::shader_archive::clean(&job.game_dir);
-    let romfs_s = job.romfs_key();
-    let mut marker = read_marker(&job.game_dir);
-    if marker.romfs != romfs_s {
-        marker = Marker { romfs: romfs_s.clone(), ..Default::default() };
-    }
+    let mut marker = game::begin(job);
     // the storage this cache keeps (Job::compact): decided once, when nothing is translated yet; a cache with an archive is compact
     marker.storage = storage_of(&job.game_dir, &marker, job.compact).into();
     let compact = marker.storage == "compact";

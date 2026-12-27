@@ -205,10 +205,13 @@ impl Run {
         };
         // Keep the Cloud Islands gateway up from before the game starts until the game process has ended.
         let cloud_account = crate::cloud_account::Watch::start(&dir, cloud_islands, &mut cmd);
+        let turn = crate::game_process::give_translator(&mut cmd, &dir);
         // last, once the environment is complete: the file lists what the game gets
         let stderr = if host::native_game() { GameStderr::attach(&mut cmd, &dir) } else { None };
         let started = SystemTime::now();
-        let mut child = match cmd.spawn() {
+        let spawned = cmd.spawn();
+        drop(turn);
+        let mut child = match spawned {
             Ok(child) => child,
             Err(e) => {
                 cloud_account.finish();
@@ -320,9 +323,6 @@ fn game_command(exe: &Path, dir: &Path, clock: Option<ClockOverride>, without_mo
             cmd.env(MESA_SHADER_CACHE_VAR, size);
         }
     }
-    if let Some(t) = shader_translator(dir) {
-        cmd.env("NXRT_NVN_TRANSLATOR", t);
-    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -333,7 +333,7 @@ fn game_command(exe: &Path, dir: &Path, clock: Option<ClockOverride>, without_mo
 
 /// The release's shader translator for the runtime's `[nvn] translator` (a block missing from the shader cache is translated when
 /// it is first used): the Windows translator, or the Linux and macOS builds' own.
-fn shader_translator(dir: &Path) -> Option<PathBuf> {
+pub(crate) fn shader_translator(dir: &Path) -> Option<PathBuf> {
     [crate::paths::package_dir().join("tools"), crate::host::tools_dir_for(dir)]
         .iter()
         .map(|t| crate::shaders::harness_exe(t))

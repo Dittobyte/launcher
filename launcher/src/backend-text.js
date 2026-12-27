@@ -194,6 +194,7 @@ const TEXTS = [
   msg('Press Set up to build the game and prepare its shaders.'),
   msg('This version fixes how some shaders are translated. Press Finish update: it translates only those shaders again.'),
   msg('Your update holds only the files it changes, so the launcher now adds the missing ones from the base game. Press Finish update so their shaders are prepared too.'),
+  msg('Your game files changed to another version, so some shaders no longer fit. Press Finish update: it translates only the shaders that changed.'),
   msg('pkp.exe was not found in {1}. Put the launcher next to pkp.exe or set the game folder in Settings.'),
   msg('Setup is already running.'),
   msg('Checking the setup tools...'),

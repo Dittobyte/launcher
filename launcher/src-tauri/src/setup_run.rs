@@ -175,8 +175,9 @@ fn run_windows(
         }
     }
     let tools = shaders::find_tools(tools_dir)?;
-    // a finished cache of the same romfs has nothing left to translate (re-extracting would only find that out)
-    let same = shaders::read_marker(&job.game_dir).romfs == job.romfs_key();
+    // a finished cache of the same romfs and game version has nothing left to translate (re-extracting would only find that out)
+    let marker = shaders::read_marker(&job.game_dir);
+    let same = marker.romfs == job.romfs_key() && !shaders::game::changed(&marker, &job.main);
     let lost = if same { shaders::rows_missing(&job.game_dir) } else { None };
     if let (Some((have, blocks)), Some(log)) = (lost, &job.log) {
         log(&format!("the shader table has {have} rows for {blocks} shaders: the ones without a row are translated again"));
@@ -184,6 +185,9 @@ fn run_windows(
     let done = same && lost.is_none() && shaders::is_complete(&job.game_dir);
     if !done && !shaders::run(job, &tools, cancel, quick, &mut *report)? {
         return Ok(false);
+    }
+    if let (Err(e), Some(log)) = (shaders::game::note(job), &job.log) {
+        log(&format!("the game version of the shaders was not recorded: {e}"));
     }
     // a cache finished before the setup read the link data gets its shaders in one short step (#964). A top-up: the cache plays
     // without them (the game translates a missing one when it first uses it), so a failure is logged and Set up goes on.

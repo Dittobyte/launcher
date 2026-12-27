@@ -561,6 +561,7 @@ export default {
   'Press Set up to build the game and prepare its shaders.': 'Pulsa Configurar para compilar el juego y preparar sus shaders.',
   'This version fixes how some shaders are translated. Press Finish update: it translates only those shaders again.': 'Esta versión corrige cómo se traducen algunos shaders. Pulsa Terminar la actualización: solo vuelve a traducir esos shaders.',
   'Your update holds only the files it changes, so the launcher now adds the missing ones from the base game. Press Finish update so their shaders are prepared too.': 'Tu actualización contiene solo los archivos que cambia, así que el launcher añade ahora los que faltan del juego base. Pulsa Terminar la actualización para que también se preparen sus shaders.',
+  'Your game files changed to another version, so some shaders no longer fit. Press Finish update: it translates only the shaders that changed.': 'Tus archivos del juego ahora son de otra versión, así que algunos shaders ya no encajan. Pulsa Terminar la actualización: solo traduce los shaders que han cambiado.',
   'pkp.exe was not found in {1}. Put the launcher next to pkp.exe or set the game folder in Settings.': 'No se encontró pkp.exe en {1}. Pon el launcher junto a pkp.exe o indica la carpeta del juego en Ajustes.',
   'Setup is already running.': 'La configuración ya está en curso.',
   'Checking the setup tools...': 'Comprobando las herramientas de configuración...',

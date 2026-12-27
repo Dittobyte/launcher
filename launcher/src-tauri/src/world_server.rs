@@ -669,8 +669,10 @@ pub fn init_new_world(state: &WorldServerState, game_dir: &Path, world_dir: &str
         .env_remove("NXRT_PKP_WORLD_PASSWORD")
         .env_remove("NXRT_PKP_WORLD_PORT")
         .env_remove("NXRT_PKP_WORLD_MAX_PLAYERS");
-    let child = cmd
-        .spawn()
+    let turn = crate::game_process::give_translator(&mut cmd, game_dir);
+    let spawned = cmd.spawn();
+    drop(turn);
+    let child = spawned
         .map_err(|e| format!("Could not launch game to initialize fresh world: {e}"))?;
     inner.opening = Some((child, dir));
     Ok(())
@@ -1619,7 +1621,11 @@ pub fn join_server(
         cmd.env_remove("NXRT_PKP_WORLD_RELAY");
         cmd.env_remove("NXRT_PKP_WORLD_SERVER_ID");
     }
-    let mut child = match cmd.spawn() {
+    // The game also keeps a missing shader in shader_cache/missing, which the next Play or Set up translates into the cache.
+    let turn = crate::game_process::give_translator(&mut cmd, game_dir);
+    let spawned = cmd.spawn();
+    drop(turn);
+    let mut child = match spawned {
         Ok(c) => c,
         Err(e) => {
             state.release_client_profile(&profile.id, seq);

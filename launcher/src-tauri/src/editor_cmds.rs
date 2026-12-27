@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The save editor inside the Save Editor page (editor_app.rs is the pure part). The editor is a program without a window: it draws
-//! into memory and sends the picture over its stdout, and takes the page's mouse and keyboard on its stdin (launcher/editor/host,
-//! wire.py and stage.py have the messages). This module starts and ends it and passes the messages on; it reads only what the launcher
+//! The save editor inside the Save Editor page (editor_app.rs is the pure part). The editor is a program without a window that talks to
+//! the page over its stdin and stdout. One with pages of its own sends the save's data to them (its launcher/backend/wire.py); an older
+//! one sends pictures and takes the page's mouse and keyboard (launcher/editor/host, wire.py and stage.py). This module starts and ends it and passes the messages on; it reads only what the launcher
 //! must know, whether there are unsaved edits and why it stopped.
 //!
 //! It opens the active profile's save and writes it itself, so the launcher keeps everything else away from that save meanwhile
@@ -166,6 +166,9 @@ fn start(app: &AppHandle, r: &Arc<Running>, page: Page, language: &str) -> Resul
     let program = editor_app::program(&root, &package, || tell(&page, json!({ "t": "unpack" })))?;
     if r.closing.load(SeqCst) {
         return Err("The save editor is closed.".into()); // the page was left meanwhile
+    }
+    if let Some(module) = editor_app::serve_pages(&package, &program) {
+        tell(&page, json!({ "t": "pages", "module": module }));
     }
     let copy = savebackup::safety_copy(&dir, savebackup::KIND_EDIT)?;
     let drop_copy = |copy: &Option<savebackup::Entry>| {

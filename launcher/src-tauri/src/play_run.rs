@@ -157,7 +157,7 @@ impl Run {
         let Self { dir, exe, cfg, without_mods, safe_graphics } = self;
         let gentle = cfg.gentle_build;
         let cloud_islands = cfg.cloud_islands;
-        let tools = crate::paths::exe_dir().join("tools");
+        let tools = crate::paths::package_dir().join("tools");
         // every start: the run-time shaders seen so far must all be translated (the warm-up run collects them the first
         // time, e.g. for a setup finished before it existed). A failure here is logged in the status, the game still starts.
         // Linux and macOS translate with their own harness (host::native_prepare); the shader tools are Windows programs
@@ -276,7 +276,7 @@ impl Run {
 /// The runtime libraries are shared by the group and synced before any process loads them.
 fn sync_game_runtime(dir: &Path) -> Result<(), String> {
     if !crate::host::native_game() {
-        crate::host::sync_runtime_files(&crate::paths::exe_dir(), dir)?;   // pkp_rt.dll and the ASTC decoders: Windows files
+        crate::host::sync_runtime_files(&crate::paths::package_dir(), dir)?;   // pkp_rt.dll and the ASTC decoders: Windows files
     }
     #[cfg(target_os = "macos")]
     crate::host::sync_macos_runtime(dir)?;   // libpkp_rt.dylib and MoltenVK: a launcher update brings newer ones
@@ -291,6 +291,9 @@ fn game_command(exe: &Path, dir: &Path, clock: Option<ClockOverride>, without_mo
     // runtime loads for mods' HTTPS requests picks up the AppImage's older libnghttp2 and fails to load (#819)
     let mut cmd = crate::host::command(exe);
     cmd.current_dir(dir).args(["--log", log]);
+    if let Some(root) = crate::experiments::root("recompia") {
+        cmd.env("NXRT_FS_SAVE_DIR", root.join("save"));
+    }
     // macOS: the folder is not the release's installed layout (no exefs/main next to the binary), so name the settings file;
     // the game reads exefs and romfs from it.
     if crate::host::native_game() && dir.join(crate::settings::PKP_INI).is_file() {
@@ -331,7 +334,7 @@ fn game_command(exe: &Path, dir: &Path, clock: Option<ClockOverride>, without_mo
 /// The release's shader translator for the runtime's `[nvn] translator` (a block missing from the shader cache is translated when
 /// it is first used): the Windows translator, or the Linux and macOS builds' own.
 fn shader_translator(dir: &Path) -> Option<PathBuf> {
-    [crate::paths::exe_dir().join("tools"), crate::host::tools_dir_for(dir)]
+    [crate::paths::package_dir().join("tools"), crate::host::tools_dir_for(dir)]
         .iter()
         .map(|t| crate::shaders::harness_exe(t))
         .find(|p| p.is_file())

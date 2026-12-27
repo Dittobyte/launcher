@@ -45,6 +45,9 @@ mod managed;
 #[path = "../src/player_settings.rs"]
 mod player_settings;
 #[allow(dead_code, clippy::all)]
+#[path = "support/experiments.rs"]
+mod experiments;
+#[allow(dead_code)]
 #[path = "../src/paths.rs"]
 mod paths;
 #[allow(dead_code)]

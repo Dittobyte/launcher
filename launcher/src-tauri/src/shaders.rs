@@ -140,7 +140,7 @@ const UNSTATED_REV: u32 = 2;
 /// launcher that knows a later fix does not ask for it, or record it as done, before the package that has it is installed. The
 /// package says its revision in `tools/build/translator_rev.txt`.
 fn translator_rev() -> u32 {
-    let stated = fs::read_to_string(crate::paths::exe_dir().join("tools").join("build").join("translator_rev.txt")).ok();
+    let stated = fs::read_to_string(crate::paths::package_dir().join("tools").join("build").join("translator_rev.txt")).ok();
     rev_of(stated.as_deref())
 }
 

@@ -14,11 +14,11 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
-const SUPPORTED: bool = cfg!(all(
+pub(crate) const SUPPORTED: bool = cfg!(all(
     target_arch = "x86_64",
     any(windows, target_os = "linux")
 ));
-const SUFFIX: &str = if cfg!(windows) {
+pub(crate) const SUFFIX: &str = if cfg!(windows) {
     "-win64.zip"
 } else {
     "-linux-x86_64.tar.gz"
@@ -97,13 +97,20 @@ fn latest(list: &[GhRelease]) -> Option<Latest> {
     gh_product::latest(&candidates, SUFFIX, "Ceus", valid_tag)
 }
 
+// The supported host protocol starts after 0.27.3. Stable discovery still
+// requires a numeric tag. A prerelease may be installed by the registry only.
+fn valid_package_tag(tag: &str) -> bool {
+    valid_tag(tag) || (tag.contains('-') && gh_product::safe_tag(tag) == tag
+        && crate::releases::is_newer(tag, "0.27.3"))
+}
+
 fn package(root: &Path, tag: &str) -> PathBuf {
     root.join("versions").join(tag)
 }
 
 fn installed(root: &Path) -> Option<Installed> {
     let i: Installed = serde_json::from_slice(&fs::read(root.join("current.json")).ok()?).ok()?;
-    (valid_tag(&i.tag) && package(root, &i.tag).join(EXE).is_file()).then_some(i)
+    (valid_package_tag(&i.tag) && package(root, &i.tag).join(EXE).is_file()).then_some(i)
 }
 
 fn activate(
@@ -113,7 +120,7 @@ fn activate(
     verify: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     let exe = top.join(EXE);
-    if !valid_tag(&tag) || !exe.is_file() || exe.is_symlink() {
+    if !valid_package_tag(&tag) || !exe.is_file() || exe.is_symlink() {
         return Err("Invalid Ceus release package.".into());
     }
     #[cfg(unix)]
@@ -148,8 +155,37 @@ fn activate(
     Ok(())
 }
 
+fn place(root: PathBuf, tag: String) -> crate::gh_product_job::Place {
+    Box::new(move |top, cancel| {
+        if cancel.load(SeqCst) {
+            return Err(crate::update::CANCELLED.into());
+        }
+        activate(&root, top, tag, |dir| {
+            query::<Host>(command_in(&root, dir)?, "--status")?;
+            if cancel.load(SeqCst) {
+                return Err(crate::update::CANCELLED.into());
+            }
+            Ok(())
+        })
+    })
+}
+
+pub(crate) fn matches_experiment(root: &Path, tag: &str) -> bool {
+    installed(root).is_some_and(|i| i.tag == tag)
+}
+
+pub(crate) fn install_experiment(app: &AppHandle, root: &Path, release: Latest) -> Result<(), String> {
+    let _claim = claim(app)?;
+    let tag = release.tag.clone();
+    if !valid_package_tag(&tag) || release.asset != format!("Ceus-{}{}", tag.trim_start_matches('v'), SUFFIX) {
+        return Err("Incompatible Ceus experiment.".into());
+    }
+    CEUS.run(app, root, &release, place(root.to_owned(), tag))
+}
+
 #[tauri::command]
 pub async fn ceus_download(app: AppHandle) -> Result<(), String> {
+    crate::gh_product_job::require_stable("ceus")?;
     let claim = claim(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let (list, err) = CEUS.releases(&app.package_info().version.to_string(), true);
@@ -163,18 +199,7 @@ pub async fn ceus_download(app: AppHandle) -> Result<(), String> {
             app,
             claim,
             release,
-            Box::new(move |top, cancel| {
-                if cancel.load(SeqCst) {
-                    return Err(crate::update::CANCELLED.into());
-                }
-                activate(&root, top, tag, |dir| {
-                    query::<Host>(command_in(&root, dir)?, "--status")?;
-                    if cancel.load(SeqCst) {
-                        return Err(crate::update::CANCELLED.into());
-                    }
-                    Ok(())
-                })
-            }),
+            place(root, tag),
         )
     })
     .await
@@ -312,8 +337,13 @@ pub async fn ceus_status(
         } else {
             (vec![], None)
         };
-        list.retain(|r| valid_tag(&r.tag_name));
-        let latest = latest(&list);
+        let latest = if let Some(pin) = crate::experiments::active("ceus") {
+            list.retain(|r| r.prerelease && r.tag_name == pin.tag);
+            None
+        } else {
+            list.retain(|r| valid_tag(&r.tag_name));
+            latest(&list)
+        };
         let installed = installed(&root);
         let update = latest
             .as_ref()
@@ -621,6 +651,10 @@ mod tests {
         assert_eq!(latest(&list).unwrap().tag, "v1.0.0");
         assert!(latest(&list[4..]).is_none());
         assert!(!valid_tag("../v2.0.0"));
+        assert!(valid_package_tag("v0.28.0-alpha.1"));
+        assert!(!valid_tag("v0.28.0-alpha.1"));
+        assert!(!valid_package_tag("v0.27.3-alpha.1"));
+        assert!(!valid_package_tag("v0.29.0-alpha/other"));
     }
 
     #[test]

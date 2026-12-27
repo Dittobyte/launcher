@@ -4,13 +4,13 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::paths::exe_dir;
+use crate::paths::package_dir;
 
 const PACK: &str = "assets/prompts/prompt_icons.pak";
 
 /// The pack of the game folder (where the release puts it), else the one next to the launcher.
 fn pack_path(game_dir: &Path) -> Option<PathBuf> {
-    [game_dir.join(PACK), exe_dir().join(PACK)].into_iter().find(|p| p.is_file())
+    [game_dir.join(PACK), package_dir().join(PACK)].into_iter().find(|p| p.is_file())
 }
 
 /// The pack's bytes, or why there are none.

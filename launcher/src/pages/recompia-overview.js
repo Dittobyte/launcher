@@ -1,5 +1,6 @@
 // Recompia Overview page: delegates not-ready, setup, unpack and preflight states to setup-view.js (in .one layout),
 // and shows ready states (release notes, co-op worlds, crash report, update/repack progress, notices and At a glance).
+import { mountExperiments } from './experiments.js';
 import { api } from '../api.js';
 import { t, num } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
@@ -264,6 +265,7 @@ export function render(host, ctx) {
 
   host.innerHTML = `<div class="two" id="ov-layout">
     <div id="ov-main">
+      <div id="ov-channel"></div>
       <div id="ov-alerts"></div>
       <div id="ov-live" hidden></div>
       <p class="dim num" id="ov-shaders" hidden></p>
@@ -275,6 +277,7 @@ export function render(host, ctx) {
   </div>`;
 
   const layoutEl = host.querySelector('#ov-layout');
+  const disposeExperiments = mountExperiments(host.querySelector('#ov-channel'), 'recompia', 'Recompia');
   const alertsEl = host.querySelector('#ov-alerts');
   const liveEl = host.querySelector('#ov-live');
   const setupEl = host.querySelector('#ov-setup');
@@ -642,7 +645,7 @@ export function render(host, ctx) {
       }
       if (step === 'previous-version') {
         const prev = previousBuildOf(meta.builds);
-        if (!prev) {
+        if (!prev || prev.prerelease) {
           ctx?.openSubpage?.('versions');
           return;
         }
@@ -756,6 +759,7 @@ export function render(host, ctx) {
   loadFacts();
 
   return () => {
+    disposeExperiments();
     clearInterval(shaderTimer);
     alive = false;
     coopView?.dispose?.();

@@ -44,5 +44,9 @@ if (new URLSearchParams(location.search).get('fresh') === '1') {
   }
 }
 
+// Load the installed game's hosting limit before the library builds its co-op description.
+const [{ api }, { setHostingLimit }] = await Promise.all([import('./api.js'), import('./world-server-model.js')]);
+setHostingLimit(await api.worldPlayerLimit().catch(() => 3));
+
 const { startShell } = await import('./shell/index.js');
 startShell().catch((e) => console.error(e));

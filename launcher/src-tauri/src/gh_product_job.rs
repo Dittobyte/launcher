@@ -45,6 +45,69 @@ impl Drop for Claim {
     }
 }
 
+/// Registry catalog and installation both use the same platform package rules.
+pub fn experiment_suffix(game: &str) -> Option<&'static str> {
+    match game {
+        "ceus" if crate::ceus_cmds::SUPPORTED => Some(crate::ceus_cmds::SUFFIX),
+        "crest" if crate::crest::SUPPORTED => Some(crate::crest::ASSET_SUFFIX),
+        "zonith" if crate::zonith::SUPPORTED => Some(crate::zonith::ASSET_SUFFIX),
+        _ => None,
+    }
+}
+
+/// Runs on the registry worker. The active channel and current install stay untouched
+/// until verification and placement have succeeded and the launcher restarts.
+pub fn install_experiment(app: AppHandle, game: &str, release: Latest, root: &Path) -> Result<(), String> {
+    let suffix = experiment_suffix(game).ok_or("No experimental package for this platform.")?;
+    if !release.asset.ends_with(suffix) || root != crate::experiments::install_dir(game, &release.tag)? {
+        return Err("The experimental package does not match this installation.".into());
+    }
+    let marker = root.join("archive.sha256");
+    if root.join("current.json").exists() {
+        // An experiment's tag is immutable. A changed archive must never inherit
+        // the previous binary or replace a player's existing experimental data.
+        return verify_experiment(game, &release.tag, root, &release.sha256);
+    }
+    // Stage the expected digest first. Each product writes current.json last,
+    // only after its download verified and its package was put in place.
+    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    crate::settings::write_atomic(&marker, &release.sha256)?;
+    let result = match game {
+        "ceus" => crate::ceus_cmds::install_experiment(&app, root, release),
+        "crest" => crate::crest_cmds::install_experiment(&app, root, release),
+        "zonith" => crate::zonith_cmds::install_experiment(&app, root, release),
+        _ => Err("Unknown game.".into()),
+    };
+    let progress = match &result {
+        Ok(_) => Progress::end("done", None),
+        Err(e) => Progress::end("error", Some(e.clone())),
+    };
+    let _ = app.emit(&format!("{game}-progress"), progress);
+    result
+}
+
+/// A saved pin is usable only with that exact release and its executable present.
+pub fn verify_experiment(game: &str, tag: &str, root: &Path, sha256: &str) -> Result<(), String> {
+    if std::fs::read_to_string(root.join("archive.sha256")).as_deref().ok() != Some(sha256) {
+        return Err(format!("The {game} {tag} download no longer matches its release."));
+    }
+    let matches = match game {
+        "ceus" => crate::ceus_cmds::matches_experiment(root, tag),
+        "crest" => crate::crest::read_current(root).is_some_and(|c| c.tag == tag && crate::crest::hosts(tag)),
+        "zonith" => crate::zonith::read_current(root).is_some_and(|c| c.tag == tag),
+        _ => false,
+    };
+    if matches { Ok(()) } else { Err(format!("The {game} experiment {tag} is missing or incomplete.")) }
+}
+
+/// Experimental installs are pinned and are changed only through the registry.
+pub fn require_stable(game: &str) -> Result<(), String> {
+    if crate::experiments::active(game).is_some() {
+        return Err("Choose a different build in the game's channel selector.".into());
+    }
+    Ok(())
+}
+
 impl GhProduct {
     pub const fn new(id: &'static str, name: &'static str, releases_url: &'static str) -> GhProduct {
         GhProduct {
@@ -61,6 +124,9 @@ impl GhProduct {
 
     /// `<app local data>/<id>`.
     pub fn dir(&self) -> Result<PathBuf, String> {
+        if let Some(root) = crate::experiments::root(self.id) {
+            return Ok(root);
+        }
         crate::paths::local_data_dir().map(|d| d.join(self.id)).ok_or_else(|| "The launcher's data folder is unknown.".to_string())
     }
 
@@ -136,6 +202,9 @@ impl GhProduct {
     /// Cheap zero-quota probe against `https://github.com/<repo>/releases/latest` before touching the API: returns true if a newer
     /// release list was fetched into the session cache.
     pub fn check_background(&self, repo: &str, version: &str) -> bool {
+        if crate::experiments::active(self.id).is_some() {
+            return false;
+        }
         let cached_latest = self
             .releases
             .lock()
@@ -231,7 +300,7 @@ impl GhProduct {
         Ok(())
     }
 
-    fn run(&self, app: &AppHandle, root: &Path, l: &Latest, place: Place) -> Result<(), String> {
+    pub(crate) fn run(&self, app: &AppHandle, root: &Path, l: &Latest, place: Place) -> Result<(), String> {
         let dir = root.join(gh_product::safe_tag(&l.tag));
         let fwd = crate::dump::fwd;
         std::fs::create_dir_all(&dir).map_err(|e| format!("Could not make {}: {}", fwd(&dir), e))?;
@@ -256,5 +325,30 @@ impl GhProduct {
             diagnostic!("{}: {} not cleaned up: {e}", self.id, fwd(&dir));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn experiment_needs_exact_release_and_matching_executable() {
+        let parent = std::env::temp_dir().join(format!("crest-experiment-{}-{}", std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let root = parent.join("v1.0.0-alpha.1");
+        let host = root.join(crate::crest::INSTALL_DIR).join(crate::crest::HOST_EXE);
+        std::fs::create_dir_all(host.parent().unwrap()).unwrap();
+        std::fs::write(root.join("current.json"), r#"{"tag":"v1.0.0-alpha.1"}"#).unwrap();
+        let tag = "v1.0.0-alpha.1";
+        let digest = "ab".repeat(32);
+        std::fs::write(root.join("archive.sha256"), &digest).unwrap();
+        assert!(verify_experiment("crest", tag, &root, &digest).is_err());
+        std::fs::write(host, b"test").unwrap();
+        assert!(verify_experiment("crest", tag, &root, &digest).is_ok());
+        assert!(verify_experiment("crest", "v1.0.0-alpha.2", &root, &digest).is_err());
+        assert!(verify_experiment("ceus", tag, &root, &digest).is_err());
+        assert!(verify_experiment("crest", tag, &root, &"cd".repeat(32)).is_err());
+        std::fs::remove_dir_all(parent).unwrap();
     }
 }

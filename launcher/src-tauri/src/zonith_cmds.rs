@@ -95,6 +95,9 @@ struct GameEvent {
 }
 
 fn zonith_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    if let Some(root) = crate::experiments::root("zonith") {
+        return Ok(root);
+    }
     Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("zonith"))
 }
 
@@ -138,7 +141,7 @@ fn fetch(app: &AppHandle) -> Result<Option<(Vec<u8>, Option<String>)>, String> {
 
 /// Cheap zero-quota probe for periodic background checks: hits the API only when Zonith's latest tag actually changed.
 pub fn check_background(app: &AppHandle) -> bool {
-    if !zonith::SUPPORTED {
+    if !zonith::SUPPORTED || crate::experiments::active("zonith").is_some() {
         return false;
     }
     let cached_latest = lock(&S.releases)
@@ -217,7 +220,16 @@ pub async fn zonith_status(app: AppHandle, refresh: Option<bool>) -> Result<Zoni
 /// game found is remembered for next time.
 fn game(app: &AppHandle) -> Option<zonith::Game> {
     let known = zonith_dir(app).ok()?.join(zonith::KNOWN_GAME_FILE);
-    let g = zonith::find_game(zonith::recent_file().as_deref(), &known)?;
+    let recent = match crate::experiments::root("zonith") {
+        Some(root) => Some(root.join("setup.json")),
+        None => zonith::recent_file(),
+    };
+    let g = zonith::find_game(recent.as_deref(), &known)?;
+    if let Some(pin) = crate::experiments::active("zonith") {
+        if pin.tag.strip_prefix('v').unwrap_or(&pin.tag) != g.release.strip_prefix('v').unwrap_or(&g.release) {
+            return None;
+        }
+    }
     if let Err(e) = zonith::remember_game(&known, &g) {
         diagnostic!("zonith: the game's folder is not remembered: {e}");
     }
@@ -234,7 +246,7 @@ fn installed(app: &AppHandle) -> Option<(Current, PathBuf)> {
 
 fn status(app: &AppHandle, refresh: bool) -> ZonithStatus {
     let (list, release_error) = if zonith::SUPPORTED { releases(app, refresh) } else { (Vec::new(), None) };
-    let latest = zonith::latest(&list, zonith::ASSET_SUFFIX);
+    let latest = if crate::experiments::active("zonith").is_none() { zonith::latest(&list, zonith::ASSET_SUFFIX) } else { None };
     let installed = installed(app).map(|(c, d)| InstalledSetup { tag: c.tag, path: fwd(&d) });
     let game = game(app).map(|g| GameStatus {
         path: fwd(&g.dir),
@@ -279,6 +291,7 @@ pub async fn zonith_download(app: AppHandle) -> Result<(), String> {
 }
 
 fn start_download(app: AppHandle) -> Result<(), String> {
+    crate::gh_product_job::require_stable("zonith")?;
     if !zonith::SUPPORTED {
         return Err("Zonith runs on Windows and Linux only.".into());
     }
@@ -318,6 +331,15 @@ fn start_download(app: AppHandle) -> Result<(), String> {
         }
     });
     Ok(())
+}
+
+pub(crate) fn install_experiment(app: &AppHandle, root: &Path, release: Latest) -> Result<(), String> {
+    if S.game.load(SeqCst) || S.busy.swap(true, SeqCst) {
+        return Err("Zonith is busy.".into());
+    }
+    let _guard = BusyGuard;
+    S.cancel.store(false, SeqCst);
+    run_job(app, root, &release)
 }
 
 fn run_job(app: &AppHandle, root: &Path, l: &Latest) -> Result<(), String> {
@@ -399,6 +421,9 @@ pub fn zonith_setup(app: AppHandle) -> Result<(), String> {
     let mut cmd = Command::new(&exe);
     #[cfg(not(windows))]
     let mut cmd = crate::host::command(&exe);
+    if let Some(root) = crate::experiments::root("zonith") {
+        cmd.env("TOTK_SETUP_RECENT", root.join("setup.json"));
+    }
     let mut child = cmd
         .current_dir(&cwd)
         .stdin(Stdio::null())

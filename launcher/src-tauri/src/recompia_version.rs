@@ -35,7 +35,7 @@ pub fn installed(root: &Path) -> Option<String> {
 
 /// `installed` for the launcher's own folder.
 pub fn here() -> Option<String> {
-    installed(&crate::paths::exe_dir())
+    installed(&crate::paths::package_dir())
 }
 
 /// Writes `version` into the unpacked package `root`, before it is put in place.

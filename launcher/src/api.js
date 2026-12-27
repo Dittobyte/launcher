@@ -6,7 +6,10 @@ import { invoke } from '@tauri-apps/api/core';
 
 export const api = {
   // Launcher state, settings and the launcher's own options
+  experimentCatalog: (args) => invoke('experiment_catalog', args),
+  switchExperiment: (args) => invoke('switch_experiment', args),
   getConfig: () => invoke('get_config'),
+  worldPlayerLimit: () => invoke('world_player_limit'),
   saveConfig: (args) => invoke('save_config', args),   // { config }
   launcherState: () => invoke('launcher_state'),
   getOverview: () => invoke('get_overview'),

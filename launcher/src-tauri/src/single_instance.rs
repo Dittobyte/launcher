@@ -274,7 +274,7 @@ pub fn spawn_exit_watchdog() {
 /// Entry point called from `main()` after `cli::dispatch`. Returns `Some(PrimaryGuard)` if we are the primary instance, or `None` if
 /// we signaled an existing instance and should exit 0 immediately. On lock-dir error, falls through so startup is never blocked.
 pub fn acquire(version: &str, updated_flag: bool) -> Option<PrimaryGuard> {
-    let Ok(cfg_path) = crate::config::config_path_on_disk() else { return None };
+    let Ok(cfg_path) = crate::config::launcher_config_path() else { return None };
     let dir = cfg_path.parent()?;
     let exe = crate::paths::launcher_path().unwrap_or_default();
     match acquire_in(dir, version, &exe, updated_flag) {

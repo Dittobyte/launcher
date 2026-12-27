@@ -11,7 +11,7 @@ use tauri::AppHandle;
 use crate::states::SetupArg;
 use crate::config::{game_dir, load_config};
 use crate::guard::{ensure_idle, Need};
-use crate::paths::{exe_dir, game_dir_of};
+use crate::paths::{package_dir, game_dir_of};
 use crate::readiness::setup_started;
 use crate::shaders::RunState;
 use crate::{gamebuild, play, preflight, proc_tree, setup_run, setuplog, shaders};
@@ -123,7 +123,7 @@ pub fn setup_status(app: AppHandle, state: SetupArg) -> SetupStatus {
         let cpu = act.sample_cpu(running, now_epoch_ms(), if running { proc_tree::cpu_ms() } else { None });
         (if running { act.last_change_ms } else { None }, cpu)
     };
-    let tools_dir = exe_dir().join("tools");
+    let tools_dir = package_dir().join("tools");
     let cfg = load_config(&app);
     let options = cfg.build_options();
     let state = if gamebuild::is_package_b(&tools_dir) { gamebuild::built_state(&dir, &tools_dir, options) } else { gamebuild::Built::Current };
@@ -144,7 +144,7 @@ pub fn setup_status(app: AppHandle, state: SetupArg) -> SetupStatus {
 pub async fn coop_setup(app: AppHandle) -> Result<gamebuild::Coop, String> {
     let dir = game_dir(&app);
     tauri::async_runtime::spawn_blocking(move || {
-        let tools = exe_dir().join("tools");
+        let tools = package_dir().join("tools");
         if !gamebuild::is_package_b(&tools) && crate::world_server::has_programs(&dir) {
             return gamebuild::Coop { state: "ready", error: String::new() }; // a development tree: CMake built them
         }
@@ -212,7 +212,7 @@ pub async fn preflight(app: AppHandle) -> Result<preflight::Report, String> {
     let cfg = load_config(&app);
     let dir = game_dir_of(&cfg);
     let compact = !cfg.loose_shaders;
-    let tools_dir = exe_dir().join("tools");
+    let tools_dir = package_dir().join("tools");
     tauri::async_runtime::spawn_blocking(move || {
         let build_pending = gamebuild::is_package_b(&tools_dir) && !gamebuild::is_built(&dir, &tools_dir, cfg.build_options());
         let facts = preflight::probe(&dir, &preflight::remaining_of(&dir, build_pending, compact));

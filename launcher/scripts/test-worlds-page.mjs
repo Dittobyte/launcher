@@ -358,6 +358,30 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   store.patch({ coop: { ...store.state.coop, setup: { state: 'ready', error: '' } } }, 'coop');
 }
 
+// Stable and experimental hosts use the same control for direct and relay.
+{
+  const model = await import('../src/world-server-model.js');
+  const saved = store.state.coop.host;
+  for (const mode of ['direct', 'relay']) {
+    for (const limit of [3, 4, 3]) {
+      model.setHostingLimit(limit);
+      check(model.parseMaxPlayers('4') === (limit === 4 ? 4 : null), mode + ' respects ' + limit + ' seats');
+      check(model.normalizeMaxPlayers() === limit && model.normalizeMaxPlayers(2) === 2, mode + ' defaults without replacing a smaller limit');
+      store.patch({ coop: { ...store.state.coop, host: { ...saved, mode, max_players: limit } } }, 'coop');
+      const host = fakeDocument.createElement('div');
+      bodyEl.appendChild(host);
+      const { ctx, cleanup } = makeCtx({ subpage: 'world', params: { path: 'D:/WorldServers/Demo World', name: 'Demo World' } });
+      const dispose = worldMod.render(host, ctx);
+      await tick();
+      check(host.querySelector('#ws-max-players')?.querySelectorAll('option').length === limit, mode + ' shows ' + limit + ' player choices');
+      dispose?.();
+      cleanup();
+      host.remove();
+    }
+  }
+  store.patch({ coop: { ...store.state.coop, host: saved } }, 'coop');
+}
+
 // 4. Own world detail: start, console command, saveFails warning, backup, stop
 {
   const host = fakeDocument.createElement('div');

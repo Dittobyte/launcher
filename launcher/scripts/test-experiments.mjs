@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { catalogReader, experimentView } from '../src/experiment-model.js';
+
+const choices = [{ tag: 'alpha', reason: null }, { tag: 'future', reason: 'Update the launcher' }];
+const stable = { active: null, choices };
+const testing = { active: { tag: 'alpha' }, choices };
+assert.equal(experimentView(stable, 'alpha').canSwitch, true);
+assert.equal(experimentView(stable, '').canSwitch, false);
+assert.equal(experimentView(stable, 'future').canSwitch, false);
+assert.equal(experimentView(stable, 'unknown').canSwitch, false);
+assert.equal(experimentView(testing, 'alpha').canSwitch, false);
+assert.equal(experimentView({ ...testing, error: 'offline', choices: [] }, '').canSwitch, true);
+let calls = 0;
+let ms = 0;
+const read = catalogReader(async (game) => {
+  calls++;
+  if (game === 'error') throw new Error('offline');
+  return game === 'recompia' ? testing : stable;
+}, () => ms);
+assert.deepEqual(await Promise.all([read('recompia'), read('ceus'), read('recompia')]), [testing, stable, testing]);
+assert.equal(calls, 2);
+await read('recompia');
+assert.equal(calls, 2);
+await read('ceus', true);
+assert.equal(calls, 3);
+ms = 300001;
+await read('recompia');
+assert.equal(calls, 4);
+await assert.rejects(read('error'));
+await assert.rejects(read('error'));
+assert.equal(calls, 6);
+console.log('Experiment selection, rollback and per-game catalog tests passed');

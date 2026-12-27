@@ -18,14 +18,21 @@ fn names() -> Vec<String> {
     }
     #[cfg(target_os = "macos")]
     {
-        let out = Command::new("ps").args(["-axo", "comm="]).output();
+        let out = Command::new("ps").args(["-axwwo", "comm="]).output();
         out.map(|o| String::from_utf8_lossy(&o.stdout).lines().filter_map(|l| Some(l.trim().rsplit('/').next()?.to_lowercase())).collect())
             .unwrap_or_default()
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
+        // a game that has ended stays listed until its parent asks for the result; its command line is empty then
+        let alive = |p: &Path| std::fs::read(p.join("cmdline")).is_ok_and(|c| !c.is_empty());
         std::fs::read_dir("/proc")
-            .map(|rd| rd.flatten().filter_map(|e| Some(std::fs::read_to_string(e.path().join("comm")).ok()?.trim().to_lowercase())).collect())
+            .map(|rd| {
+                rd.flatten()
+                    .filter(|e| alive(&e.path()))
+                    .filter_map(|e| Some(std::fs::read_to_string(e.path().join("comm")).ok()?.trim().to_lowercase()))
+                    .collect()
+            })
             .unwrap_or_default()
     }
 }

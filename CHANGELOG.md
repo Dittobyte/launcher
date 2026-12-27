@@ -4,6 +4,7 @@ What players notice, newest first. A release's notes are its section here (`.git
 
 ## Unreleased
 
+- **Ceus** setup now lists compressed game files (.nsz and .xcz) and updates (.nsz) alongside the original formats.
 - **Ceus** now stays at 30 FPS with frame generation off, even with older settings. Under Video, choose Quick Play to start sooner or Preload all to prepare known shaders before playing.
 
 ## 1.1.1

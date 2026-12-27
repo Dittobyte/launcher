@@ -18,6 +18,11 @@ use crate::update;
 /// The installed Recompia that updates compare with (recompia_version.rs), not the launcher's version. None: no package beside the
 /// launcher, a dev build, or an install RecompLauncher keeps (managed.rs), which takes its updates from that launcher only.
 pub fn update_version(app: &AppHandle) -> Option<String> {
+    // The experiment installer owns this package. The legacy updater swaps
+    // files beside the launcher, which would change the stable installation.
+    if crate::experiments::active("recompia").is_some() {
+        return None;
+    }
     if crate::managed::by_recomplauncher() || releases::is_dev_version(&app.package_info().version.to_string()) {
         #[cfg(debug_assertions)]
         if let Ok(v) = std::env::var("PKP_LAUNCHER_UPDATE_CHECK_AS") {
@@ -114,6 +119,9 @@ pub fn check(app: &AppHandle) -> Result<CheckOutcome, CheckFailure> {
 
 /// Installs the update of Recompia, or the build the player picked (update_run.rs does the work).
 fn run_update(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>, play_after: bool) -> Result<(), String> {
+    if wanted.as_ref().is_some_and(|w| w.channel == Channel::Experimental) {
+        return Err("Choose an experiment from the game's channel selector.".into());
+    }
     let plan = || {
         let from = update_version(app).ok_or("This build does not update itself.")?;
         let (target, older) = match &wanted {
@@ -129,6 +137,9 @@ fn run_update(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>,
                 (t, releases::check_pick(&from, &w.tag, w.accepted)?)
             }
         };
+        if releases::Version::parse(&target.tag).is_none() || target.tag.contains('-') {
+            return Err("Only stable versions can replace this installation.".into());
+        }
         let code = Box::new(GameStep::new(&load_config(app), &target.tag));
         Ok(Plan { from, target, older, code })
     };
@@ -167,6 +178,7 @@ pub async fn list_builds(app: AppHandle, channel: String, refresh: Option<bool>)
     tauri::async_runtime::spawn_blocking(move || {
         let Some(version) = update_version(&app) else { return Vec::new() };
         let channel = Channel::parse(&channel);
+        if channel == Channel::Experimental { return Vec::new(); }
         releases::builds_here(&releases::pickable(all_releases_for(&app, refresh.unwrap_or(false), channel), channel), &version)
     }).await.unwrap_or_default()
 }

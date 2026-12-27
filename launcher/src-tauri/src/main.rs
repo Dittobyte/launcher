@@ -100,6 +100,8 @@ mod ratings_cmds;
 mod ratings_token;
 mod readiness;
 mod recompia_version;
+mod experiment_install;
+mod experiments;
 use pokopia_relay as relay;
 mod relay_cmds;
 mod release_names;
@@ -232,6 +234,9 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            experiments::experiment_catalog,
+            experiments::switch_experiment,
+            config::world_player_limit,
             notify::set_notify_texts,
             #[cfg(debug_assertions)]
             testhook::test_report,

@@ -405,6 +405,47 @@ const makeCtx = () => {
   ctx.cleanup();
 }
 
+// A channel preview never installs anything until the player confirms the restart.
+{
+  const { mountExperiments } = await import('../src/pages/experiments.js');
+  const original = { experimentCatalog: api.experimentCatalog, switchExperiment: api.switchExperiment };
+  const changes = [];
+  api.experimentCatalog = async ({ game }) => game === 'ceus' ? {
+    active: null, choices: [
+      { tag: 'future', name: 'Preview', min_launcher: '9.0.0', reason: 'Launcher update required' },
+      { tag: 'alpha', name: 'Test', min_launcher: '1.1.1', reason: null },
+    ],
+  } : { active: { tag: 'offline' }, choices: [], error: 'Offline' };
+  api.switchExperiment = async (args) => { changes.push(args); };
+  for (const game of ['ceus', 'zonith']) {
+    const host = fakeDocument.createElement('div');
+    bodyEl.replaceChildren(host);
+    const dispose = mountExperiments(host, game, game);
+    await tick(5);
+    host.querySelector('[data-exp="toggle"]').click();
+    const choose = (tag) => {
+      const sel = host.querySelector('select');
+      sel.value = tag;
+      sel.dispatchEvent(new FakeEvent('change', { bubbles: true }));
+    };
+    if (game === 'ceus') {
+      choose('future');
+      check(host.textContent.includes('9.0.0') && host.querySelector('[data-exp="apply"]').disabled, 'incompatible experiments show required launcher and block install');
+      choose('alpha');
+    } else {
+      check(host.textContent.includes('Experimental') && host.textContent.includes('Choose a new folder'), 'offline active Zonith shows experiment and isolated folder reminder');
+      choose('');
+    }
+    host.querySelector('[data-exp="apply"]').click();
+    const before = changes.length;
+    bodyEl.querySelector('dialog.dlg').querySelector('[data-answer="ok"]').click();
+    await tick(5);
+    check(changes.length === before + 1 && changes.at(-1).game === game && changes.at(-1).tag === (game === 'ceus' ? 'alpha' : ''), 'confirmed switch applies only to ' + game);
+    dispose();
+  }
+  Object.assign(api, original);
+}
+
 // ===================== 2. ACHIEVEMENTS =====================
 {
   const host = fakeDocument.createElement('div');

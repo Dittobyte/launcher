@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter};
 
-use crate::config::{load_config, store_config};
+use crate::config::load_config;
 use crate::crest::{self, Current, HostStatus, PrepareProgress};
 use crate::crest_host;
 use crate::gh_product::{self, Latest, Progress, ReleaseRow};
@@ -143,8 +143,8 @@ fn host_status(install: &Path, tag: &str, dump: &str, check: bool) -> Option<Res
 
 fn status(app: &AppHandle, refresh: bool, check: bool) -> CrestStatus {
     let (list, release_error) = if crest::SUPPORTED { CREST.releases(&version(app), refresh) } else { (Vec::new(), None) };
-    let latest = latest_of(&list);
-    let dump = load_config(app).crest.dump;
+    let latest = if crate::experiments::active("crest").is_none() { latest_of(&list) } else { None };
+    let dump = dump_path();
     let inst = installed();
     let host = inst.as_ref().and_then(|(c, dir)| host_status(dir, &c.tag, &dump, check));
     let update = match (&inst, &latest) {
@@ -194,6 +194,7 @@ pub async fn crest_download(app: AppHandle) -> Result<(), String> {
 }
 
 fn start_download(app: AppHandle) -> Result<(), String> {
+    crate::gh_product_job::require_stable("crest")?;
     if !crest::SUPPORTED {
         return Err("Crest runs on Windows and Linux only.".into());
     }
@@ -209,19 +210,27 @@ fn start_download(app: AppHandle) -> Result<(), String> {
     };
     let root = CREST.dir()?;
     let tag = latest.tag.clone();
-    CREST.download(
-        app,
-        claim,
-        latest,
-        Box::new(move |top: &Path, _cancel: &AtomicBool| {
-            crest::install_over(&root.join(crest::INSTALL_DIR), top, &root.join("old"))?;
-            crate::settings::write_atomic(&root.join(crest::CURRENT_FILE), &serde_json::to_string(&Current { tag }).map_err(|e| e.to_string())?)
-                .map_err(|e| format!("Could not record the Crest release: {e}"))?;
-            forget_status();
-            *lock(&DESCRIPTION) = None;
-            Ok(())
-        }),
-    )
+    CREST.download(app, claim, latest, place(root, tag))
+}
+
+fn place(root: PathBuf, tag: String) -> crate::gh_product_job::Place {
+    Box::new(move |top, _cancel| {
+        crest::install_over(&root.join(crest::INSTALL_DIR), top, &root.join("old"))?;
+        crate::settings::write_atomic(&root.join(crest::CURRENT_FILE), &serde_json::to_string(&Current { tag }).map_err(|e| e.to_string())?)
+            .map_err(|e| format!("Could not record the Crest release: {e}"))?;
+        forget_status();
+        *lock(&DESCRIPTION) = None;
+        Ok(())
+    })
+}
+
+pub(crate) fn install_experiment(app: &AppHandle, root: &Path, release: Latest) -> Result<(), String> {
+    idle(app)?;
+    let _claim = CREST.claim().ok_or("Crest is busy.")?;
+    if !crest::hosts(&release.tag) {
+        return Err("This Crest release does not support launcher setup.".into());
+    }
+    CREST.run(app, root, &release, place(root.to_owned(), release.tag.clone()))
 }
 
 /// Stops the download or Set up that runs.
@@ -230,13 +239,22 @@ pub fn crest_cancel() {
     CREST.cancel();
 }
 
+fn dump_path() -> String {
+    match crate::experiments::root("crest") {
+        Some(root) => std::fs::read_to_string(root.join("dump-path.txt")).unwrap_or_default(),
+        None => crate::config::stable_crest_dump(),
+    }
+}
+
 /// Records the player's game files for Crest (a .nup or a dump folder).
 #[tauri::command]
 pub fn crest_set_dump(app: AppHandle, path: String) -> Result<(), String> {
     idle(&app)?;
-    let mut cfg = load_config(&app);
-    cfg.crest.dump = path.trim().to_string();
-    store_config(&app, &cfg)?;
+    if let Some(root) = crate::experiments::root("crest") {
+        crate::settings::write_atomic(&root.join("dump-path.txt"), path.trim())?;
+    } else {
+        crate::config::set_stable_crest_dump(path.trim())?;
+    }
     forget_status();
     Ok(())
 }
@@ -251,7 +269,7 @@ fn emit_prepare(app: &AppHandle, p: &PrepareProgress) {
 pub fn crest_prepare(app: AppHandle) -> Result<(), String> {
     idle(&app)?;
     let (_, install) = installed().ok_or("Crest is not installed yet.")?;
-    let dump = load_config(&app).crest.dump;
+    let dump = dump_path();
     if dump.is_empty() {
         return Err("Choose your game files for Crest first.".into());
     }
@@ -311,7 +329,7 @@ pub async fn crest_play(app: AppHandle) -> Result<(), String> {
 fn start_game(app: AppHandle) -> Result<(), String> {
     idle(&app)?;
     let (c, install) = installed().ok_or("Crest is not installed yet.")?;
-    let dump = load_config(&app).crest.dump;
+    let dump = dump_path();
     let host = host_status(&install, &c.tag, &dump, false).ok_or("Choose your game files for Crest first.")??;
     if host.state != "ready" {
         return Err("Crest is not set up yet. Set it up first.".into());

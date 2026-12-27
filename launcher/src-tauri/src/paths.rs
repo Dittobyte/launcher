@@ -40,10 +40,16 @@ fn exe_dir_from(appimage: Option<PathBuf>, appdir: Option<PathBuf>, exe: Option<
     exe.and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_else(|| PathBuf::from("."))
 }
 
+/// Game payload and build tools follow the active Recompia package. The launcher's
+/// own executable, updater and instance lock stay shared across game selections.
+pub fn package_dir() -> PathBuf {
+    crate::experiments::root("recompia").unwrap_or_else(exe_dir)
+}
+
 /// The game folder a fresh install starts from: the launcher's own folder, or -- inside a macOS `.app` -- the folder the bundle
 /// sits in (the bundle carries the launcher only; pkp, pkp.ini and shader_cache stay beside it, where a 26 GB cache belongs).
 pub fn default_game_dir() -> PathBuf {
-    let exe = exe_dir();
+    let exe = package_dir();
     if exe.file_name().is_some_and(|n| n == "MacOS") && exe.parent().is_some_and(|p| p.file_name().is_some_and(|n| n == "Contents")) {
         let beside = exe.parent().and_then(std::path::Path::parent).and_then(std::path::Path::parent);
         // a game folder kept beside the bundle (development) wins over the installed one
@@ -67,6 +73,9 @@ pub fn default_game_dir() -> PathBuf {
 pub fn game_dir_of(cfg: &Config) -> PathBuf {
     // An install RecompLauncher keeps is its own game folder (managed.rs). Its own folder is used even if launcher.json
     // was seeded with an Install folder chosen elsewhere.
+    if let Some(root) = crate::experiments::root("recompia") {
+        return root;
+    }
     if crate::managed::by_recomplauncher() {
         return default_game_dir();
     }
@@ -83,7 +92,7 @@ pub fn game_dir_of(cfg: &Config) -> PathBuf {
 /// NXRT_FS_SAVE_DIR, which overrides [fs] save_dir in the runtime and so here too; empty when unset. The tests never see it: they
 /// work in folders of their own, and following the variable would point them at the real save of the PC they run on.
 pub fn env_save_dir() -> String {
-    if cfg!(test) {
+    if cfg!(test) || crate::experiments::root("recompia").is_some() {
         return String::new();
     }
     std::env::var("NXRT_FS_SAVE_DIR").unwrap_or_default()
@@ -106,6 +115,9 @@ pub fn save_dir_of(game_dir: &Path, ini_value: &str) -> PathBuf {
 /// The folder the runtime keeps its saves in for `game_dir`: NXRT_FS_SAVE_DIR, else pkp.ini [fs] save_dir, else `save` (the runtime's
 /// own rule; saveimport::locate and the profile store ask here).
 pub fn save_dir(game_dir: &Path) -> PathBuf {
+    if let Some(root) = crate::experiments::root("recompia") {
+        return root.join("save");
+    }
     let env = env_save_dir();
     let ini = if env.trim().is_empty() { crate::settings::read_pkp(game_dir).get("fs.save_dir").cloned().unwrap_or_default() } else { env };
     save_dir_of(game_dir, &ini)

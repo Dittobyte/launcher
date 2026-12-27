@@ -56,7 +56,11 @@ export function copyName(worlds, name, program) {
 }
 
 export const MIN_PLAYERS = 1;
-export const MAX_PLAYERS = 3;
+// One limit for the lifetime of the launcher. Switching experiments restarts it.
+export let MAX_PLAYERS = 3;
+export function setHostingLimit(limit) {
+  MAX_PLAYERS = limit === 4 ? 4 : 3;
+}
 export const READY_MARKER = 'bodies: stage up';
 // kExitStuck in pkp_server_feature.cpp: a scene was stuck, so the world could not be saved, and nobody was playing.
 export const EXIT_STUCK = 75;

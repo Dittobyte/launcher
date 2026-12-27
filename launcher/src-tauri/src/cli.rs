@@ -222,6 +222,9 @@ fn absolute(path: &Path) -> Result<PathBuf, String> {
 
 fn install(game: Option<PathBuf>) -> Result<(PathBuf, Config), String> {
     let cfg = config::load_config_from_disk()?;
+    if game.is_some() && crate::experiments::root("recompia").is_some() {
+        return Err("Switch Recompia to Stable before overriding the game folder.".into());
+    }
     let dir = game.unwrap_or_else(|| paths::game_dir_of(&cfg));
     Ok((absolute(&dir)?, cfg))
 }

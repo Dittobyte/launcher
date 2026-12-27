@@ -160,7 +160,7 @@ fn start(app: &AppHandle, r: &Arc<Running>, page: Page, language: &str) -> Resul
     let dir = game_dir(app);
     let save = save_folder(app)?;
     let romfs = editor_app::romfs(&dir)?;
-    let package = editor_app::package(&crate::paths::exe_dir(), &dir)
+    let package = editor_app::package(&crate::paths::package_dir(), &dir)
         .ok_or("This package has no save editor (tools/pokohex). Extract the release zip again so tools/ is complete.")?;
     let root = crate::paths::local_data_dir().ok_or("The launcher's data folder is not known.")?.join("save-editor");
     let program = editor_app::program(&root, &package, || tell(&page, json!({ "t": "unpack" })))?;

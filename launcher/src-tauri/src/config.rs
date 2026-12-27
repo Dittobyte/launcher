@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The launcher's own options (launcher.json in the user's app config folder).
 //!
-//! launcher.json is shared by every install on the machine. Once an install has profiles, the fields in `PLAYER_FIELDS` are the
+//! Stable installs share launcher.json. Each experiment has its own settings. Once an install has profiles, the fields in `PLAYER_FIELDS` are the
 //! active player's: `load_config_from_disk` lays the player's values (profile_store.rs, profiles/<id>/profile.json `launcher`) over
 //! launcher.json, and `store_config_on_disk` writes them back there, leaving launcher.json's own values of those fields as they
 //! were. Every reader keeps calling load_config and every page keeps saving the whole object; without profiles nothing changes.
@@ -144,9 +144,17 @@ pub struct WorldServerEntry {
     pub server_id: String,
 }
 
-/// Player-count bounds for hosting a World Server (three for now: the game has four player places, and the server itself takes one).
 pub const WORLD_MIN_PLAYERS: u8 = 1;
-pub const WORLD_MAX_PLAYERS: u8 = 3;
+
+fn hosting_limit(four_player: bool) -> u8 {
+    if four_player { 4 } else { 3 }
+}
+
+/// The installed game decides which hosting controls the launcher can offer.
+#[tauri::command]
+pub fn world_player_limit() -> u8 {
+    hosting_limit(crate::experiments::has("recompia", "four-player-coop"))
+}
 
 /// Host settings for running a World Server on this PC (launcher.json `world_host`).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -168,7 +176,7 @@ impl Default for WorldHostConfig {
             world_dir: String::new(),
             port: 47620,
             password: String::new(),
-            max_players: WORLD_MAX_PLAYERS,
+            max_players: world_player_limit(),
             mode: "relay".to_string(),
             relay: String::new(),
             server_id: String::new(),
@@ -203,7 +211,7 @@ impl Config {
 
     pub fn build_options_for(&self, game_dir: &Path) -> crate::gamebuild::Options {
         let optimize = self.optimized_build
-            && crate::gamebuild::can_optimize(&crate::paths::exe_dir().join("tools"))
+            && crate::gamebuild::can_optimize(&crate::paths::package_dir().join("tools"))
             && crate::gamebuild::play_test_note(game_dir).is_empty();
         crate::gamebuild::Options { optimize, tune_cpu: self.tune_cpu }
     }
@@ -311,6 +319,19 @@ fn seed_config(shared: &Path, target: &Path) -> io::Result<()> {
 /// on the machine. An install RecompLauncher keeps has its own in RECOMPLAUNCHER_DATA (its docs/DEVELOPERS.md: write to that folder
 /// when it is set), so its dump choice and build options are not another install's; it starts as a copy of the shared one.
 pub fn config_path_on_disk() -> Result<PathBuf, String> {
+    if let Some(root) = crate::experiments::root("recompia") {
+        return Ok(root.join(FILE));
+    }
+    launcher_config_path()
+}
+
+/// The single instance lock is shared even when a game uses isolated settings.
+pub fn launcher_config_path() -> Result<PathBuf, String> {
+    #[cfg(debug_assertions)]
+    if let Some(dir) = std::env::var_os("PKP_LAUNCHER_CONFIG").filter(|v| !v.is_empty()).map(PathBuf::from) {
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        return Ok(dir.join(FILE));
+    }
     // Tauri's desktop app_config_dir: dirs::config_dir joined with the bundle identifier.
     let normal = dirs::config_dir().map(|dir| dir.join(APP_IDENTIFIER));
     let data = std::env::var_os("RECOMPLAUNCHER_DATA").map(PathBuf::from);
@@ -326,6 +347,28 @@ pub fn config_path_on_disk() -> Result<PathBuf, String> {
 
 pub fn config_path(_app: &AppHandle) -> Result<PathBuf, String> {
     config_path_on_disk()
+}
+
+// Crest's stable dump choice belongs to the shared launcher even when
+// Recompia has its own settings. Never apply Recompia's experimental defaults
+// or profile overlays to the shared file when changing this one field.
+pub fn stable_crest_dump() -> String {
+    launcher_config_path().ok().and_then(|p| fs::read(p).ok())
+        .and_then(|bytes| serde_json::from_slice::<Config>(&bytes).ok())
+        .map(|cfg| cfg.crest.dump).unwrap_or_default()
+}
+
+pub fn set_stable_crest_dump(path: &str) -> Result<(), String> {
+    let file = launcher_config_path()?;
+    let mut cfg: Map<String, Value> = match fs::read(&file) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string())?,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Map::new(),
+        Err(e) => return Err(e.to_string()),
+    };
+    let crest = cfg.entry("crest").or_insert_with(|| Value::Object(Map::new()));
+    crest.as_object_mut().ok_or("Invalid Crest settings.")?.insert("dump".into(), Value::String(path.trim().to_string()));
+    let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
+    settings::write_atomic(&file, &text).map_err(|e| format!("cannot save Crest settings: {e}"))
 }
 
 /// The game folder the saved settings name (the launcher's own folder when none).
@@ -373,9 +416,7 @@ pub fn migrate(mut cfg: Config) -> Config {
         cfg.channel = "stable".into();   // releases.rs Channel::Stable (config.rs is also built into the examples, without releases.rs)
         cfg.picked_version.clear();
     }
-    if cfg.world_host.max_players > WORLD_MAX_PLAYERS {   // a launcher.json from before the server took a place of its own
-        cfg.world_host.max_players = WORLD_MAX_PLAYERS;
-    }
+    cfg.world_host.max_players = cfg.world_host.max_players.clamp(WORLD_MIN_PLAYERS, world_player_limit());
     cfg
 }
 
@@ -394,7 +435,7 @@ pub fn save_config(app: AppHandle, mut config: Config) -> Result<(), String> {
     // and Crest's options, set only by crest_set_dump (crest_cmds.rs)
     config.crest = stored.crest;
     // an install RecompLauncher keeps has no Install folder of its own (paths.rs game_dir_of): the one the other installs use stays
-    if crate::managed::by_recomplauncher() {
+    if crate::managed::by_recomplauncher() || crate::experiments::root("recompia").is_some() {
         config.game_dir = stored.game_dir;
     }
     store_config(&app, &config)
@@ -629,12 +670,13 @@ mod tests {
     }
 
     #[test]
-    fn world_host_max_players_defaults_to_three_and_caps_legacy_four() {
-        assert_eq!(WorldHostConfig::default().max_players, WORLD_MAX_PLAYERS);
-        assert_eq!(WORLD_MAX_PLAYERS, 3);
+    fn world_host_uses_the_active_games_limit() {
+        assert_eq!(WorldHostConfig::default().max_players, world_player_limit());
+        assert_eq!(hosting_limit(false), 3);
+        assert_eq!(hosting_limit(true), 4);
         let mut legacy = Config::default();
-        legacy.world_host.max_players = 4;
-        assert_eq!(migrate(legacy).world_host.max_players, WORLD_MAX_PLAYERS);
+        legacy.world_host.max_players = 5;
+        assert_eq!(migrate(legacy).world_host.max_players, world_player_limit());
         let mut two = Config::default();
         two.world_host.max_players = 2;
         assert_eq!(migrate(two).world_host.max_players, 2);

@@ -2,6 +2,7 @@
 // full build list with inline markdown release notes, install / rollback with warnings, live update
 // progress and cancel, and offline fallback.
 import '../style/versions.css';
+import { mountExperiments } from './experiments.js';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { store } from '../store.js';
@@ -47,11 +48,18 @@ export function render(host, ctx) {
   host.innerHTML = `<div class="one">
     <div id="ver-live"></div>
     <div id="ver-error"></div>
+    <div id="ver-channel-picker" hidden></div>
     <section id="ver-controls"></section>
     <div id="ver-lists"></div>
     <p class="ver-foot">${esc(t('Your saves and settings are kept, and a copy of them is made first in the rollback-backups folder next to the game, so you can put them back by hand.'))}</p>
   </div>`;
 
+  const picker = host.querySelector('#ver-channel-picker');
+  let isolated = false;
+  const disposeExperiments = mountExperiments(picker, 'recompia', 'Recompia', (active) => {
+    isolated = !!active;
+    drawAll(store.state);
+  });
   const liveEl = host.querySelector('#ver-live');
   const errorEl = host.querySelector('#ver-error');
   const controlsEl = host.querySelector('#ver-controls');
@@ -69,7 +77,7 @@ export function render(host, ctx) {
   const savedChannel = () => channelOf(config);
   const shownChannel = () => viewChannel ?? savedChannel();
   const pickedVersion = () => pickedOf(config, store.state.app?.version);
-  const locked = (s = store.state) => busy || !config || !canInstall(s) || ['starting', 'running', 'finishing'].includes(gamePhase(s.game));
+  const locked = (s = store.state) => isolated || busy || !config || !canInstall(s) || ['starting', 'running', 'finishing'].includes(gamePhase(s.game));
 
   async function fetchChannel(ch, refresh = false) {
     try {
@@ -253,7 +261,7 @@ export function render(host, ctx) {
         reason: why,
         attrs: { 'data-ver': 'keep', 'data-tag': b.tag, 'data-focus-key': `ver-act:${b.tag}` },
       });
-    } else if (!isInstalled) {
+    } else if (!isInstalled && ch === STABLE && !b.prerelease) {
       const canDo = b.installable && !off;
       const btnReason = !b.installable ? t('Not available yet') : why;
       actionBtn = button(actionLabel(b), {
@@ -383,6 +391,8 @@ export function render(host, ctx) {
   }
 
   function drawAll(s) {
+    picker.hidden = !isolated && shownChannel() !== EXPERIMENTAL;
+    controlsEl.hidden = listsEl.hidden = host.querySelector('.ver-foot').hidden = isolated;
     drawLive(s);
     drawControls(s);
     drawLists(s);
@@ -467,7 +477,7 @@ export function render(host, ctx) {
     if (busy || locked()) return;
     const ch = shownChannel();
     const b = (builds[ch] ?? []).find((x) => x.tag === tag);
-    if (!b || !b.installable) return;
+    if (!b || !b.installable || ch !== STABLE || b.prerelease) return;
 
     const decision = await confirmVersionInstall(b);
     if (!alive || !decision) return;
@@ -560,6 +570,7 @@ export function render(host, ctx) {
   loadAll(false);
 
   return () => {
+    disposeExperiments();
     alive = false;
     host.removeEventListener('click', onClick);
     host.removeEventListener('change', onChange);

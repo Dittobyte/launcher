@@ -42,7 +42,7 @@ pub use shutdown::stop_server;
 use std::thread;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use crate::config::{WORLD_MAX_PLAYERS, WORLD_MIN_PLAYERS};
+use crate::config::{world_player_limit, WORLD_MIN_PLAYERS};
 use crate::world_version::{self, Game};
 use crate::{fsutil, host, paths, play, saveimport, world_album, world_source};
 
@@ -283,9 +283,25 @@ impl WorldServerState {
 
 /// Where the launcher stores created world server folders.
 pub fn worlds_root(game_dir: &Path) -> PathBuf {
-    paths::local_data_dir()
+    crate::experiments::root("recompia").or_else(paths::local_data_dir)
         .unwrap_or_else(|| game_dir.to_path_buf())
         .join("world-servers")
+}
+
+// A stale folder selection or an explicit path must not point an experimental
+// server or backup restore at a stable world. Imports still copy from any source.
+fn check_world_folder(dir: &Path) -> Result<(), String> {
+    let Some(root) = crate::experiments::root("recompia") else { return Ok(()) };
+    check_world_in(&root, dir)
+}
+
+fn check_world_in(root: &Path, dir: &Path) -> Result<(), String> {
+    let expected = root.canonicalize().map_err(|e| e.to_string())?.join("world-servers");
+    let chosen = dir.canonicalize().map_err(|e| e.to_string())?;
+    if chosen.parent() != Some(expected.as_path()) {
+        return Err("Choose or create a test world in this experiment's world list.".into());
+    }
+    Ok(())
 }
 
 fn client_save_dir_in(base: &Path, profile_id: &str) -> Result<PathBuf, String> {
@@ -302,7 +318,7 @@ fn client_save_dir_in(base: &Path, profile_id: &str) -> Result<PathBuf, String> 
 /// Per-profile co-op client folder. The default profile keeps `world-client-save` so existing
 /// players keep their identity, bag, and name; additional profiles get isolated sibling folders.
 pub fn client_save_dir_for_profile(game_dir: &Path, profile_id: &str) -> Result<PathBuf, String> {
-    let base = paths::local_data_dir().unwrap_or_else(|| game_dir.to_path_buf());
+    let base = crate::experiments::root("recompia").or_else(paths::local_data_dir).unwrap_or_else(|| game_dir.to_path_buf());
     client_save_dir_in(&base, profile_id)
 }
 
@@ -536,7 +552,7 @@ pub fn copy_client_look_source(sp_save: &Path, key: &str, client_save: &Path) ->
 /// Checks `<local_data_dir>/world-starter` first, then `<game_dir>/world-starter`. One the co-op programs cannot read does not count.
 pub fn starter_world_dir(game_dir: &Path) -> Option<PathBuf> {
     let mut candidates = Vec::new();
-    if let Some(local) = paths::local_data_dir() {
+    if let Some(local) = crate::experiments::root("recompia").or_else(paths::local_data_dir) {
         candidates.push(local.join("world-starter"));
     }
     candidates.push(game_dir.join("world-starter"));
@@ -580,7 +596,7 @@ pub fn create_new_world(game_dir: &Path, name: &str) -> Result<WorldFolder, Stri
     }
     let (dst, final_name) = allocate_world_dir(game_dir, name);
     fs::create_dir_all(&dst).map_err(|e| format!("Cannot create world folder {}: {e}", dst.display()))?;
-    write_server_toml(&dst, 47620, "", WORLD_MAX_PLAYERS, "", "")?;
+    write_server_toml(&dst, 47620, "", world_player_limit(), "", "")?;
     Ok(WorldFolder {
         name: final_name,
         path: dst.display().to_string(),
@@ -600,6 +616,7 @@ pub fn init_new_world(state: &WorldServerState, game_dir: &Path, world_dir: &str
         return Err("Select or create a world folder first.".into());
     }
     let dir = PathBuf::from(trimmed);
+    check_world_folder(&dir)?;
     if !dir.is_dir() {
         return Err(format!("World folder does not exist: {}", dir.display()));
     }
@@ -629,7 +646,7 @@ pub fn init_new_world(state: &WorldServerState, game_dir: &Path, world_dir: &str
             name(coop)
         ));
     }
-    let _ = host::sync_runtime_files(&paths::exe_dir(), game_dir);
+    let _ = host::sync_runtime_files(&paths::package_dir(), game_dir);
     let player = joining_profile(game_dir, profile_id)?;
     // This world has no character yet whose ID the player could take over: the account folder named here does not exist.
     let id = world_source::joining_uuid(&player.client_save, &player.solo_save, &player.solo_key, &player.nickname, &dir.join("account").join(&player.solo_key))?;
@@ -856,7 +873,7 @@ pub fn write_server_toml(
     server_id: &str,
 ) -> Result<(), String> {
     let path = world_dir.join("server.toml");
-    let max_p = max_players.clamp(WORLD_MIN_PLAYERS, WORLD_MAX_PLAYERS);
+    let max_p = max_players.clamp(WORLD_MIN_PLAYERS, world_player_limit());
     let world_name = world_dir
         .file_name()
         .map(|s| s.to_string_lossy().to_string())
@@ -1183,7 +1200,7 @@ const NOT_SET_UP: &str = if cfg!(windows) {
     "Co-op runs on Windows only for now."
 };
 
-/// Locates a dedicated world program (`recompia-server` or `recompia-world`) in `game_dir` first, then `paths::exe_dir()`.
+/// Locates a dedicated world program (`recompia-server` or `recompia-world`) in `game_dir` first, then `paths::package_dir()`.
 /// Never falls back to solo `pkp.exe`, which has no world-server or world-client code.
 fn find_world_exe(game_dir: &Path, stem: &str) -> Result<PathBuf, String> {
     let name = if host::native_game() {
@@ -1195,7 +1212,7 @@ fn find_world_exe(game_dir: &Path, stem: &str) -> Result<PathBuf, String> {
     if in_game.is_file() {
         return Ok(in_game);
     }
-    let in_launcher = paths::exe_dir().join(&name);
+    let in_launcher = paths::package_dir().join(&name);
     if in_launcher.is_file() {
         return Ok(in_launcher);
     }
@@ -1246,10 +1263,12 @@ pub fn start_server(state: &WorldServerState, game_dir: &Path, opts: &StartOptio
     if opts.port == 0 {
         return Err("Port must be between 1 and 65535.".into());
     }
-    if !(WORLD_MIN_PLAYERS..=WORLD_MAX_PLAYERS).contains(&opts.max_players) {
-        return Err(format!("Max players must be between {WORLD_MIN_PLAYERS} and {WORLD_MAX_PLAYERS}."));
+    let limit = world_player_limit();
+    if !(WORLD_MIN_PLAYERS..=limit).contains(&opts.max_players) {
+        return Err(format!("Max players must be between {WORLD_MIN_PLAYERS} and {limit}."));
     }
     let world_dir = PathBuf::from(opts.world_dir.trim());
+    check_world_folder(&world_dir)?;
     if opts.world_dir.trim().is_empty() || !world_dir.is_dir() {
         return Err("Choose or create a world folder before starting the server.".into());
     }
@@ -1260,8 +1279,16 @@ pub fn start_server(state: &WorldServerState, game_dir: &Path, opts: &StartOptio
         );
     }
     let exe = server_exe(game_dir)?;
-    world_version::may_open(&world_dir, world_version::coop_game(game_dir, &exe))?;
-    let _ = host::sync_runtime_files(&paths::exe_dir(), game_dir);
+    let game = world_version::coop_game(game_dir, &exe);
+    if opts.max_players == 4 {
+        // A selection alone does not mean the user has rebuilt the co-op executables yet.
+        let tools = paths::package_dir().join("tools");
+        if game != Some(Game::V3_0_0) || crate::gamebuild::coop_state(game_dir, &tools).state != "ready" {
+            return Err("Set up co-op with game version 3.0.0 and this experimental build before hosting four players.".into());
+        }
+    }
+    world_version::may_open(&world_dir, game)?;
+    let _ = host::sync_runtime_files(&paths::package_dir(), game_dir);
 
     let mut inner = state.0.lock().unwrap();
     refresh_locked(&mut inner);
@@ -1521,7 +1548,7 @@ pub fn join_server(
     }
     let player = joining_profile(game_dir, profile_id)?;
     let exe = client_exe(game_dir)?;
-    let _ = host::sync_runtime_files(&paths::exe_dir(), game_dir);
+    let _ = host::sync_runtime_files(&paths::package_dir(), game_dir);
 
     let has_profiles = crate::profiles::exists(game_dir);
     let (player_ini_rel, player_controls_rel) = if has_profiles {
@@ -1653,6 +1680,19 @@ pub fn join_server(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn experiment_only_hosts_its_own_worlds() {
+        let root = std::env::temp_dir().join(format!("pkp_test_world_{}", std::process::id()));
+        let test = root.join("world-servers/test");
+        let regular = root.join("stable");
+        fs::create_dir_all(&test).unwrap();
+        fs::create_dir_all(&regular).unwrap();
+        assert!(check_world_in(&root, &test).is_ok());
+        assert!(check_world_in(&root, &regular).is_err());
+        assert!(check_world_in(&root, &test.join("../../stable")).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn mod_profile_follows_solo_without_changing_the_save_account() {
@@ -1913,9 +1953,9 @@ mod tests {
         assert!(second.contains("relay = \"\""));
         assert!(second.contains("server_id = \"\""));
 
-        write_server_toml(&base, 47640, "", 4, "", "").unwrap();
+        write_server_toml(&base, 47640, "", 5, "", "").unwrap();
         let capped = fs::read_to_string(base.join("server.toml")).unwrap();
-        assert!(capped.contains(&format!("max_players = {WORLD_MAX_PLAYERS}")));
+        assert!(capped.contains(&format!("max_players = {}", world_player_limit())));
         let _ = fs::remove_dir_all(&base);
     }
 

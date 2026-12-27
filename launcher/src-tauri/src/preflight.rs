@@ -132,18 +132,21 @@ pub fn disk_needed(r: &Remaining) -> u64 {
 }
 
 /// Reads the shader state of a game folder (the marker and the finished rows) into `Remaining`. `compact`: the setup's choice for a
-/// cache with nothing translated yet (config loose_shaders off).
-pub fn remaining_of(game_dir: &Path, build_pending: bool, compact: bool) -> Remaining {
+/// cache with nothing translated yet (config loose_shaders off). `main`: the game Set up will use; when the cache was made from another
+/// version, the shader sources are extracted again and the shaders that changed are translated.
+pub fn remaining_of(game_dir: &Path, main: Option<&Path>, build_pending: bool, compact: bool) -> Remaining {
     let m = shaders::read_marker(game_dir);
+    let changed = main.is_some_and(|main| shaders::game::changed(&m, main));
     let results = game_dir.join(shaders::SPIRV_REL).join("results.tsv");
     // header + one row per translated block
     let done = std::fs::read(&results).map(|b| b.iter().filter(|&&c| c == b'\n').count().saturating_sub(1) as u64).unwrap_or(0);
     Remaining {
         build_pending,
         // a table that lost rows is repaired by Set up, which needs the shader sources again
-        shaders_complete: shaders::is_complete(game_dir) && shaders::rows_missing(game_dir).is_none(),
-        corpus_present: m.extracted && game_dir.join("shader_cache").join("corpus").join("unique_all.tsv").is_file(),
-        shaders_done: done,
+        shaders_complete: !changed && shaders::is_complete(game_dir) && shaders::rows_missing(game_dir).is_none(),
+        corpus_present: !changed && m.extracted && game_dir.join("shader_cache").join("corpus").join("unique_all.tsv").is_file(),
+        // how many changed is only known once the sources are read; between 2.0.1a and 3.0.0 it was about a third
+        shaders_done: if changed { done * 2 / 3 } else { done },
         shaders_total: m.blocks as u64,
         compact: shaders::storage_of(game_dir, &m, compact) == "compact",
     }
@@ -578,5 +581,31 @@ mod sys {
             }
             super::list_gpus(std::mem::transmute::<*mut libc::c_void, super::GetProc>(gpa))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cache_of_another_game_version_needs_room_for_the_sources_and_the_changed_shaders() {
+        let dir = std::env::temp_dir().join(format!("pkp-preflight-game-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(shaders::SPIRV_REL)).unwrap();
+        std::fs::write(dir.join(shaders::SPIRV_REL).join("results.tsv"), "hash\n".to_string() + &(0..300).map(|i| format!("{i:016x}\n")).collect::<String>()).unwrap();
+        let mut head = vec![0u8; 0x70];
+        head[..4].copy_from_slice(b"NSO0");
+        let main = dir.join("main");
+        std::fs::write(&main, head).unwrap();
+        let need = |game: &str, main: Option<&Path>| {
+            let marker = format!(r#"{{"romfs":"r","extracted":false,"blocks":300,"complete":true,"translator":2,"storage":"compact","game":"{game}"}}"#);
+            std::fs::write(shaders::cache_dir(&dir).join("setup.json"), marker).unwrap();
+            disk_needed(&remaining_of(&dir, main, false, true))
+        };
+        assert_eq!(need(&"0".repeat(40), Some(&main)), 0, "the same game: nothing left to do");
+        assert_eq!(need(&"1".repeat(40), Some(&main)), CORPUS_BYTES + PACKED_BYTES / 3 + CHUNK_BYTES);
+        assert_eq!(need(&"1".repeat(40), None), 0, "no main to compare with");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

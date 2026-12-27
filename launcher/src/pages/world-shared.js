@@ -300,10 +300,24 @@ export function clientExitBannersHtml(status, profiles = [], opts = {}) {
   }).join('');
 }
 
-/** Co-op program setup block (missing / old / none / failed / paused / running). */
+/** The game files are another version's than the shaders (readiness "rebase"): a hint only, so a world can still be played. */
+function staleShadersBannerHtml(appState) {
+  const ready = appState?.app?.readiness;
+  if (ready?.kind !== 'rebase' || appState?.setup?.progress?.state === 'running') return '';
+  return `<div class="prob prob-warn" role="status">
+    ${icon('triangle-alert')}
+    <h2>${esc(t('Finish update'))}</h2>
+    <p>${esc(fromBackend(ready.detail))}</p>
+    <div class="acts">
+      ${button(t('Finish update'), { variant: 'primary sm', icon: 'wrench', attrs: { 'data-world-common': 'finish-update' } })}
+    </div>
+  </div>`;
+}
+
+/** Co-op program setup block (missing / old / none / failed / paused / running), or the hint that the shaders are another version's. */
 export function coopSetupBannerHtml(coop, appState) {
   const cs = coop?.setup;
-  if (!cs || cs.state === 'ready') return '';
+  if (!cs || cs.state === 'ready') return staleShadersBannerHtml(appState);
   const [title, line] = coopSetupText(cs);
   const p = appState?.setup?.progress;
   if (p?.state === 'running') {
@@ -380,6 +394,9 @@ export function handleCommonWorldClick(target, ctx, coopStore) {
   switch (btn.dataset.worldCommon) {
     case 'setup-coop':
       coopStore.startCoopSetup(ctx);
+      return true;
+    case 'finish-update':
+      store.startSetup();
       return true;
     case 'pause-setup':
       store.pauseSetup();

@@ -807,6 +807,35 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   store.patch({ setup: prevSetup, coop: { ...store.state.coop, setup: prevCoopSetup } }, 'setup');
 }
 
+// 8b. The shaders are another game version's (readiness "rebase"): the world pages say so too and the world can still be started
+{
+  const prevApp = store.state.app;
+  const prevSetup = store.state.setup;
+  const detail = 'Your game files changed to another version, so some shaders no longer fit. Press Finish update: it translates only the shaders that changed.';
+  const of = (kind, setup = 'ready') => shared.coopSetupBannerHtml({ setup: { state: setup } }, { app: { readiness: { kind, detail } }, setup: { progress: { state: 'idle' } } });
+  check(of('rebase').includes('data-world-common="finish-update"') && of('rebase').includes('no longer fit'), 'Stale shaders show Finish update on the co-op pages');
+  check(of('ready') === '' && of('setup') === '', 'No shader hint for a right cache or an install without single-player shaders');
+  check(!of('rebase', 'missing').includes('finish-update'), 'Co-op that is not set up shows only its own block');
+
+  store.patch({ app: { ...prevApp, readiness: { kind: 'rebase', detail } } }, 'app');
+  const host = fakeDocument.createElement('div');
+  bodyEl.appendChild(host);
+  const { ctx, cleanup } = makeCtx({ subpage: 'world', params: { path: 'D:/WorldServers/Demo World' } });
+  const dispose = worldMod.render(host, ctx);
+  await tick();
+  check(host.querySelector('[data-world-common="finish-update"]') && !host.querySelector('[data-w-act="start"]')?.disabled, 'The world page shows the hint and does not block Start');
+  let started = 0;
+  const origStartSetup = store.startSetup;
+  store.startSetup = async () => { started++; return true; };
+  host.querySelector('[data-world-common="finish-update"]')?.click();
+  check(started === 1, 'Finish update starts Set up');
+  store.startSetup = origStartSetup;
+  dispose?.();
+  cleanup();
+  host.remove();
+  store.patch({ app: prevApp, setup: prevSetup }, 'app');
+}
+
 // 9. U4/X5: Failed Start server / Join persists in problem block on Overview & world pages until dismissed or retried
 {
   const origStart = api.worldServerStart;

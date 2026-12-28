@@ -2,6 +2,12 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.4
+
+- **Recompia Events** and **Community Achievements** are now installed as soon as **Set up** finishes. They used to be missing from the **Mods** page until the launcher was closed and opened again.
+- **Linux:** the launcher now installs both and keeps them on, as on Windows. To turn one off, choose **Unlock** on the **Mods** page.
+- **Mods:** a mod you unlocked and removed can be brought back with **Lock** also when no other mod is installed.
+
 ## 1.3.3
 
 - **Games:** **Play**, **Install** and the other buttons on a game's card work at the first click. A click was ignored when the card had grown under the mouse. In co-op, **Play** there now also opens **New world** or the world's page when that is needed first.

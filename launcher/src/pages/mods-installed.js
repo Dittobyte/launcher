@@ -396,7 +396,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
       patchNode(listEl, `<div class="mods-loading">${icon('loader-circle', 'spin')}<span>${esc(t('Loading'))}</span></div>`);
       return;
     }
-    if (!view.mods.length) {
+    if (!view.mods.length && (coop || !view.removed?.length)) {
       patchNode(listEl, `<div class="mods-empty">
         ${icon('puzzle')}
         <div>
@@ -742,6 +742,7 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
   ctx?.beforePlay?.(flush);
 
   const offStore = ctx?.on?.((_s, why) => {
+    if (why === 'mods' && !busy) loadList();
     if (['app', 'game', 'task', 'setup', 'update', 'storage'].includes(why)) drawAll();
   });
 

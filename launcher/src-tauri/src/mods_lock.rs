@@ -4,8 +4,8 @@
 //! the player unlocks it; the achievements' `share` setting has a lock of its own. Launcher options hold the locks (config.rs
 //! `achievements_unlocked`, `achievements_sharing_unlocked`, `events_unlocked`; off = locked, the default).
 //!
-//! - Keeping (`keep`, `keep_all`): at every launcher start and when the player locks again. With the game set up (pkp.exe in the game
-//!   folder), a game version the mod is made for, and the mod locked: a missing mod is installed through the Browse install path
+//! - Keeping (`keep`, `keep_all`): at every launcher start, when Set up finishes and when the player locks again. With the game set
+//!   up (host.rs `game_exe` in the game folder), a game version and a system the mod is made for, and the mod locked: a missing mod is installed through the Browse install path
 //!   (mods_install.rs `install_best`: the launcher's own copy unless the hub's is newer; the hub's from its server only, size and SHA-256
 //!   checked) with the player's yes recorded for that one id (the launcher fetched it, as a Browse install), switched on and its sharing
 //!   on, with no question (the owner's call). Installed but off: switched on, unless its code is not allowed (a file that did not come
@@ -30,6 +30,9 @@ use crate::settings::{self, PKP_INI};
 /// The mod's sharing setting (its mod.toml: "Share my achievements with other players").
 pub const SHARE: &str = "share";
 
+/// What both mods' packages have code for (`bin/<system>/`; mods_carried.rs tests it).
+pub const PLATFORMS: &[&str] = &["windows-x64", "linux-x64"];
+
 /// One mod the launcher keeps installed and on.
 pub struct Kept {
     /// its lock's name for the pages and `mods_set_lock`
@@ -42,6 +45,8 @@ pub struct Kept {
     share: Option<&'static str>,
     /// the game versions it is made for: on another one it is not installed or switched on
     games: &'static [&'static str],
+    /// the systems it has code for (`ffi::platform_tag`): on another one it is not installed or switched on
+    platforms: &'static [&'static str],
     locked: fn(&Locks) -> bool,
     set_unlocked: fn(&mut Config, bool),
 }
@@ -53,6 +58,7 @@ pub const ACHIEVEMENTS: Kept = Kept {
     refusal: "Community Achievements is locked: unlock it first to switch it off or remove it.",
     share: Some(SHARE),
     games: &["2.0.1", "3.0.0"],
+    platforms: PLATFORMS,
     locked: |l| l.kept,
     set_unlocked: |c, v| c.achievements_unlocked = v,
 };
@@ -64,10 +70,18 @@ pub const EVENTS: Kept = Kept {
     refusal: "Recompia Events is locked: unlock it first to switch it off or remove it.",
     share: None,
     games: &["3.0.0"],
+    platforms: PLATFORMS,
     locked: |l| l.events,
     set_unlocked: |c, v| c.events_unlocked = v,
 };
 pub const KEPT: [&Kept; 2] = [&ACHIEVEMENTS, &EVENTS];
+
+impl Kept {
+    /// The game is set up in `game_dir` (`pkp.exe` on Windows, `pkp` on Linux and macOS) and the mod is made for it and this system.
+    fn ready(&self, game_dir: &Path) -> bool {
+        crate::host::game_exe(game_dir).is_file() && self.platforms.contains(&ffi::platform_tag()) && self.games.contains(&ffi::game_version())
+    }
+}
 
 pub fn kept(id: &str) -> Option<&'static Kept> {
     KEPT.into_iter().find(|k| k.id == id)
@@ -216,8 +230,8 @@ impl Have {
     }
 }
 
-/// What keeping a mod needs. `on`: it is locked, `sharing`: its sharing is. `ready`: the game is set up (pkp.exe in the game folder) and
-/// is a version the mod is made for. `have`: the mod, None when it is not installed.
+/// What keeping a mod needs. `on`: it is locked, `sharing`: its sharing is. `ready`: the game is set up and the mod is made for it
+/// (`Kept::ready`). `have`: the mod, None when it is not installed.
 pub fn steps(on: bool, sharing: bool, ready: bool, have: Option<Have>) -> Vec<Step> {
     if !ready {
         return Vec::new();
@@ -263,7 +277,7 @@ fn install(game_dir: &Path, k: &Kept, load: impl FnOnce() -> Result<(Catalog, bo
 
 /// Keeps one mod's locks (see the top): returns what was done. `load` gives the hub's list (only asked for when the mod is missing).
 pub fn keep(game_dir: &Path, locks: Locks, k: &Kept, load: impl FnOnce() -> Result<(Catalog, bool), String>) -> Result<Vec<Step>, String> {
-    let ready = game_dir.join("pkp.exe").is_file() && k.games.contains(&ffi::game_version());
+    let ready = k.ready(game_dir);
     if !ready {
         return Ok(Vec::new());
     }
@@ -360,11 +374,11 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// A game folder with pkp.exe and, when `installed`, the mod as a folder with its two settings.
+    /// A game folder with this system's game program and, when `installed`, the mod as a folder with its two settings.
     fn game(name: &str, installed: bool) -> std::path::PathBuf {
         let dir = temp_game_dir(name);
         let mods_dir = mods::ensure_mods_dir(&dir).unwrap();
-        fs::write(dir.join("pkp.exe"), b"MZ").unwrap();
+        fs::write(crate::host::game_exe(&dir), b"MZ").unwrap();
         if installed {
             let m = mods_dir.join(MOD_ID);
             fs::create_dir_all(&m).unwrap();

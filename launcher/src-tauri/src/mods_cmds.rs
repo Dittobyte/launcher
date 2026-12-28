@@ -142,7 +142,7 @@ pub async fn mods_auto_update(app: AppHandle) -> Result<Vec<Updated>, String> {
     .await
 }
 
-/// At launcher start, and when the PC is back online: the locks into pkp.ini, installed copies older than the launcher's own replaced (mods_carried.rs `refresh`,
+/// At launcher start, when Set up finishes, and when the PC is back online: the locks into pkp.ini, installed copies older than the launcher's own replaced (mods_carried.rs `refresh`,
 /// logged only), then the locked mods kept installed and on (mods_lock.rs `keep_all`). Returns what keeping did for each, for the page's
 /// lines. Quietly nothing while the game, Set up or an update runs, and when the hub cannot be reached (the next start tries again).
 #[tauri::command]

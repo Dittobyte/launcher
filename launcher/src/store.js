@@ -45,7 +45,7 @@ let zonithAsked = 0;      // zonith_status requests made, numbered; a reply olde
 let zonithEvent = null;   // the last zonith-progress as { job, at: zonithAsked when it came }
 let activitySeq = 0;      // monotonic counter for store.notifyActivity events (read by Activity)
 
-/** Applies a patch, derives `task`, tells subscribers. `why`: 'app' | 'setup' | 'game' | 'news' | 'task' | 'update' | 'drop' | 'storage'. */
+/** Applies a patch, derives `task`, tells subscribers. `why`: 'app' | 'setup' | 'game' | 'news' | 'task' | 'update' | 'drop' | 'storage' | 'mods'. */
 function set(patch, why) {
   Object.assign(store.state, patch);
   store.state.task = taskOf(store.state);
@@ -130,6 +130,7 @@ async function onSetupEvent(p) {
   if (p.state === 'running') return;
   await store.refresh();
   if (was === 'running' && p.state === 'done') toast(recompiaSays(t('Setup finished')), 'ok');
+  if (p.state === 'done') await store.keepLockedMods();   // the start found no game to keep them in; before Play, which holds the mods
   if (was === 'running' && p.state === 'error') toast(recompiaSays(t('Setup stopped with an error')), 'error');
   await finishRecompiaAutoPlay({ jobKey: 'recompia:setup', failed: p.state !== 'done' });
 }
@@ -307,12 +308,13 @@ export const store = {
   },
 
   /** The mods the launcher keeps on (Community Achievements and its sharing, Recompia Events, mods_lock.rs): installed or switched back on
-   *  at start unless the player unlocked them, then one message says what changed. Offline or busy: nothing, the next start tries again. Never in Play's way. */
+   *  at start and when Set up finishes, unless the player unlocked them, then one message says what changed. Offline or busy: nothing, the next start tries again. Never in Play's way. */
   async keepLockedMods() {
     try {
       const line = keptText(await api.modsKeepLocked());
       if (!line) return;
       toast(line, 'ok');
+      set({}, 'mods');   // an open Mods page lists them
       await store.refresh();   // a new mod may need hook points: readiness says Set up again
     } catch (e) {
       console.warn('mods_keep_locked', e);

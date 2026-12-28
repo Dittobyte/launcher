@@ -271,6 +271,7 @@ const { emit } = await import('@tauri-apps/api/event');
 mockWindows('main');
 
 const calls = [];
+let mockKept = [];
 let mockModsEnabled = true;
 let mockReadiness = { kind: 'ready', detail: '' };
 let mockSetupStatus = {
@@ -349,7 +350,7 @@ mockIPC((cmd, args) => {
     case 'read_settings': return { pkp: {}, controls: {} };
     case 'saved_game_build': return '';
     case 'cloud_signin_state': return { state: 'off' };
-    case 'mods_keep_locked': return [];
+    case 'mods_keep_locked': return structuredClone(mockKept);
     case 'mods_auto_update': return [];
     case 'pad_poll': return null;
     case 'coop_setup': return { state: 'ready', error: '' };
@@ -665,6 +666,23 @@ mockSetupStatus = { ...mockSetupStatus, progress: { state: 'cancelled', phase: '
 await emit('setup-status', mockSetupStatus.progress);
 await tick(60);
 check(calls.filter(([c]) => c === 'start_setup').length === startsBefore + 1, 'Start this step again continues setup once paused');
+
+// The launcher start found no game: Set up finishing keeps the locked mods, and only then does Play when it is done start the game
+const keepsBefore = calls.filter(([c]) => c === 'mods_keep_locked').length;
+mockSetupStatus = { ...mockSetupStatus, progress: { state: 'error', phase: 'link', done: 0, total: 1, message: 'No.' } };
+await emit('setup-status', mockSetupStatus.progress);
+await tick(60);
+check(calls.filter(([c]) => c === 'mods_keep_locked').length === keepsBefore, 'a setup that failed keeps no mods');
+let modsChanged = 0;
+const offMods = store.subscribe((_s, why) => { if (why === 'mods') modsChanged++; });
+mockKept = [{ what: 'events', steps: ['install'] }];
+mockSetupStatus = { ...mockSetupStatus, progress: { state: 'done', phase: 'link', done: 1, total: 1, message: 'Setup finished.' } };
+await emit('setup-status', mockSetupStatus.progress);
+await tick(60);
+check(calls.filter(([c]) => c === 'mods_keep_locked').length === keepsBefore + 1, 'Set up finishing installs the mods the launcher keeps on');
+check(modsChanged === 1, 'an open Mods page is told');
+mockKept = [];
+offMods?.();
 
 dispose();
 ctx.cleanup();

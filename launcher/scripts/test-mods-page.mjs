@@ -403,6 +403,21 @@ function makeCtx(extra = {}) {
   await tick(60);
   check(events()?.querySelector('[data-act="toggle-mod"]').disabled === true && !host.querySelector('.mod-restore-row'), 'Lock installs it again and keeps it on');
 
+  // the last mod unlocked and removed: Lock is still offered; an open page shows a mod the launcher installed by itself
+  const tauri = window.__TAURI_INTERNALS__;
+  const realInvoke = tauri.invoke;
+  tauri.invoke = async (cmd, ...rest) => {
+    const res = await realInvoke(cmd, ...rest);
+    return cmd === 'mods_list' ? { ...res, mods: [], removed: [{ what: 'events', name: 'Recompia Events' }] } : res;
+  };
+  store.patch({}, 'mods');
+  await tick(60);
+  check(!events() && !!host.querySelector('.mod-restore-row [data-act="lock"][data-id="events"]'), 'with no mod installed a removed one still offers Lock');
+  tauri.invoke = realInvoke;
+  store.patch({}, 'mods');
+  await tick(60);
+  check(!!events() && !host.querySelector('.mod-restore-row'), 'the open page lists the mods again when the launcher changed them');
+
   // Background task shows visible disabled reason banner on Installed mods (U8)
   store.patch({ update: { phase: 'download', done: 50, total: 100 } }, 'update');
   await tick(20);

@@ -109,6 +109,16 @@ mod tests {
     }
 
     #[test]
+    fn each_carried_package_has_code_for_the_systems_it_is_kept_on() {
+        for c in CARRIED {
+            for p in crate::mods_lock::PLATFORMS {
+                let folder = format!("bin/{p}/mod.");
+                assert!(c.bytes.windows(folder.len()).any(|w| w == folder.as_bytes()), "{} for {p}", c.id);
+            }
+        }
+    }
+
+    #[test]
     fn the_hub_wins_only_with_a_newer_version() {
         let c = find(crate::achievements::MOD_ID).unwrap();
         assert!(c.wins_over(None) && c.wins_over(Some("0.4.0")) && c.wins_over(Some("0.4.2")) && c.wins_over(Some(c.version)));

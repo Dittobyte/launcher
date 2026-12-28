@@ -501,6 +501,7 @@ export function launcherSettingsEntries(actions = {}) {
     item('bug-logs', secAbout, '[data-ab="save-logs"]', t('Save logs'), 'Save logs', 'bug report zip diagnostics'),
     item('licences', secAbout, '[data-ab="licences"]', t('Licences'), 'Licences', 'licenses open source gpl'),
     item('credits', secAbout, '[data-ab="toggle-credits"]', t('Picture credits'), 'Picture credits', 'artists steamgriddb art'),
+    item('coop-thanks', secAbout, '[data-ab="toggle-thanks"]', t('Co-op testers'), 'Co-op testers', 'thanks thank you credits bug reports coop multiplayer'),
   ];
 
   // Harmless shell-level actions

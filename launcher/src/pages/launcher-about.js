@@ -1,4 +1,5 @@
-// Launcher settings > About: the launcher's version and its notes, bug report zip, licences, picture credits with artists, links.
+// Launcher settings > About: the launcher's version and its notes, bug report zip, licences, picture credits with artists,
+// thanks to the co-op testers, links.
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { store } from '../store.js';
@@ -6,11 +7,12 @@ import { getGames } from '../games/index.js';
 import { LOOKS } from '../games.js';
 import { saveLogs } from '../log-bundle.js';
 import { openLinkOrReport } from '../report-dialog.js';
-import { BUG_CHOOSE_URL, DISCORD_URL, LAUNCHER_SOURCE_URL, PRIVACY_URL, pictureCredits } from '../launcher-settings-model.js';
+import { BUG_CHOOSE_URL, COOP_THANKS, DISCORD_URL, LAUNCHER_SOURCE_URL, PRIVACY_URL, pictureCredits } from '../launcher-settings-model.js';
 import { button, errText, esc, metaJoin, patchHtml, row, toast } from '../ui/index.js';
 
 export function mountAbout(host, ctx) {
   let showCredits = false;
+  let showThanks = false;
   let savingLogs = false;
   let alive = true;
 
@@ -30,6 +32,18 @@ export function mountAbout(host, ctx) {
         ${button(t('Close'), { variant: 'quiet sm', icon: 'x', attrs: { 'data-ab': 'toggle-credits' } })}
       </div>
       <div class="rows">${list}</div>
+    </div>`;
+  }
+
+  function thanksBoxHtml() {
+    if (!showThanks) return '';
+    const names = (list) => `<span class="ls-row-value selectable">${esc(list.join(', '))}</span>`;
+    return `<div class="ls-panel-box">
+      <div class="ls-panel-box-head">
+        <h3>${esc(t('Co-op testers'))}</h3>
+        ${button(t('Close'), { variant: 'quiet sm', icon: 'x', attrs: { 'data-ab': 'toggle-thanks' } })}
+      </div>
+      <div class="rows">${row(t('Special thanks'), names(COOP_THANKS.special))}${row(t('Bug reports on GitHub'), names(COOP_THANKS.reporters))}</div>
     </div>`;
   }
 
@@ -76,6 +90,12 @@ export function mountAbout(host, ctx) {
           : { detail: t('Game art from SteamGridDB, by its artists.') },
       ),
       creditsBoxHtml(credits),
+      row(
+        t('Co-op testers'),
+        button(showThanks ? t('Hide') : t('Show'), { variant: 'sm', attrs: { 'data-ab': 'toggle-thanks', 'aria-expanded': showThanks ? 'true' : 'false' } }),
+        { detail: t('Thank you to everyone who tested co-op and reported its bugs.') },
+      ),
+      thanksBoxHtml(),
     ].join('');
 
     const linkRows = [
@@ -107,6 +127,10 @@ export function mountAbout(host, ctx) {
     switch (btn.dataset.ab) {
       case 'toggle-credits':
         showCredits = !showCredits;
+        draw();
+        return;
+      case 'toggle-thanks':
+        showThanks = !showThanks;
         draw();
         return;
       case 'save-logs':

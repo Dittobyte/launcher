@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.2
+
+- **Launcher settings > About** now thanks the people who tested co-op and reported its bugs. Choose **Show** next to **Co-op testers** to see the names.
+
 ## 1.3.1
 
 - **Save Editor:** updated to [Pokopia Editor 1.17.0](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.17.0).

@@ -474,6 +474,14 @@ const makeCtx = (section = '') => {
   await tick();
   check(host.textContent.includes('Hero art: A21IB, CluckenDip on SteamGridDB') && host.textContent.includes('Hero art: Graywolf The 45th on SteamGridDB'), 'Picture credits box shows each artist credit');
 
+  check(!host.textContent.includes('BlinkingNora'), 'The co-op testers are folded away at first');
+  host.querySelector('[data-ab="toggle-thanks"]').click();
+  await tick();
+  check(['Adam Leon (BlinkingNora)', 'Spook', 'Charlie', 'Revilo', 'Aokiri'].every((n) => host.textContent.includes(n)), 'Co-op testers shows the names');
+  host.querySelector('[data-ab="toggle-thanks"]').click();
+  await tick();
+  check(!host.textContent.includes('BlinkingNora'), 'Co-op testers folds away again');
+
   host.querySelector('[data-ab="save-logs"]').click();
   await tick(50);
   check(!!host.querySelector('[data-ab="licences"]') && host.querySelectorAll('[data-ab="open-url"]').length >= 5, 'About has Save logs, Licences and external links');

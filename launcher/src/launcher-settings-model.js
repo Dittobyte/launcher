@@ -11,6 +11,11 @@ export const LAUNCHER_SECTIONS = [
 ];
 
 export const LAUNCHER_SOURCE_URL = 'https://github.com/Dittobyte/launcher';
+// The people About thanks for co-op: named by the project owner, then everyone else with three or more co-op bug reports on GitHub.
+export const COOP_THANKS = {
+  special: ['Adam Leon (BlinkingNora)', 'Spook', 'Charlie', 'Revilo'],
+  reporters: ['Aokiri', 'Copexit', 'Szabrownick', 'zxccv12301'],
+};
 export const SOURCE_URL = 'https://github.com/Dittobyte/Recompia';
 export const REPORT_URL = `${SOURCE_URL}/issues/new?template=bug_report.yml`;
 export const BUG_CHOOSE_URL = `${SOURCE_URL}/issues/new/choose`;

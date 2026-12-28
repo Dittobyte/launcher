@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.1
+
+- **Save Editor:** updated to [Pokopia Editor 1.17.0](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.17.0).
+
 ## 1.3.0
 
 - **Report a bug** now sends the report for you, with the logs. No GitHub account is needed. In Recompia 0.28.4 or newer you can also press **F1** in the game, type a line and send. Nothing is sent unless you press **Send**. Names and ids are taken out of the logs first.

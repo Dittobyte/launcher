@@ -17,6 +17,7 @@ const EVERY_MS = 10 * 60 * 1000;
 const ICONS = { info: 'info', warning: 'triangle-alert', important: 'circle-alert' };
 
 let notices = [];
+let closedNow = [];   // closed-notices.json, and what was closed since the start
 let source = null;
 let changed = () => {};
 let router = null;
@@ -25,17 +26,31 @@ let openThemes = () => {};
 function closedKeys() {
   try {
     const v = JSON.parse(globalThis.localStorage?.getItem(CLOSED_KEY) || '[]');
-    return Array.isArray(v) ? v : [];
+    return Array.isArray(v) ? [...v, ...closedNow] : closedNow;
   } catch {
-    return [];
+    return closedNow;
   }
 }
 
 function close(key) {
+  closedNow = [...closedNow.filter((k) => k !== key), key];
   try {
-    globalThis.localStorage?.setItem(CLOSED_KEY, JSON.stringify([...closedKeys().filter((k) => k !== key), key].slice(-100)));
-  } catch { /* closed until the next start is not kept either; nothing to do */ }
+    globalThis.localStorage?.setItem(CLOSED_KEY, JSON.stringify([...new Set(closedKeys())].slice(-100)));
+  } catch { /* the file below keeps it */ }
+  api.closeNotices({ keys: [key] }).catch((e) => console.warn('close_notices', e));
   changed();
+}
+
+/** Reads the file of closed notices before any is shown. What only localStorage has (closed in an older launcher) goes into it. */
+async function loadClosed() {
+  try {
+    const kept = await api.closedNotices();
+    const missing = closedKeys().filter((k) => !kept.includes(k));
+    closedNow = [...new Set([...kept, ...closedKeys()])];
+    if (missing.length) await api.closeNotices({ keys: missing });
+  } catch (e) {
+    console.warn('closed_notices', e);
+  }
 }
 
 async function load(refresh) {
@@ -62,7 +77,7 @@ export function startRemoteNotices(onChange, pages, more = {}) {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.matches?.('.rn a[data-url]')) e.target.click();
   });
-  load(false).then(() => load(true));
+  loadClosed().then(() => load(false)).then(() => load(true));
   setInterval(() => load(true), EVERY_MS);
   globalThis.window?.addEventListener?.('online', () => load(true));
 }

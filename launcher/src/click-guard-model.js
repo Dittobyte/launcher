@@ -61,7 +61,7 @@ export function createClickGuard({ guardMs = GUARD_MS, moveThresholdPx = MOVE_PX
       prev.changedAt = now;
     }
     if (validRect(rect)) {
-      if (prev.rect && rectsDiffer(rect, prev.rect, moveThresholdPx)) {
+      if (hover?.el !== el && prev.rect && rectsDiffer(rect, prev.rect, moveThresholdPx)) {
         prev.movedAt = now;
       }
       prev.rect = rect;
@@ -81,9 +81,7 @@ export function createClickGuard({ guardMs = GUARD_MS, moveThresholdPx = MOVE_PX
         rec.sig = sig;
         rec.changedAt = now;
       }
-      if (validRect(rect) && validRect(hover.rect) && rectsDiffer(rect, hover.rect, moveThresholdPx)) {
-        rec.movedAt = now;
-      }
+      // Growing under the pointer (a card on Games) is no new action: the pointer was on this button before and still is.
     }
     if (validRect(rect)) rec.rect = rect;
     hover = { at: now, el, sig, rect: validRect(rect) ? rect : null, pt };
@@ -124,11 +122,8 @@ export function createClickGuard({ guardMs = GUARD_MS, moveThresholdPx = MOVE_PX
     if (isPointer && pt && hover && nearPoint(pt, hover.pt, STILL_PX)) {
       if (hover.el && hover.el !== el) {
         rec.movedAt = now;
-        return { block: true, reason: 'position-changed' };
-      }
-      if (hover.el === el && validRect(rect) && validRect(hover.rect) && rectsDiffer(rect, hover.rect, moveThresholdPx)) {
-        rec.movedAt = now;
-        rec.rect = rect;
+        // from here on the pointer is on this button, or a resting pointer could never press it
+        hover = { at: now, el, sig, rect: validRect(rect) ? rect : null, pt };
         return { block: true, reason: 'position-changed' };
       }
     }

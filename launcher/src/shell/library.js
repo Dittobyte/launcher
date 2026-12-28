@@ -153,6 +153,7 @@ export function mountLibrary(host, router, makeCtx) {
                 },
               })}
               <span class="card-upd-slot" data-card-upd-slot="${esc(g.id)}">${cardUpdateBtnHtml(g, upd)}</span>
+              ${iconButton('sliders-horizontal', t('Open {name}', { name: g.name }), { attrs: { 'data-card-page': g.id, 'data-focus-key': `lib-page:${g.id}` } })}
             </div>
           </div>
         </article>`;
@@ -326,6 +327,11 @@ export function mountLibrary(host, router, makeCtx) {
   }
 
   const onClick = (e) => {
+    const page = e.target.closest('[data-card-page]');
+    if (page) {
+      router.openGame(page.dataset.cardPage, { tab: 'overview' });
+      return;
+    }
     const open = e.target.closest('[data-open-game]');
     if (open) {
       router.openGame(open.dataset.openGame, { tab: 'overview' });

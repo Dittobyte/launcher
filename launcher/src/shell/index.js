@@ -58,6 +58,9 @@ export async function startShell() {
     game,
     get state() { return store.state; },
     openGame: (id, opts = {}) => router.openGame(id, opts),
+    // what a game's button may open: from Games these go through the game first (co-op's Play opens New world when there is none)
+    openTab: (tab, params = {}) => game && router.openGame(game.id, { tab, params }),
+    openSubpage: (subpage, params = {}) => game && router.openGame(game.id, { subpage, params }),
     openLauncher: (sec = '') => router.openLauncher(sec),
     openLibrary: () => router.openLibrary({ restore: true }),
     back: () => router.back(),
@@ -183,7 +186,7 @@ export async function startShell() {
         const raw = isOpen
           ? [...cardsEl.querySelectorAll('[data-open-game]:not(:disabled), .lib-item-open:not(:disabled)')]
           : [...cardsEl.querySelectorAll('.card, .lib-item')].flatMap((card) => {
-              const acts = [...card.querySelectorAll('[data-card-play]:not(:disabled), [data-card-update]:not(:disabled)')];
+              const acts = [...card.querySelectorAll('[data-card-play]:not(:disabled), [data-card-update]:not(:disabled), [data-card-page]')];
               return acts.length ? acts : [...card.querySelectorAll('[data-open-game]:not(:disabled), .lib-item-open:not(:disabled)')];
             });
         const items = raw.filter((b) => b.offsetParent !== null);

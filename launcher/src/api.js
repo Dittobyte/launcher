@@ -142,6 +142,8 @@ export const api = {
 
 
   remoteNotices: (args) => invoke('remote_notices', args),   // { refresh }: the text of NOTICES.md, '' when there is none
+  closedNotices: () => invoke('closed_notices'),   // the keys (noticeKey) of the notices the player closed
+  closeNotices: (args) => invoke('close_notices', args),   // { keys }: kept on the disk at once
 
   // Mods (Modtopia)
   modsList: (args = {}) => invoke('mods_list', args),   // profile id or active:true; absent = global defaults

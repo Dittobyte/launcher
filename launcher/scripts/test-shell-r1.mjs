@@ -320,6 +320,8 @@ let failCrestPlay = false;
 let playCalls = 0;
 let compactCalls = 0;
 const savedConfigs = [];
+const closedFile = [];   // closed-notices.json
+const NOTICES = ['A', 'B', 'C'].map((n) => `## Notice ${n}\n- where: games\n\nText\n`).join('\n');
 let mockCfg = { game: 'recompia', online_asked: true, backup_minutes: 0, backup_keep: 10, world_host: { world_dir: 'D:/Worlds/Demo World', port: 47620, password: '', max_players: 3, mode: 'relay', relay: '', server_id: 'demo-1' }, world_servers: [] };
 let mockPkp = { 'fs.save_dir': '', 'pkp.backup_minutes': '0', 'pkp.backup_keep': '10' };
 
@@ -344,6 +346,9 @@ mockIPC((cmd, args) => {
     case 'write_settings':
       for (const e of args?.edits ?? []) mockPkp[`${e.section}.${e.key}`] = e.value;
       return null;
+    case 'remote_notices': return NOTICES;
+    case 'closed_notices': return [...closedFile];
+    case 'close_notices': closedFile.push(...args.keys); return null;
     case 'play':
       playCalls++;
       if (failPlay) throw 'Missing Vulkan 1.3 driver';
@@ -530,6 +535,10 @@ await coopStore.ensureLoaded();
   lib.update(store.state);
   check(libHost.querySelector('[data-card="recompia"] [data-card-status]')?.textContent === 'Co-op: Demo World', 'E8: Games card shows "Co-op: Demo World"');
   check(libHost.querySelector('[data-card-play="recompia"] .btn-sub')?.textContent === 'Demo World', 'U12: Games card Co-op Play shows world sublabel');
+  r2.openLibrary();
+  libHost.querySelector('[data-card-page="zonith"]')?.click();
+  await tick();
+  check(r2.route.view === 'game' && r2.route.gameId === 'zonith' && r2.route.tab === 'overview', "Games card's page button opens the game's page");
   lib.dispose();
 
   r2.setMode('recompia', 'solo');
@@ -840,6 +849,29 @@ await coopStore.ensureLoaded();
   }
   walk(srcDir);
   check(hits.length === 0, `U4/E12: no stale UI place references in src (${hits.join('; ')})`);
+}
+
+// ---- Closed notices stay closed: the file counts, not only localStorage, which can be lost when the launcher is ended ----
+{
+  const { drawRemoteNotices, startRemoteNotices } = await import('../src/shell/remote-notices.js');
+  const { noticeKey, parseNotices } = await import('../src/remote-notices-model.js');
+  const [a, b, c] = parseNotices(NOTICES).notices.map(noticeKey);
+  const slot = fakeDocument.createElement('div');
+  bodyEl.replaceChildren(slot);
+  const draw = () => drawRemoteNotices(slot, { view: 'library' });
+  const shown = () => slot.querySelectorAll('.rn strong').map((e) => e.textContent).join();
+  closedFile.push(a);
+  localStore.setItem('dittobyte.closedNotices', JSON.stringify([b]));   // closed in an older launcher
+  startRemoteNotices(draw, null);
+  for (let i = 0; i < 5; i++) await tick();
+  check(shown() === 'Notice C', `notices closed in the file or in localStorage are not shown (${shown()})`);
+  check(closedFile.join() === [a, b].join(), 'what only localStorage had goes into the file');
+  slot.querySelector('[data-rn="close"]')?.click();
+  await tick();
+  check(shown() === '' && closedFile.join() === [a, b, c].join(), 'closing a notice hides it and writes the file');
+  localStore.clear();
+  draw();
+  check(shown() === '', 'closed notices stay closed without localStorage');
 }
 
 console.log(bad ? `SHELL R1 TESTS FAILED (${bad})` : 'shell r1 tests passed');

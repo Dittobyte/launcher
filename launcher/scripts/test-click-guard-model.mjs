@@ -87,4 +87,33 @@ assert.equal(nearPoint({ x: 100, y: 100 }, { x: 250, y: 100 }, 28), false);
   assert.equal(g.checkClick({ el: btn, sig: 'Cancel', isPointer: false, now: 5750 }).block, false);
 }
 
+// 7. A button that grows under the pointer (a card on Games) still does the same: a click on it always counts
+{
+  const small = { left: 10, top: 20, right: 210, bottom: 66, width: 200, height: 46 };
+  const grown = { left: 5, top: 20, right: 305, bottom: 66, width: 300, height: 46 };
+  const pt = { x: 100, y: 40 };
+  const click = (g, el, now) => g.checkClick({ el, sig: 'Play', rect: grown, pt, isPointer: true, now }).block;
+  const still = createClickGuard();
+  const btn = {};
+  still.notePointerMove(btn, 'Play', small, pt, 1000);
+  assert.equal(click(still, btn, 1200), false, 'the pointer rested while the card grew');
+  const moving = createClickGuard();
+  moving.notePointerMove(btn, 'Play', small, pt, 1000);
+  moving.notePointerMove(btn, 'Play', grown, { x: 101, y: 40 }, 1200);
+  moving.noteButtonMutation(btn, 'Play', { ...grown, right: 320, width: 315 }, 1210);
+  assert.equal(click(moving, btn, 1250), false, 'the pointer moved while the card grew');
+}
+
+// 8. Another button that slid under a resting pointer is guarded once, not until the pointer moves
+{
+  const g = createClickGuard();
+  const [cover, play] = [{}, {}];
+  const rect = { left: 10, top: 20, right: 210, bottom: 66, width: 200, height: 46 };
+  const pt = { x: 100, y: 40 };
+  g.notePointerMove(cover, 'Open', rect, pt, 1000);
+  assert.equal(g.checkClick({ el: play, sig: 'Play', rect, pt, isPointer: true, now: 2000 }).block, true);
+  assert.equal(g.checkClick({ el: play, sig: 'Play', rect, pt, isPointer: true, now: 2300 }).block, true);
+  assert.equal(g.checkClick({ el: play, sig: 'Play', rect, pt, isPointer: true, now: 2600 }).block, false);
+}
+
 console.log('click guard model tests passed');

@@ -404,6 +404,8 @@ fn main() {
             mods_cmds::mods_remove,
             mods_cmds::mods_catalog,
             remote_notices::remote_notices,
+            remote_notices::closed_notices,
+            remote_notices::close_notices,
             ratings_cmds::mods_ratings,
             ratings_cmds::mods_rate,
             mods_cmds::mods_install,

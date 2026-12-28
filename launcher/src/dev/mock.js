@@ -180,6 +180,7 @@ let mockNotifyOnDone = true;
 let mockChannel = 'stable';
 let mockPicked = '';
 let mockTheme = params.get('usertheme') || '';   // &usertheme=<pack>/<id> starts with one of the mock packs chosen
+const mockClosedNotices = new Set((params.get('closed') || '').split(',').filter(Boolean));   // &closed=<key,key>: closed-notices.json
 let mockGriddbKey = params.get('key') === '1';
 const mockPictures = { games: {} };
 let mockPicSeq = 0;
@@ -942,6 +943,8 @@ function handle(cmd, args) {
       return markedMods();
     }
     case 'remote_notices': return params.get('notices') ?? '';   // ?notices=<text of a NOTICES.md>
+    case 'closed_notices': return [...mockClosedNotices];
+    case 'close_notices': for (const k of args.keys) mockClosedNotices.add(k); return null;
     case 'mods_catalog': return structuredClone(mockCatalog);
     case 'mods_ratings': return { available: params.get('ratings') !== 'off', offline: false, ...structuredClone(mockRatings) };
     case 'mods_rate': {

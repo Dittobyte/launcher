@@ -2,6 +2,12 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.3
+
+- **Games:** **Play**, **Install** and the other buttons on a game's card work at the first click. A click was ignored when the card had grown under the mouse. In co-op, **Play** there now also opens **New world** or the world's page when that is needed first.
+- **Games:** a small button next to **Play** opens the game's page.
+- A notice you closed stays closed, also when the launcher is ended right after.
+
 ## 1.3.2
 
 - **Launcher settings > About** now thanks the people who tested co-op and reported its bugs. Choose **Show** next to **Co-op testers** to see the names.

@@ -162,7 +162,7 @@
 
 .card-acts {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
   pointer-events: auto;
@@ -173,6 +173,20 @@
   margin-top: 0;
   flex: 1 1 0;
   min-width: 110px;
+}
+
+/* Opens the game's page. On a picture, like the buttons beside it: light on the card's dark foot in every theme */
+.card-acts .ib {
+  width: 46px;
+  height: auto;
+  min-height: 46px;
+  background: #00000059;
+  border-color: #ffffff59;
+  color: #fff;
+}
+
+.card-acts .ib:hover {
+  background: #000000a6;
 }
 
 .card-upd-slot {
@@ -198,7 +212,14 @@
   background: var(--hover);
 }
 
-@container (max-width: 270px) {
+@container (max-width: 220px) {
+  .card-acts .btn.primary {
+    min-width: 92px;
+    padding-inline: 8px;
+  }
+}
+
+@container (max-width: 320px) {
   .card-acts .btn.card-upd {
     width: 46px;
     padding: 0;

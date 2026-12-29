@@ -308,6 +308,12 @@ let mockWorldServers = params.get('worlds') === 'empty'
       { id: 'srv-moss', name: 'Moss Hollow', address: '', port: 47620, password: '', relay: '', server_id: 'moss-hollow-4a9c' },
       { id: 'srv-harbor', name: 'Old Harbor', address: '', port: 47620, password: 'secret', relay: '', server_id: 'old-harbor-22' },
     ];
+const mockWorldMods = [
+  { id: 'bigger_stacks', name: 'Bigger Stacks', version: '1.0.1', on: true, problem: '', detail: '', settings: [{ key: 'size', label: 'Most items in one slot', min: 10, max: 255, step: 5, number: 255 }] },
+  { id: 'gathering_boost', name: 'Gathering Boost', version: '', on: false, problem: 'missing', detail: '', settings: [] },
+  { id: 'run_speed', name: 'Run Speed', version: '1.0.0', on: false, problem: 'not_allowed', detail: '', settings: [] },
+  { id: 'play_as_pokemon', name: 'Play as Pokémon', version: '1.9.10', on: false, problem: 'version', detail: '1.9.11', settings: [] },
+];
 let mockWorldBackups = new Map([
   ['D:/WorldServers/Demo World', [
     { name: '20261108-143000', path: 'D:/WorldServers/Demo World/world-server/backups/20261108-143000', bytes: 17 * 1024 * 1024 },
@@ -1083,6 +1089,14 @@ function handle(cmd, args) {
       list.unshift(entry);
       mockWorldBackups.set(args?.worldDir, list);
       return structuredClone(entry);
+    }
+    case 'world_server_mods': return structuredClone(mockWorldMods);
+    case 'world_server_set_mod': {
+      if (mockWorldServer.running) throw 'Stop the world server first.';
+      const m = mockWorldMods.find((x) => x.id === args.id);
+      if (args.on != null) m.on = args.on;
+      if (args.key) m.settings.find((s) => s.key === args.key).number = args.number;
+      return structuredClone(mockWorldMods);
     }
     case 'world_server_restore_backup': {
       if (mockWorldServer.running && mockWorldServer.worldDir === args?.worldDir) {

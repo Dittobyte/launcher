@@ -216,6 +216,8 @@ export const api = {
   worldServerSend: (args) => invoke('world_server_send', args),   // { command }
   worldServerJoin: (args) => invoke('world_server_join', args),   // { address, port, password, relay, serverId, profileId }
   worldServerOpenDir: (args = {}) => invoke('world_server_open_dir', args),   // { path }
+  worldServerMods: (args) => invoke('world_server_mods', args),   // { worldDir }: the world's shared mods (world_mods.rs ModRow)
+  worldServerSetMod: (args) => invoke('world_server_set_mod', args),   // { worldDir, id, on? , key?, number? }: the new list
   worldServerBackups: (args) => invoke('world_server_backups', args),   // { worldDir }
   worldServerBackupNow: (args) => invoke('world_server_backup_now', args),   // { worldDir }
   worldServerRestoreBackup: (args) => invoke('world_server_restore_backup', args),   // { worldDir, name }

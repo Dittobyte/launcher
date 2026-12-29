@@ -15,6 +15,7 @@ import {
   actionErrorBannerHtml, allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, folderName, formatBackupStamp, formatBytes, handleCommonWorldClick, invitePasswordOptionHtml, relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
 } from './world-shared.js';
 import { mountWorldConsole } from './world-console.js';
+import { mountWorldMods } from './world-mods.js';
 import { coopStore, isStopping, lastPlayTarget } from './world-state.js';
 
 export function render(host, ctx) {
@@ -81,6 +82,7 @@ export function render(host, ctx) {
         <div class="rows world-settings" id="w-settings-rows"></div>
         <div id="w-adv-slot"></div>
       </section>
+      <section id="w-mods-sec" hidden></section>
       <section id="w-backups-sec" hidden>
         <h2>${esc(t('World backups'))}</h2>
         <p class="disabled-why" id="w-backups-why" hidden></p>
@@ -103,6 +105,7 @@ export function render(host, ctx) {
   const backupsWhyEl = host.querySelector('#w-backups-why');
   const backupsListEl = host.querySelector('#w-backups-list');
   const consoleView = mountWorldConsole(host.querySelector('#w-console-sec'), () => worldPath);
+  const modsView = mountWorldMods(host.querySelector('#w-mods-sec'));
   const factsEl = host.querySelector('#w-facts');
 
   function resolveWorld(coop) {
@@ -462,6 +465,7 @@ export function render(host, ctx) {
       settingsNoteEl.className = st?.running ? 'disabled-why' : 'dim';
     }
     mountSettingsFields(coop);
+    modsView.draw(needsInit ? '' : worldPath, Boolean(st?.running));
 
     // Server console & log
     const showConsole = Boolean(isLive || (st?.logTail?.length && (!st.worldDir || st.worldDir === worldPath)));
@@ -782,5 +786,6 @@ export function render(host, ctx) {
     host.removeEventListener('input', onInput);
     host.removeEventListener('change', onChange);
     consoleView.dispose();
+    modsView.dispose();
   };
 }

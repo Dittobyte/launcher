@@ -410,7 +410,13 @@ const TEXTS = [
   msg('The new game build could not be put in place: {1} {2}'),
   msg('The earlier game build could not be put back ({1}): press Set up to build it again.'),
 
-  // world_server.rs, launch.rs: co-op
+  // world_server.rs, world_mods.rs, launch.rs: co-op
+  msg('Stop the world server first.'),
+  msg('{1} is on for this world but not installed on this PC. Install it on the Mods page, or switch it off for this world.'),
+  msg('{1} has new code. Allow it on the Mods page, or switch it off for this world.'),
+  msg('Co-op needs version {1} of {2}. Install it, or switch the mod off for this world.'),
+  msg('{1} is not built into the co-op server yet. Update co-op, then start the server again.'),
+  msg('{1} cannot run on the server: {2}'),
   msg('Co-op runs on Windows only for now.'),
   msg('A co-op client is already running for profile "{1}". Close it first or choose another profile.'),
   msg('Co-op needs game version 3.0.0, and your game files are 2.0.1a. Choose game files of version 3.0.0 first, then run Set up again.'),

@@ -289,6 +289,13 @@ impl WorldServerState {
     }
 
     /// A co-op game runs, on any profile.
+    /// The world this launcher's own server runs, when `host`:`port` is that server.
+    fn own_world(&self, host: &str, port: u16) -> Option<PathBuf> {
+        let inner = self.0.lock().unwrap();
+        let run = inner.running.as_ref()?;
+        (matches!(host, "127.0.0.1" | "localhost") && run.port == port).then(|| run.world_dir.clone())
+    }
+
     pub fn any_client_running(&self) -> bool {
         !self.0.lock().unwrap().running_clients.is_empty()
     }
@@ -1010,11 +1017,15 @@ fn missing_world(dir: &Path) -> String {
     "This copy has no complete world save. Keep the folder. Import the original save with G00/CMNDAT.BIN. For older co-op, use the complete group save from the last host.".into()
 }
 
-// Set up prepares hooks for the active Solo profile. Use its mod settings even when
-// the world or joining player has a different save account.
+// A player in a friend's world plays with the mods of the active Solo profile, also when
+// the joining player has a different save account.
 fn apply_mod_profile(cmd: &mut std::process::Command, game_dir: &Path) {
     let profiles = crate::profiles::load(game_dir);
     cmd.env("NXRT_MODS_CONFIG_ACCOUNT", saveimport::account_key_of(&profiles.active_profile().uid));
+}
+
+fn mod_layer_of_own(state: &WorldServerState, profile: &str, seq: u64, layer: Result<&'static str, String>) -> Result<&'static str, String> {
+    layer.inspect_err(|_| state.release_client_profile(profile, seq))
 }
 
 pub fn build_server_env(world_dir: &Path) -> Vec<(&'static str, String)> {
@@ -1362,6 +1373,8 @@ pub fn start_server(state: &WorldServerState, game_dir: &Path, opts: &StartOptio
     let account = world_source::world_account(&world_dir, &preferred)
         .or_else(|| world_dir.join("account").join(format!("{preferred}.commit")).is_file().then_some(preferred));
     let uid = account.and_then(|key| saveimport::uid_key(&key)).ok_or_else(|| missing_world(&world_dir))?;
+    // Before the world is touched: a mod that cannot run stops the start instead of leaving a server that turns friends away.
+    let mod_layer = crate::world_mods::for_server(game_dir, &world_dir)?;
     let album_outcome = bring_existing_world_album(&world_dir, game_dir, &inner.running_clients);
 
     // server.toml owns port, password, max_players, relay and server_id so hand-run and launcher-run servers stay in sync.
@@ -1390,7 +1403,7 @@ pub fn start_server(state: &WorldServerState, game_dir: &Path, opts: &StartOptio
     for (k, v) in build_server_env(&world_dir) {
         cmd.env(k, v);
     }
-    apply_mod_profile(&mut cmd, game_dir);
+    cmd.env("NXRT_MODS_CONFIG_ACCOUNT", mod_layer);
     // The game opens the save of one account: the one this world was made from, whoever plays single player on this PC now.
     cmd.env("NXRT_ACCOUNT_UID", uid);
     if use_relay {
@@ -1658,7 +1671,11 @@ pub fn join_server(
     ) {
         cmd.env(k, v);
     }
-    apply_mod_profile(&mut cmd, game_dir);
+    // The world this PC serves has its own shared mods: the host's game takes them, or its own server would turn it away.
+    match state.own_world(connect_host, port) {
+        Some(world) => { cmd.env("NXRT_MODS_CONFIG_ACCOUNT", mod_layer_of_own(state, &profile.id, seq, crate::world_mods::for_own_client(game_dir, &world))?); }
+        None => apply_mod_profile(&mut cmd, game_dir),
+    }
     // The old co-op had one player on a PC, or more on a split screen: its character is the first profile's, never another one's.
     if !is_non_default {
         cmd.env("NXRT_PKP_WORLD_V2_SAVES", world_source::v2_characters(game_dir));

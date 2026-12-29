@@ -80,7 +80,7 @@ pub(crate) fn write_embedded_mappings(game_dir: &Path) -> Result<(), String> {
 }
 
 /// Syncs any active downloaded Modtopia component into `game_dir`, then fills missing/unmanaged mappings from embedded fallbacks.
-fn write_mappings(game_dir: &Path) -> Result<(), String> {
+pub(crate) fn write_mappings(game_dir: &Path) -> Result<(), String> {
     let _ = crate::modtopia_component::sync_to_game_dir(game_dir);
     write_embedded_mappings(game_dir)
 }
@@ -107,6 +107,11 @@ fn open_scope(game_dir: &Path, scope: &Scope) -> Result<Core, String> {
     let Some(account) = scope.account(game_dir)? else { return Ok(open(game_dir)); };
     write_mappings(game_dir)?;
     Ok(Core::open(&mods_dir(game_dir), &mappings_dir(game_dir), &host_name(), Some(&account)))
+}
+
+/// A scan with the layer of one account key selected (world_mods.rs has layers of its own). The mappings are the caller's to write.
+pub(crate) fn open_account(game_dir: &Path, key: &str) -> Core {
+    Core::open(&mods_dir(game_dir), &mappings_dir(game_dir), &host_name(), Some(key))
 }
 
 /// A code mod whose file the player has not said yes to (new, or changed since).
@@ -143,21 +148,14 @@ fn write_plan(core: &Core, game_dir: &Path) -> Result<String, String> {
 
 /// Scans the mods and writes their hook plan: before Play, before Set up and after every change on the Mods page.
 pub fn refresh_plan(game_dir: &Path) -> Result<(), String> {
-    let profiles = crate::profiles::load(game_dir);
-    let core = open_scope(game_dir, &Scope::Profile(profiles.active_profile().id.clone()))?;
-    write_plan(&core, game_dir).map(|_| ())
+    write_mappings(game_dir)?;
+    crate::world_mods::with_plan(game_dir, |core| write_plan(core, game_dir).map(|_| ()))
 }
 
 /// Refreshes the hook plan without invoking `modtopia_component::sync_to_game_dir` (called from `modtopia_component` after activation).
 pub fn refresh_plan_without_component_sync(game_dir: &Path) -> Result<(), String> {
-    let profiles = crate::profiles::load(game_dir);
-    let scope = Scope::Profile(profiles.active_profile().id.clone());
     write_embedded_mappings(game_dir)?;
-    let core = match scope.account(game_dir)? {
-        Some(account) => Core::open(&mods_dir(game_dir), &mappings_dir(game_dir), &host_name(), Some(&account)),
-        None => scan(game_dir),
-    };
-    write_plan(&core, game_dir).map(|_| ())
+    crate::world_mods::with_plan(game_dir, |core| write_plan(core, game_dir).map(|_| ()))
 }
 
 /// Refuses a start in `scope` (a co-op group) when a mod it has on needs a hook point pkp.exe was not built with. Set up builds the

@@ -166,6 +166,7 @@ mod webview2_pin;
 mod webview2_texts;
 mod window;
 mod world_album;
+mod world_mods;
 mod world_server;
 mod world_server_cmds;
 mod world_source;
@@ -464,6 +465,8 @@ fn main() {
             world_server_cmds::world_server_backups,
             world_server_cmds::world_server_backup_now,
             world_server_cmds::world_server_restore_backup,
+            world_server_cmds::world_server_mods,
+            world_server_cmds::world_server_set_mod,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the launcher");

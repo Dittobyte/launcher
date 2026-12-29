@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.8
+
+- **Save Editor:** updated to [Pokopia Editor 1.18.1](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.18.1).
+
 ## 1.3.7
 
 - **Save Editor:** updated to [Pokopia Editor 1.18.0](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.18.0).

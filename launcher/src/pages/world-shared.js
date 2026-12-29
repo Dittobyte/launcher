@@ -84,6 +84,7 @@ export function exitReasonText(reason) {
 
 export function clientExitText(exit, profiles = []) {
   const who = profiles.length > 1 && exit.profileName ? `${exit.profileName}: ` : '';
+  if ((exit.reason === 'mods' || exit.reason === 'refused') && exit.detail) return who + exit.detail;
   const why = exitReasonText(exit.reason);
   if (why) return who + why;
   return who + (exit.code === null || exit.code === undefined

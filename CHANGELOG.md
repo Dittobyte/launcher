@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.5
+
+- **Co-op:** when a server does not let you in, the launcher now shows the reason the server gave, such as which co-op mod differs. It used to say only that the game closed.
+
 ## 1.3.4
 
 - **Recompia Events** and **Community Achievements** are now installed as soon as **Set up** finishes. They used to be missing from the **Mods** page until the launcher was closed and opened again.

@@ -137,6 +137,8 @@ pub struct ClientExit {
     pub run_secs: u64,
     /// Why it ended, when its log says so (`client_end_reason`), else "".
     pub reason: &'static str,
+    /// Server-supplied refusal detail when `reason` is "mods" or "refused", else "".
+    pub detail: String,
     pub log_path: String,
     pub log_tail: Vec<String>,
 }
@@ -179,7 +181,8 @@ fn client_end_reason(lines: &[String]) -> &'static str {
             Some(0x100..=0x103) => "other_package",
             Some(0x104) => "password",
             Some(0x105 | 1) => "full",
-            _ => "",
+            Some(0x10a) => "mods",
+            _ => "refused",
         };
     }
     if lines[end].contains("(connection lost: ") {
@@ -193,6 +196,17 @@ fn client_end_reason(lines: &[String]) -> &'static str {
         return if lines[end].contains("graphics memory is full") { "house_memory_full" } else { "house_not_loaded" };
     }
     ""
+}
+
+/// Server refusal text from the last `terminal: session ended (refused: ...)` line, if present.
+fn client_refuse_detail(lines: &[String]) -> String {
+    let Some(line) = lines.iter().rev().find(|l| l.contains("terminal: session ended (refused: ")) else {
+        return String::new();
+    };
+    let Some(rest) = line.split("(refused: ").nth(1) else {
+        return String::new();
+    };
+    rest.split(");").next().unwrap_or(rest).trim().to_string()
 }
 
 struct RunningServer {
@@ -1694,7 +1708,9 @@ pub fn join_server(
         }
         let run_secs = began.elapsed().as_secs();
         diagnostic!("world client: run {seq} (profile {running_profile_id}) ended (code {code:?}) after {run_secs} s");
-        let reason = client_end_reason(&read_tail(&log_path, CLIENT_REASON_TAIL_LINES));
+        let reason_tail = read_tail(&log_path, CLIENT_REASON_TAIL_LINES);
+        let reason = client_end_reason(&reason_tail);
+        let detail = if reason == "mods" || reason == "refused" { client_refuse_detail(&reason_tail) } else { String::new() };
         if own_server && reason == "server_stopped" || reason.is_empty() && !client_exit_is_failure(code, run_secs) {
             return;
         }
@@ -1715,6 +1731,7 @@ pub fn join_server(
             code,
             run_secs,
             reason,
+            detail,
             log_path: log_path.display().to_string(),
             log_tail,
         });

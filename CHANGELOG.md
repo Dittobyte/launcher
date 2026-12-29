@@ -2,7 +2,7 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
-## Unreleased
+## 1.3.6
 
 - **Co-op:** a world now has its own **Server mods** list on its page. The server runs exactly that list, and your Solo mods no longer change it. The list starts with the co-op mods your Solo profile has on. Your own game follows it when you join your world; friends still need the same mods, versions and values.
 - **Co-op:** the server does not start when a mod in the list is missing, not allowed, damaged, the wrong version or not built in yet, and the launcher says which. It used to start without the mod and turn friends away.

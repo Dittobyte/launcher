@@ -194,7 +194,8 @@ function updateCheckErrorBlock(s) {
   });
 }
 
-function releaseSection(s) {
+/** What changed: the content of its section. `offer`: with the update's own button (co-op has it in the bar only: this one starts solo). */
+function releaseHtml(s, { offer = true } = {}) {
   const upd = s.news?.update;
   const releases = s.news?.releases ?? [];
   const target = upd
@@ -202,14 +203,12 @@ function releaseSection(s) {
     : releases[0] || null;
 
   if (!target) {
-    return `<section>
-      <h2>${esc(t('What changed'))}</h2>
+    return `<h2>${esc(t('What changed'))}</h2>
       <p class="dim">${esc(t('Release notes are unavailable while offline.'))}</p>
       <div class="acts">
         ${button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', attrs: { 'data-ov': 'refresh-news' } })}
         ${button(t('Versions'), { variant: 'sm', attrs: { 'data-subpage': 'versions' } })}
-      </div>
-    </section>`;
+      </div>`;
   }
 
   const { version, build } = parseReleaseName(target.name, target.tag);
@@ -217,10 +216,9 @@ function releaseSection(s) {
   const heading = upd ? t('New in {version}', { version: version || upd.tag }) : t('What changed');
   const lines = highlights(target.body, 3);
   const metaParts = [version && !upd ? version : '', build, dateStr].filter(Boolean);
-  const showUpdateOffer = !!upd && canUpdate(s);
+  const showUpdateOffer = offer && !!upd && canUpdate(s);
 
-  return `<section>
-    <h2>${esc(heading)}</h2>
+  return `<h2>${esc(heading)}</h2>
     ${metaParts.length ? `<p class="news-meta num cut" title="${esc(metaParts.join(' · '))}">${metaJoin(metaParts)}</p>` : ''}
     ${lines.length
       ? `<ul class="news-list">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
@@ -228,8 +226,7 @@ function releaseSection(s) {
     <div class="acts">
       ${showUpdateOffer ? button(t('Update and play'), { variant: 'sm', icon: 'play', attrs: { 'data-ov': 'update-and-play', 'data-focus-key': 'ov-update-and-play' } }) : ''}
       ${button(t('Versions'), { variant: 'sm', attrs: { 'data-subpage': 'versions' } })}
-    </div>
-  </section>`;
+    </div>`;
 }
 
 function runningBanner(s) {
@@ -289,7 +286,7 @@ export function render(host, ctx) {
   const meta = {
     ...cachedMeta,
   };
-  const coopView = mode === 'coop' ? mountCoopOverview(bodyEl, factsEl, ctx) : null;
+  const coopView = mode === 'coop' ? mountCoopOverview(bodyEl, factsEl, ctx, (s) => releaseHtml(s, { offer: false })) : null;
   let liveKind = '';
   let disposeSetup = null;
   let alive = true;
@@ -498,16 +495,11 @@ export function render(host, ctx) {
   }
 
   function drawBody(s) {
-    if (isNotReadyOverview(s)) {
-      patchHtml(bodyEl, '');
+    if (coopView) {   // its parts are mounted once; the body is hidden while the game is not ready
+      if (!isNotReadyOverview(s)) coopView.draw(s);
       return;
     }
-    const running = runningBanner(s);
-    if (coopView) {
-      coopView.draw(s);
-      return;
-    }
-    patchHtml(bodyEl, running + releaseSection(s));
+    patchHtml(bodyEl, isNotReadyOverview(s) ? '' : `${runningBanner(s)}<section>${releaseHtml(s)}</section>`);
   }
 
   function drawNotices(s) {

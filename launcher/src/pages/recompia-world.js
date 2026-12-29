@@ -14,6 +14,7 @@ import {
 import {
   actionErrorBannerHtml, allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, copyWithFeedback, folderName, formatBackupStamp, formatBytes, handleCommonWorldClick, invitePasswordOptionHtml, relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
 } from './world-shared.js';
+import { mountWorldConsole } from './world-console.js';
 import { coopStore, isStopping, lastPlayTarget } from './world-state.js';
 
 export function render(host, ctx) {
@@ -85,16 +86,7 @@ export function render(host, ctx) {
         <p class="disabled-why" id="w-backups-why" hidden></p>
         <div class="rows" id="w-backups-list"></div>
       </section>
-      <section id="w-console-sec" hidden>
-        <h2>${esc(t('Server console'))}</h2>
-        <p class="disabled-why" id="w-console-why" hidden></p>
-        <div class="acts" id="w-console-acts"></div>
-        <pre class="world-log selectable" id="ws-log"></pre>
-        <div class="world-console-input">
-          <input class="field mono" id="ws-cmd-input" type="text" placeholder="${esc(t('Type a console command (for example: help, list, save, backup)'))}" autocomplete="off" spellcheck="false" />
-          ${button(t('Send'), { variant: 'sm', icon: 'send', id: 'ws-cmd-send', attrs: { 'data-w-act': 'send-cmd' } })}
-        </div>
-      </section>
+      <section id="w-console-sec" hidden></section>
     </div>
     <aside class="facts" id="w-facts" aria-label="${esc(t('About this world'))}"></aside>
   </div>`;
@@ -110,12 +102,7 @@ export function render(host, ctx) {
   const backupsSecEl = host.querySelector('#w-backups-sec');
   const backupsWhyEl = host.querySelector('#w-backups-why');
   const backupsListEl = host.querySelector('#w-backups-list');
-  const consoleSecEl = host.querySelector('#w-console-sec');
-  const consoleWhyEl = host.querySelector('#w-console-why');
-  const consoleActsEl = host.querySelector('#w-console-acts');
-  const logEl = host.querySelector('#ws-log');
-  const cmdInputEl = host.querySelector('#ws-cmd-input');
-  const cmdSendEl = host.querySelector('#ws-cmd-send');
+  const consoleView = mountWorldConsole(host.querySelector('#w-console-sec'), () => worldPath);
   const factsEl = host.querySelector('#w-facts');
 
   function resolveWorld(coop) {
@@ -242,16 +229,6 @@ export function render(host, ctx) {
     syncField('ws-max-players', h.max_players);
     syncField('ws-relay', h.relay);
     syncLanguageControl();
-  }
-
-  function updateLog(logTail) {
-    if (!logEl) return;
-    const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 24;
-    const text = logTail.length ? logTail.join('\n') : t('No log output yet.');
-    if (logEl.textContent !== text) {
-      logEl.textContent = text;
-      if (atBottom) logEl.scrollTop = logEl.scrollHeight;
-    }
   }
 
   function draw(appState) {
@@ -488,25 +465,7 @@ export function render(host, ctx) {
 
     // Server console & log
     const showConsole = Boolean(isLive || (st?.logTail?.length && (!st.worldDir || st.worldDir === worldPath)));
-    consoleSecEl.hidden = !showConsole;
-    if (showConsole) {
-      const cmdOff = !isLive || stopping;
-      const cmdReason = !isLive ? t('Server stopped') : t('Stopping...');
-      if (consoleWhyEl) {
-        consoleWhyEl.textContent = cmdOff ? cmdReason : '';
-        consoleWhyEl.hidden = !cmdOff;
-      }
-      patchHtml(consoleActsEl, [
-        button(t('Players'), { variant: 'sm', icon: 'users', disabled: cmdOff, reason: cmdReason, attrs: { 'data-w-cmd': 'list' } }),
-        button(t('Save'), { variant: 'sm', icon: 'save', disabled: cmdOff, reason: cmdReason, attrs: { 'data-w-cmd': 'save' } }),
-        button(t('Backup'), { variant: 'sm', icon: 'file-archive', disabled: cmdOff, reason: cmdReason, attrs: { 'data-w-cmd': 'backup' } }),
-        button(t('Gather logs'), { variant: 'sm', icon: 'file-text', disabled: cmdOff, reason: cmdReason, attrs: { 'data-w-cmd': 'gather-logs' } }),
-        button(t('Copy log'), { variant: 'quiet sm', icon: 'copy', attrs: { 'data-w-act': 'copy-log' } }),
-      ].join(''));
-      updateLog(st.logTail ?? []);
-      cmdInputEl.disabled = cmdOff;
-      cmdSendEl.disabled = cmdOff;
-    }
+    consoleView.draw({ show: showConsole, live: isLive, stopping, logTail: st?.logTail });
 
     // World backups list with Restore (copies current world first, requires server stopped)
     const backups = coop.backupsByWorld[worldPath] ?? [];
@@ -605,13 +564,6 @@ export function render(host, ctx) {
     }
   }
 
-  const sendConsoleCmd = async () => {
-    const line = cmdInputEl.value.trim();
-    if (!line) return;
-    cmdInputEl.value = '';
-    await coopStore.sendCommand(line, worldPath);
-  };
-
   const onClick = async (e) => {
     if (handleCommonWorldClick(e.target, ctx, coopStore)) return;
 
@@ -636,12 +588,6 @@ export function render(host, ctx) {
       const h = { ...readHostInputs(), mode: nextMode };
       coopStore.setHostFields(h);
       await coopStore.persistConfig({ host: h }).catch((err) => toast(errText(err), 'error'));
-      return;
-    }
-
-    const cmdBtn = e.target.closest('[data-w-cmd]');
-    if (cmdBtn && !cmdBtn.disabled) {
-      await coopStore.sendCommand(cmdBtn.dataset.wCmd, worldPath);
       return;
     }
 
@@ -742,12 +688,6 @@ export function render(host, ctx) {
         toast(t('New Server ID created'), 'ok');
         return;
       }
-      case 'copy-log': {
-        const tail = coopStore.state.status?.logTail ?? [];
-        if (!tail.length) return toast(t('No log output yet.'), 'error');
-        await copyWithFeedback(actBtn, tail.join('\n'), t('Server log copied'));
-        return;
-      }
       case 'open-world':
         api.worldServerOpenDir({ path: worldPath || null }).catch((err) => toast(errText(err), 'error'));
         return;
@@ -759,9 +699,6 @@ export function render(host, ctx) {
       }
       case 'backup-now':
         await coopStore.backupNow(worldPath);
-        return;
-      case 'send-cmd':
-        await sendConsoleCmd();
         return;
     }
   };
@@ -821,17 +758,9 @@ export function render(host, ctx) {
     }
   };
 
-  const onKeydown = (e) => {
-    if (e.target === cmdInputEl && e.key === 'Enter') {
-      e.preventDefault();
-      sendConsoleCmd();
-    }
-  };
-
   host.addEventListener('click', onClick);
   host.addEventListener('input', onInput);
   host.addEventListener('change', onChange);
-  host.addEventListener('keydown', onKeydown);
   ctx?.beforePlay?.(flush);
 
   const offStore = ctx?.on?.((s) => draw(s));
@@ -852,6 +781,6 @@ export function render(host, ctx) {
     host.removeEventListener('click', onClick);
     host.removeEventListener('input', onInput);
     host.removeEventListener('change', onChange);
-    host.removeEventListener('keydown', onKeydown);
+    consoleView.dispose();
   };
 }

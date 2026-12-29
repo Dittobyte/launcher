@@ -334,6 +334,45 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   host.remove();
 }
 
+// 2b. The running server's console and the release notes on the co-op Overview (#27)
+{
+  const saved = store.state.coop;
+  const savedNews = store.state.news;
+  const host = fakeDocument.createElement('div');
+  bodyEl.appendChild(host);
+  const { ctx, cleanup } = makeCtx();
+  const release = { tag: 'v0.28.8', name: 'Recompia 0.28.8 (build F: Faun)', body: '- Fixed a test line', date: '2026-12-28T00:00:00Z' };
+  store.patch({ news: { releases: [release], update: null }, coop: { ...saved, status: { ...saved.status, running: false, logTail: ['old line'] } } }, 'news');
+  const dispose = overviewMod.render(host, ctx);
+  await tick();
+  const con = host.querySelector('#cv-console');
+  check(con.hidden === true, 'no console on the co-op Overview while no server runs');
+  const news = host.querySelector('#cv-news');
+  check(news.textContent.includes('What changed') && news.textContent.includes('Fixed a test line') && !!news.querySelector('[data-subpage="versions"]'), 'co-op Overview shows the release notes');
+  store.patch({ news: { releases: [release], update: release } }, 'news');
+  check(!news.querySelector('[data-ov="update-and-play"]'), 'co-op Overview does not offer the solo Update and play');
+
+  const live = { ...saved.status, running: true, ready: true, stopping: false, worldDir: 'D:/WorldServers/Demo World', logTail: ['first line'] };
+  store.patch({ coop: { ...saved, status: live } }, 'coop');
+  check(con.hidden === false && con.querySelector('#ws-log').textContent === 'first line', 'the running server shows its console');
+  const input = con.querySelector('#ws-cmd-input');
+  input.value = 'hel';
+  store.patch({ coop: { ...saved, status: { ...live, logTail: ['first line', 'second line'] } } }, 'coop');
+  check(con.querySelector('#ws-cmd-input') === input && input.value === 'hel' && con.querySelector('#ws-log').textContent.includes('second line'), 'new log lines leave a half-typed command alone');
+  const sent = [];
+  const realSend = coopStore.sendCommand;
+  coopStore.sendCommand = async (...args) => { sent.push(args); return true; };
+  con.querySelector('[data-w-act="send-cmd"]').click();
+  con.querySelector('[data-w-cmd="save"]').click();
+  await tick();
+  coopStore.sendCommand = realSend;
+  check(JSON.stringify(sent) === JSON.stringify([['hel', live.worldDir], ['save', live.worldDir]]) && input.value === '', 'commands go once to the running world');
+  dispose?.();
+  cleanup();
+  host.remove();
+  store.patch({ coop: saved, news: savedNews }, 'coop');
+}
+
 // 3. Co-op primary(state, 'coop')
 {
   const pReady = recompia.primary(store.state, 'coop');

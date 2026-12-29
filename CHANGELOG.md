@@ -5,6 +5,8 @@ What players notice, newest first. A release's notes are its section here (`.git
 ## 1.3.5
 
 - **Co-op:** when a server does not let you in, the launcher now shows the reason the server gave, such as which co-op mod differs. It used to say only that the game closed.
+- **Co-op:** while your world's server runs, its console is on **Overview**, under **Worlds**. You no longer need to open the world to see it.
+- **Co-op:** **Overview** now shows **What changed** in the newest Recompia, as in solo.
 
 ## 1.3.4
 

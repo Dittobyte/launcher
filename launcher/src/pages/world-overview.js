@@ -1,4 +1,4 @@
-// Co-op Overview (Worlds list, warnings, co-op setup, Join as profile, Game language and Link Play entry).
+// Co-op Overview (Worlds list, the running server's console, release notes, warnings, co-op setup, Join as profile, Game language and Link Play entry).
 // Mounted by src/pages/recompia-overview.js when Recompia is ready and in Co-op mode.
 import '../style/worlds.css';
 import { t } from '../i18n.js';
@@ -7,6 +7,7 @@ import { EXIT_STUCK, PUBLIC_WORLD_RELAY, entryUsesRelay, formatConnectAddress, w
 import {
   actionErrorBannerHtml, allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, handleCommonWorldClick, relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
 } from './world-shared.js';
+import { mountWorldConsole } from './world-console.js';
 import { coopStore, isStopping } from './world-state.js';
 
 function ownWorldSubtitle(w, coop) {
@@ -158,11 +159,8 @@ function friendWorldRowHtml(s, coop) {
   </div>`;
 }
 
-function renderCoopMain(coop, appState) {
-  const own = allOwnWorlds(coop);
-  const servers = coop.servers ?? [];
-
-  const warnings = [
+function renderWarnings(coop, appState) {
+  return [
     actionErrorBannerHtml(coop),
     saveFailsBannerHtml(coop.status, coop.stopPending),
     stoppedItselfBannerHtml(coop.status),
@@ -173,7 +171,11 @@ function renderCoopMain(coop, appState) {
       : '',
     clientExitBannersHtml(coop.status, coop.profiles),
   ].filter(Boolean).join('');
+}
 
+function renderWorlds(coop) {
+  const own = allOwnWorlds(coop);
+  const servers = coop.servers ?? [];
   const rowsHtml = (own.length || servers.length)
     ? `<div class="rows world-list">${own.map((w) => ownWorldRowHtml(w, coop)).join('')}${servers.map((s) => friendWorldRowHtml(s, coop)).join('')}</div>`
     : `<div class="world-empty">
@@ -189,16 +191,13 @@ function renderCoopMain(coop, appState) {
       ? t('Waiting for the world server to finish starting before joining...')
       : '';
 
-  return `${warnings}
-    <section>
-      <h2>${esc(t('Worlds'))}</h2>
+  return `<h2>${esc(t('Worlds'))}</h2>
       ${listWhy ? `<p class="disabled-why">${esc(listWhy)}</p>` : ''}
       ${rowsHtml}
       <div class="acts">
         ${button(t('New world'), { variant: 'sm', icon: 'plus', attrs: { 'data-subpage': 'world-new', 'data-focus-key': 'coop-new-world' } })}
         ${button(t('Join a world'), { variant: 'sm', icon: 'users', attrs: { 'data-subpage': 'world-join', 'data-focus-key': 'coop-join-world' } })}
-      </div>
-    </section>`;
+      </div>`;
 }
 
 function renderCoopAside(coop) {
@@ -237,13 +236,27 @@ function renderCoopAside(coop) {
     </div>`;
 }
 
-export function mountCoopOverview(bodyEl, factsEl, ctx) {
+/** `newsHtml(state)`: the release notes section's content, the same as on the solo Overview. */
+export function mountCoopOverview(bodyEl, factsEl, ctx, newsHtml) {
   const stopPoll = coopStore.acquirePoll();
   coopStore.ensureLoaded();
 
+  bodyEl.innerHTML = `<div id="cv-warnings"></div>
+    <section id="cv-worlds"></section>
+    <section id="cv-console" hidden></section>
+    <section id="cv-news"></section>`;
+  const warningsEl = bodyEl.querySelector('#cv-warnings');
+  const worldsEl = bodyEl.querySelector('#cv-worlds');
+  const newsEl = bodyEl.querySelector('#cv-news');
+  const consoleView = mountWorldConsole(bodyEl.querySelector('#cv-console'), () => coopStore.state.status?.worldDir || '');
+
   function draw(appState) {
     const coop = coopStore.state;
-    patchHtml(bodyEl, renderCoopMain(coop, appState));
+    const running = Boolean(coop.status?.running);
+    patchHtml(warningsEl, renderWarnings(coop, appState));
+    patchHtml(worldsEl, renderWorlds(coop));
+    consoleView.draw({ show: running, live: running, stopping: isStopping(coop), logTail: coop.status?.logTail });
+    patchHtml(newsEl, newsHtml(appState));
     patchHtml(factsEl, renderCoopAside(coop));
   }
 
@@ -306,6 +319,7 @@ export function mountCoopOverview(bodyEl, factsEl, ctx) {
     draw,
     dispose() {
       stopPoll();
+      consoleView.dispose();
       host.removeEventListener('click', onClick);
       host.removeEventListener('change', onChange);
     },

@@ -241,6 +241,7 @@ fn merge_server_toml(live_world: &Path, backup_dir: &Path, stage: &Path) -> Resu
 
 fn is_preserved_world_server_entry(name: &str) -> bool {
     name == "backups"
+        || name == crate::world_mods::FILE   // the world's settings stay as they are
         || name.starts_with('.')
         || name.ends_with(".log")
         || name.ends_with(".log.prev")

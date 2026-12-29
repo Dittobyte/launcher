@@ -1061,5 +1061,36 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   }
 }
 
+// ---- Server mods: the world's own list, locked while a server runs ----
+{
+  const { modRowsHtml, mountWorldMods } = await import('../src/pages/world-mods.js');
+  const stacks = { id: 'bigger_stacks', name: 'Bigger Stacks', version: '1.0.1', on: true, problem: '', detail: '', settings: [{ key: 'size', label: 'Size', min: 10, max: 255, step: 5, number: 200 }] };
+  const gone = { id: 'run_speed', name: 'Run Speed', version: '', on: true, problem: 'missing', detail: '', settings: [] };
+  const box = fakeDocument.createElement('div');
+  const show = (list, opts) => { box.innerHTML = modRowsHtml(list, opts); return (id) => box.querySelector('#wm-' + id); };
+  let at = show([stacks, gone]);
+  check(at('bigger_stacks-size')?.getAttribute('value') === '200', 'A mod that is on shows its value');
+  check(!at('run_speed').disabled, 'A missing mod that is on can be switched off');
+  at = show([{ ...stacks, on: false }, { ...gone, on: false }]);
+  check(!at('bigger_stacks-size') && !at('bigger_stacks').disabled && at('run_speed').disabled, 'A missing mod cannot be switched on');
+  at = show([stacks], { locked: true, reason: 'x' });
+  check(at('bigger_stacks').disabled && at('bigger_stacks-size').disabled, 'A running server locks the list');
+
+  const calls = [];
+  api.worldServerMods = async ({ worldDir }) => { calls.push(['list', worldDir]); return [stacks]; };
+  api.worldServerSetMod = async (args) => { calls.push(['set', args]); return [{ ...stacks, on: args.on ?? true }]; };
+  const host = fakeDocument.createElement('section');
+  const view = mountWorldMods(host);
+  view.draw('W', false);
+  await tick();
+  view.draw('W', false);
+  check(calls.length === 1 && !host.hidden, 'The list is asked once per world');
+  host.querySelector('#wm-bigger_stacks').click();
+  await tick();
+  check(calls[1]?.[0] === 'set' && calls[1][1].worldDir === 'W' && calls[1][1].on === false, 'The switch changes this world');
+  check(host.querySelector('#wm-bigger_stacks').getAttribute('aria-checked') === 'false', 'The new list is shown');
+  view.dispose();
+}
+
 console.log(bad ? `WORLDS PAGE TESTS FAILED (${bad})` : 'worlds page tests passed');
 process.exit(bad ? 1 : 0);

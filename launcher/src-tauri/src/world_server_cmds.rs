@@ -7,6 +7,7 @@ use tauri::AppHandle;
 
 use crate::config::game_dir;
 use crate::states::WorldServerArg;
+use crate::world_mods::{self, ModRow};
 use crate::world_server::{self, ServerStatus, StartOptions, WorldBackup, WorldBackupRestored, WorldFolder};
 use crate::world_source::{self, V2Save};
 
@@ -160,4 +161,33 @@ pub async fn world_server_restore_backup(
     tauri::async_runtime::spawn_blocking(move || world_server::restore_world_backup(&st, &world_dir, &name))
         .await
         .map_err(|e| format!("Restore task failed: {e}"))?
+}
+
+/// The shared mods of a world's server, with the world's own switches and values (world_mods.rs).
+#[tauri::command]
+pub async fn world_server_mods(app: AppHandle, world_dir: String) -> Result<Vec<ModRow>, String> {
+    tauri::async_runtime::spawn_blocking(move || world_mods::list(&game_dir(&app), Path::new(&world_dir)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Switches one of them for the world (`on`), or sets its number `key` to `number`. A running server read its list when it started.
+#[tauri::command]
+pub async fn world_server_set_mod(
+    app: AppHandle,
+    state: WorldServerArg<'_>,
+    world_dir: String,
+    id: String,
+    on: Option<bool>,
+    key: Option<String>,
+    number: Option<f64>,
+) -> Result<Vec<ModRow>, String> {
+    if world_server::is_running(&state) {
+        return Err("Stop the world server first.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        world_mods::set(&game_dir(&app), Path::new(&world_dir), &id, on, key.as_deref().zip(number))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }

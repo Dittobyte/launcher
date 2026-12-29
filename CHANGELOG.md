@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.7
+
+- **Save Editor:** updated to [Pokopia Editor 1.18.0](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.18.0).
+
 ## 1.3.6
 
 - **Co-op:** a world now has its own **Server mods** list on its page. The server runs exactly that list, and your Solo mods no longer change it. The list starts with the co-op mods your Solo profile has on. Your own game follows it when you join your world; friends still need the same mods, versions and values.

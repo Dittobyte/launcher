@@ -2,8 +2,9 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
-## Unreleased
+## 1.3.9
 
+- **Save Editor:** updated to [Pokopia Editor 1.18.2](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.18.2).
 - **Report a bug:** the empty line now says what helps ("In a few words: what happened, and where?"), and **Send** needs more than a letter or two. The report also says how old a crash file in the logs is.
 
 ## 1.3.8

@@ -20,7 +20,7 @@ class Route(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k != "NXRT_FS_SAVE_DIR"} | {"REPORT_ROUTE_API": hub.url}
         subprocess.run(["cargo", "test", "-q", "the_whole_route", "--", "--ignored"], cwd=LAUNCHER, env=env, check=True)
         self.assertEqual(len(hub.issues), 3)
-        os.environ |= {"GITHUB_API_URL": hub.url, "GITHUB_REPOSITORY": "test/reports", "GITHUB_TOKEN": "test-token", "LOGS_URL": "https://example.invalid/logs"}
+        os.environ |= {"GITHUB_API_URL": hub.url, "GITHUB_REPOSITORY": "test/reports", "GITHUB_TOKEN": "test-token", "TRACKER": "test/game"}
         with tempfile.TemporaryDirectory() as temp:
             folder = pathlib.Path(temp) / "logs"
             intake.prepare(folder, patience=0)

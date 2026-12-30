@@ -6,6 +6,7 @@ import { BUG_CHOOSE_URL, REPORT_URL } from './launcher-settings-model.js';
 import { askText, errText, toast } from './ui/index.js';
 
 const TEXT_MAX = 300;   // report.rs TEXT_MAX
+const TEXT_MIN = 4;     // a letter typed to get past the window helps nobody
 
 /** Asks for the line and sends it. `crash`: from the message after a crash, so the same crash is counted, not opened twice. */
 export async function reportBug({ crash = false, fallback }) {
@@ -16,8 +17,10 @@ export async function reportBug({ crash = false, fallback }) {
     label: t('What went wrong?'),
     ok: t('Send'),
     max: TEXT_MAX,
+    min: TEXT_MIN,
+    placeholder: t('In a few words: what happened, and where?'),
     required: true,
-    requiredReason: t('What went wrong?'),
+    requiredReason: t('In a few words: what happened, and where?'),
   });
   if (text === null) return undefined;
   toast(t('Sending the report...'));

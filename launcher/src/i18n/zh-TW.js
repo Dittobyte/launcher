@@ -2005,6 +2005,7 @@ export default {
   "The launcher will restart. Your other games will keep their current channels.": "啟動器將重新啟動。其他遊戲的更新頻道不會改變。",
   'This sends your line, the logs, the game settings and facts about this PC (system, graphics card) to the developers. Names, room codes and IP addresses are taken out first.': '這會將你寫的內容、記錄檔、遊戲設定和這台電腦的資訊(系統、顯示卡)傳送給開發者。名字、房間代碼和 IP 位址會先移除。',
   'What went wrong?': '出了什麼問題?',
+  'In a few words: what happened, and where?': '請簡單說明：發生了什麼，在哪裡？',
   'Sending the report...': '正在傳送回報...',
   'Report {number} was sent. Thank you.': '回報 {number} 已傳送。謝謝。',
   'There is no connection right now. The report is sent later.': '目前沒有連線。回報會稍後傳送。',

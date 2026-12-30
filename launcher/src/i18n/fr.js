@@ -2008,6 +2008,7 @@ export default {
   "The launcher will restart. Your other games will keep their current channels.": "Le lanceur va redémarrer. Vos autres jeux conserveront leurs canaux actuels.",
   'This sends your line, the logs, the game settings and facts about this PC (system, graphics card) to the developers. Names, room codes and IP addresses are taken out first.': 'Ceci envoie votre texte, les journaux, les paramètres du jeu et des informations sur ce PC (système, carte graphique) aux développeurs. Les noms, les codes de salon et les adresses IP sont retirés avant.',
   'What went wrong?': 'Que s’est-il passé ?',
+  'In a few words: what happened, and where?': 'En quelques mots : que s’est-il passé, et où ?',
   'Sending the report...': 'Envoi du rapport...',
   'Report {number} was sent. Thank you.': 'Le rapport {number} a été envoyé. Merci.',
   'There is no connection right now. The report is sent later.': 'Pas de connexion pour le moment. Le rapport sera envoyé plus tard.',

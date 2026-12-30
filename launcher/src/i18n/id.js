@@ -2002,6 +2002,7 @@ export default {
   "The launcher will restart. Your other games will keep their current channels.": "Launcher akan dimulai ulang. Game lain tetap menggunakan kanal masing-masing.",
   'This sends your line, the logs, the game settings and facts about this PC (system, graphics card) to the developers. Names, room codes and IP addresses are taken out first.': 'Ini mengirim tulisan Anda, log, pengaturan game, dan data PC ini (sistem, kartu grafis) kepada pengembang. Nama, kode ruang, dan alamat IP dihapus lebih dulu.',
   'What went wrong?': 'Apa yang salah?',
+  'In a few words: what happened, and where?': 'Dengan singkat: apa yang terjadi, dan di mana?',
   'Sending the report...': 'Mengirim laporan...',
   'Report {number} was sent. Thank you.': 'Laporan {number} terkirim. Terima kasih.',
   'There is no connection right now. The report is sent later.': 'Saat ini tidak ada koneksi. Laporan akan dikirim nanti.',

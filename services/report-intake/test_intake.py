@@ -36,7 +36,7 @@ class Intake(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.folder = pathlib.Path(self.temp.name) / "logs"
         self.ids = 0
-        os.environ |= {"GITHUB_API_URL": self.hub.url, "GITHUB_REPOSITORY": "test/reports", "GITHUB_TOKEN": "test-token", "LOGS_URL": "https://example.invalid/logs"}
+        os.environ |= {"GITHUB_API_URL": self.hub.url, "GITHUB_REPOSITORY": "test/reports", "GITHUB_TOKEN": "test-token", "TRACKER": "test/game"}
 
     def tearDown(self):
         self.hub.close()
@@ -65,11 +65,13 @@ class Intake(unittest.TestCase):
         self.run_action()
         issue = self.hub.issues[number]
         self.assertEqual(issue["title"], "the roof is gone")
-        for part in ["the roof is gone", f"Report number: {number}", "Single player", "Area: 12", "GPU: x", "E fs: no file", f"report-{number}.zip", "https://example.invalid/logs"]:
+        for part in ["the roof is gone", f"Report number: {number}", "Single player", "Area: 12", "GPU: x", "E fs: no file", f"[report-{number}.zip](https://example.invalid/report-{number}.zip)"]:
             self.assertIn(part, issue["body"])
         self.assertEqual((issue["state"], self.hub.of(number)), ("open", []))
         with zipfile.ZipFile(self.folder / f"report-{number}.zip") as kept:
             self.assertEqual(kept.namelist(), ["system.txt", "logs/pkp.log", "screenshot.jpg"])
+        self.assertEqual([a["name"] for a in self.hub.assets.values()], [f"report-{number}.zip"])
+        self.assertEqual([label["name"] for label in issue["labels"]], ["problem", "needs triage"])
         before = json.dumps(self.hub.issues)
         self.run_action()
         self.assertEqual(json.dumps(self.hub.issues), before, "a second run changes nothing")
@@ -96,6 +98,82 @@ class Intake(unittest.TestCase):
         self.run_action()
         self.assertEqual(issues[again]["state"], "open", "a crash that comes back gets a new issue")
         self.assertIn(f"reported before in #{first}, which is closed", issues[again]["body"])
+
+    def crash(self, at=5, name="f_71004908e0", **more):
+        return self.send(kind="crash", files=(("logs/pkp_crash.txt", CRASH.format(at=at).replace("f_71004908e0", name)),), **more)
+
+    def test_a_crash_that_is_filed_closes_its_repeats(self):
+        first = self.crash()
+        self.run_action()
+        self.hub.tracker[1727] = "open"
+        intake.settle(first, "issue", "1727")
+        issues = self.hub.issues
+        self.assertEqual(issues[first]["state"], "closed")
+        self.assertIn("**In test/game#1727.**", issues[first]["body"])
+        self.assertEqual([label["name"] for label in issues[first]["labels"]], ["crash", "filed"])
+        again, other = self.crash(at=0x99), self.crash(name="f_7100999999")
+        self.run_action()
+        self.assertEqual((issues[again]["state"], issues[other]["state"]), ("closed", "open"))
+        self.assertIn(f"The same crash as #{first}. It is in test/game#1727.", issues[again]["body"])
+        self.assertEqual(self.hub.of(first), [], "no comment on a settled report")
+        third = self.crash()
+        self.run_action()
+        self.assertIn("test/game#1727", issues[third]["body"], "a repeat of a repeat finds the issue too")
+        self.hub.tracker[1727] = "closed"
+        back = self.crash()
+        self.run_action()
+        self.assertEqual(issues[back]["state"], "open", "a crash that comes back after its fix waits for a person")
+        self.assertIn("test/game#1727 is closed", issues[back]["body"])
+
+    def test_settling(self):
+        number, raw = self.send(), None
+        self.run_action()
+        raw = self.send()
+        for bad in ((raw, "closed", "x"), (number, "issue", "9"), (number, "closed", " "), (number, "else", "x"), (999, "closed", "x")):
+            with self.assertRaises(SystemExit):
+                intake.settle(*bad)
+        self.assertEqual(self.hub.issues[number]["state"], "open")
+        intake.settle(number, "closed", "too little to act on")
+        self.assertIn("**Not filed: too little to act on**", self.hub.issues[number]["body"])
+        self.assertIsNotNone(intake.state_of(self.hub.issues[number]))
+        with self.assertRaises(SystemExit):
+            intake.settle(number, "closed", "again")
+
+    def test_logs_that_did_not_arrive_whole_stay_in_the_issue(self):
+        number = self.send()
+        self.hub.broken_uploads = True
+        with self.assertRaises(SystemExit):
+            self.run_action()
+        self.assertEqual((self.hub.issues[number]["title"], len(self.hub.of(number))), ("report", 1))
+        self.hub.broken_uploads = False
+        self.run_action()
+        self.assertEqual((self.hub.issues[number]["title"], self.hub.of(number), len(self.hub.assets)), ("the roof is gone", [], 1))
+
+    def test_old_logs_go(self):
+        self.send()
+        self.run_action()
+        only = next(iter(self.hub.assets.values()))
+        only["created_at"] = "2020-01-01T00:00:00Z"
+        self.run_action()
+        self.run_prune()
+        self.assertEqual(self.hub.assets, {})
+
+    def run_prune(self):
+        intake.prune(intake.datetime.datetime.now(intake.datetime.timezone.utc))
+
+    def test_a_join_refused_for_mods(self):
+        line = "[  3.0 I t1 main] world: terminal: refused: refused (code 0x10a co-op mods): This server uses no shared mods.\n"
+        coop, solo = (self.send(mode=mode, files=(("logs/coop-client.log", line),)) for mode in ("coop", "single"))
+        self.run_action()
+        self.assertEqual([self.hub.issues[n]["state"] for n in (coop, solo)], ["closed", "open"], "in single player the line may be old")
+        self.assertIn("This server uses no shared mods", self.hub.issues[solo]["body"])
+
+    def test_a_line_that_says_nothing_hides_no_crash(self):
+        number = self.send(text="r", files=(("logs/pkp_crash.txt", CRASH.format(at=5)),))
+        self.run_action()
+        issue = self.hub.issues[number]
+        self.assertEqual((issue["title"], issue["state"]), ("Report without a description", "open"))
+        self.assertIn("maybe from an earlier start: `0xC0000005 in f_71004908e0`", issue["body"])
 
     def test_a_report_sent_twice_stays_one(self):
         first, second = self.send(), self.send(id=f"{1:032x}")

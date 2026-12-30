@@ -1,0 +1,39 @@
+# Turns the launcher's raw reports in the private reports repository into readable issues (services/report-intake). It runs here because
+# Actions are free in a public repository. This log is public: the script prints report numbers only, and nothing is uploaded here.
+name: Report intake
+
+on:
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# one run at a time; each run takes every report that waits, so a run left out loses nothing
+concurrency:
+  group: report-intake
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    if: github.repository == 'Dittobyte/launcher'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ secrets.REPORT_INTAKE_TOKEN }}
+      REPORTS: ${{ vars.REPORT_REPO }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # GITHUB_REPOSITORY cannot be set in env: Actions keeps its own value
+      - name: Take the reports
+        run: |
+          if [ -z "$GITHUB_TOKEN" ] || [ -z "$REPORTS" ]; then
+            echo "::notice::REPORT_INTAKE_TOKEN or REPORT_REPO is not set: nothing to do"
+            exit 0
+          fi
+          export GITHUB_REPOSITORY="$REPORTS"
+          python3 -I services/report-intake/intake.py prepare work/logs
+          python3 -I services/report-intake/intake.py finish work/logs

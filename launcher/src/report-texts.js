@@ -6,6 +6,7 @@ export const reportTexts = () => ({
   title: t('Report a bug'),
   about: t('This sends your line, the logs, the game settings and facts about this PC (system, graphics card) to the developers. Names, room codes and IP addresses are taken out first.'),
   again: t('Press {key} again for the settings.'),
+  guide: t('In a few words: what happened, and where?'),
   send: t('Send'),
   picture: t('Add a picture of the game'),
   sending: t('Sending the report...'),

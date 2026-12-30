@@ -2005,6 +2005,7 @@ export default {
   "The launcher will restart. Your other games will keep their current channels.": "ランチャーが再起動します。他のゲームのチャンネルは変わりません。",
   'This sends your line, the logs, the game settings and facts about this PC (system, graphics card) to the developers. Names, room codes and IP addresses are taken out first.': '入力した文、ログ、ゲームの設定、この PC の情報(システム、グラフィックカード)を開発者に送信します。名前、ルームコード、IP アドレスは送信前に取り除かれます。',
   'What went wrong?': '何が起きましたか?',
+  'In a few words: what happened, and where?': '何が、どこで起きたかを簡単に書いてください',
   'Sending the report...': '報告を送信しています...',
   'Report {number} was sent. Thank you.': '報告 {number} を送信しました。ありがとうございます。',
   'There is no connection right now. The report is sent later.': '現在接続できません。報告は後で送信されます。',

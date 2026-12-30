@@ -2005,6 +2005,7 @@ export default {
   "The launcher will restart. Your other games will keep their current channels.": "런처가 다시 시작됩니다. 다른 게임의 채널은 변경되지 않습니다.",
   'This sends your line, the logs, the game settings and facts about this PC (system, graphics card) to the developers. Names, room codes and IP addresses are taken out first.': '입력한 글, 로그, 게임 설정, 이 PC의 정보(시스템, 그래픽 카드)를 개발자에게 보냅니다. 이름, 방 코드, IP 주소는 먼저 제거됩니다.',
   'What went wrong?': '무엇이 잘못되었나요?',
+  'In a few words: what happened, and where?': '무슨 일이 어디에서 일어났는지 간단히 적어 주세요',
   'Sending the report...': '보고서를 보내는 중...',
   'Report {number} was sent. Thank you.': '보고서 {number}을(를) 보냈습니다. 감사합니다.',
   'There is no connection right now. The report is sent later.': '지금은 연결할 수 없습니다. 보고서는 나중에 전송됩니다.',

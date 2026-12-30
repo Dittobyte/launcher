@@ -2005,6 +2005,7 @@ export default {
   "The launcher will restart. Your other games will keep their current channels.": "Il launcher si riavvierà. Gli altri giochi manterranno i canali attuali.",
   'This sends your line, the logs, the game settings and facts about this PC (system, graphics card) to the developers. Names, room codes and IP addresses are taken out first.': 'Invia agli sviluppatori il tuo testo, i log, le impostazioni del gioco e i dati di questo PC (sistema, scheda grafica). Nomi, codici stanza e indirizzi IP vengono prima rimossi.',
   'What went wrong?': 'Cosa è andato storto?',
+  'In a few words: what happened, and where?': 'In poche parole: cosa è successo e dove?',
   'Sending the report...': 'Invio della segnalazione...',
   'Report {number} was sent. Thank you.': 'La segnalazione {number} è stata inviata. Grazie.',
   'There is no connection right now. The report is sent later.': 'Al momento non c’è connessione. La segnalazione verrà inviata più tardi.',

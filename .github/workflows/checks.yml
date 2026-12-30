@@ -33,6 +33,9 @@ jobs:
       - name: Save editor and WebView2 update scripts
         working-directory: .github/scripts
         run: python3 test_editor_update.py && python3 test_webview2_pin.py
+      - name: Report intake
+        working-directory: services/report-intake
+        run: python3 test_intake.py
       - name: Page tests
         run: |
           bad=0

@@ -69,6 +69,8 @@ export function askText(opts = {}) {
     max = 24,
     required = false,
     requiredReason = '',
+    min = 1,             // with `required`: UTF-8 bytes before OK can be pressed, since two Chinese letters can be a whole answer
+    placeholder = '',
   } = opts;
   const prev = document.activeElement;
   const titleId = `dlg-title-${++dlgSeq}`;
@@ -81,7 +83,7 @@ export function askText(opts = {}) {
         <div class="dlg-body">
           <h2 id="${titleId}">${esc(title)}</h2>
           ${body ? `<p>${esc(body)}</p>` : ''}
-          <input class="field" id="ask-text" type="text" maxlength="${max}" value="${esc(value)}" aria-label="${esc(label || title)}" autocomplete="off" spellcheck="false" />
+          <input class="field" id="ask-text" type="text" maxlength="${max}" value="${esc(value)}" aria-label="${esc(label || title)}" placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false" />
         </div>
         <div class="dlg-actions">
           <button class="btn quiet" type="button" data-answer="">${esc(t('Cancel'))}</button>
@@ -93,7 +95,7 @@ export function askText(opts = {}) {
     const okBtn = dlg.querySelector('[data-answer="ok"]');
     const syncOk = () => {
       if (!required || !okBtn) return;
-      const empty = !input.value.trim();
+      const empty = new TextEncoder().encode(input.value.trim()).length < min;
       okBtn.disabled = empty;
       if (empty && requiredReason) {
         okBtn.title = requiredReason;

@@ -20,7 +20,7 @@ class El {
     queueMicrotask(() => {
       this.querySelector('#ask-text').value = '  the roof is gone ';
       if (press === 'ok') this.querySelector('form').on.submit({ preventDefault() {} });
-      else this.close('');
+      else if (press === 'cancel') this.close('');
     });
   }
 }
@@ -76,4 +76,22 @@ assert.equal(opened, 0, 'only the bug form links ask for a report');
 await openLinkOrReport(REPORT_URL);
 assert.equal(opened, 1);
 assert.equal(calls.filter(([c]) => c === 'open_link').length, 1);
+
+// one letter does not enable Send
+{
+  const { askText } = await import('../src/ui/dialog.js');
+  press = 'wait';
+  let made;
+  const create = document.createElement;
+  document.createElement = () => (made = new El());
+  askText({ required: true, min: 4, placeholder: 'x' });
+  document.createElement = create;
+  await Promise.resolve();
+  const [input, ok] = [made.querySelector('#ask-text'), made.querySelector('[data-answer="ok"]')];
+  for (const [value, off] of [['q', true], ['  1  ', true], ['lag ', true], ['lag!', false], ['闪退', false], ['튕김', false]]) {
+    input.value = value;
+    input.on.input();
+    assert.equal(ok.disabled, off, value);
+  }
+}
 console.log('report dialog: ok');

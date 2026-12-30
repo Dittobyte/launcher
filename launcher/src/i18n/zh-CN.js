@@ -2005,6 +2005,7 @@ export default {
   "The launcher will restart. Your other games will keep their current channels.": "启动器将重启。其他游戏的更新渠道保持不变。",
   'This sends your line, the logs, the game settings and facts about this PC (system, graphics card) to the developers. Names, room codes and IP addresses are taken out first.': '这会把你写的内容、日志、游戏设置和这台电脑的信息(系统、显卡)发送给开发者。名字、房间代码和 IP 地址会先被去除。',
   'What went wrong?': '出了什么问题?',
+  'In a few words: what happened, and where?': '请简单说明：发生了什么，在哪里？',
   'Sending the report...': '正在发送报告...',
   'Report {number} was sent. Thank you.': '报告 {number} 已发送。谢谢。',
   'There is no connection right now. The report is sent later.': '现在没有连接。报告会稍后发送。',

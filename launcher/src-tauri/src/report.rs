@@ -2,7 +2,7 @@
 //! "Report a bug": the player's line and the logs become an issue in the reports repository, with nothing for the player to do.
 //!
 //! As the mod ratings do (ratings.rs), the launcher opens the issue itself with the build's token (report_config.rs). An issue takes no
-//! files, so the zip of the logs follows as a few comments (`Packed::parts`, base64). The repository's Action (services/report-intake)
+//! files, so the zip of the logs follows as a few comments (`Packed::parts`, base64). The intake (services/report-intake)
 //! puts them together, keeps the zip apart for 90 days, deletes those comments and writes the issue a person reads.
 //!
 //! Everything here is what logbundle.rs already made fit for others, cut to what fits: the reports and settings whole, then as much of
@@ -35,7 +35,7 @@ const WHOLE: usize = 96 << 10;
 #[derive(Default)]
 pub struct Ask {
     pub text: String,
-    /// Sent from the message after a crash: the Action counts the same crash instead of opening it twice.
+    /// Sent from the message after a crash: the intake counts the same crash instead of opening it twice.
     pub crash: bool,
     pub from_game: bool,
     /// A small JPEG, only when the player ticked it.
@@ -119,6 +119,12 @@ pub fn fit(items: &[Item], system: &str, picture: Option<&[u8]>, room: usize) ->
     }
 }
 
+/// How long before `now` each crash or freeze file was written: one from an earlier start says nothing about what the player reports.
+fn report_ages(items: &[Item], now: SystemTime) -> String {
+    let age = |i: &Item| Some((i.name.rsplit('/').next()?.to_string(), now.duration_since(i.modified?).unwrap_or_default().as_secs() / 60));
+    items.iter().filter(|i| is_report(&i.name)).filter_map(age).map(|(name, min)| format!("{name}: written {} h {} min before this report\n", min / 60, min % 60)).collect()
+}
+
 /// Single player or co-op: whichever game wrote its log last.
 fn mode(items: &[Item]) -> &'static str {
     let at = |n: &str| items.iter().find(|i| i.name == n).and_then(|i| i.modified);
@@ -138,7 +144,8 @@ fn new_id() -> Result<String, String> {
 /// The requests of a report from files already made fit for others.
 pub fn pack(ask: &Ask, items: &[Item], system: &str) -> Result<Packed, String> {
     let id = new_id()?;
-    let zip = fit(items, system, ask.picture.as_deref(), ROOM)?;
+    let system = format!("{}\n{}", system.trim_end(), report_ages(items, SystemTime::now()));
+    let zip = fit(items, &system, ask.picture.as_deref(), ROOM)?;
     let chunks: Vec<&[u8]> = zip.chunks(PART).collect();
     let sum: String = Sha256::digest(&zip).iter().map(|b| format!("{b:02x}")).collect();
     let body = serde_json::json!({
@@ -220,6 +227,14 @@ pub mod tests {
         let kept = String::from_utf8(files.iter().find(|(n, _)| n == "logs/pkp.log").unwrap().1.clone()).unwrap();
         assert!(kept.starts_with("FIRST gpu\n") && kept.ends_with("LAST error\n") && kept.contains("[lines left out here]"));
         assert!(fit(&items, &noise(400_000), None, ROOM).is_err(), "what cannot fit is an error, not an endless loop");
+    }
+
+    #[test]
+    fn a_crash_file_says_how_old_it_is() {
+        let min = Duration::from_secs(60);
+        let items = [item("logs/pkp.log", "x", Duration::ZERO), item("logs/pkp_crash.txt", "x", 125 * min), item("logs/pkp_freeze.txt", "x", Duration::ZERO)];
+        let ages = report_ages(&items, SystemTime::now());
+        assert_eq!(ages, "pkp_crash.txt: written 2 h 5 min before this report\npkp_freeze.txt: written 0 h 0 min before this report\n");
     }
 
     #[test]

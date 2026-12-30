@@ -303,7 +303,7 @@ def fenced(text):
 
 def title_of(head, sign):
     """The player's line as a title. A title is plain text, but mentions and markup go too, since titles are quoted elsewhere."""
-    if sum(c.isalpha() for c in head["text"]) < 3:  # a line like "q" or "1" says nothing
+    if sum(len(c.encode()) for c in head["text"] if c.isalpha()) < 3:  # "q" or "1" says nothing, two Chinese letters can
         return f"Crash: {sign['what']}" if sign else "Report without a description"
     words = " ".join(re.sub(r"[^\w\s.,;:!?'()+-]", " ", head["text"]).split())
     short = words if len(words) <= 80 else words[:79].rstrip() + "…"

@@ -175,6 +175,11 @@ class Intake(unittest.TestCase):
         self.assertEqual((issue["title"], issue["state"]), ("Report without a description", "open"))
         self.assertIn("maybe from an earlier start: `0xC0000005 in f_71004908e0`", issue["body"])
 
+    def test_two_chinese_letters_are_a_title(self):
+        number = self.send(text="闪退")
+        self.run_action()
+        self.assertEqual(self.hub.issues[number]["title"], "闪退")
+
     def test_a_report_sent_twice_stays_one(self):
         first, second = self.send(), self.send(id=f"{1:032x}")
         for comment in self.hub.of(second):

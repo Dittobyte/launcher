@@ -69,7 +69,7 @@ export function askText(opts = {}) {
     max = 24,
     required = false,
     requiredReason = '',
-    min = 1,             // with `required`: characters before OK can be pressed
+    min = 1,             // with `required`: UTF-8 bytes before OK can be pressed, since two Chinese letters can be a whole answer
     placeholder = '',
   } = opts;
   const prev = document.activeElement;
@@ -95,7 +95,7 @@ export function askText(opts = {}) {
     const okBtn = dlg.querySelector('[data-answer="ok"]');
     const syncOk = () => {
       if (!required || !okBtn) return;
-      const empty = input.value.trim().length < min;
+      const empty = new TextEncoder().encode(input.value.trim()).length < min;
       okBtn.disabled = empty;
       if (empty && requiredReason) {
         okBtn.title = requiredReason;

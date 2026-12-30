@@ -88,7 +88,7 @@ assert.equal(calls.filter(([c]) => c === 'open_link').length, 1);
   document.createElement = create;
   await Promise.resolve();
   const [input, ok] = [made.querySelector('#ask-text'), made.querySelector('[data-answer="ok"]')];
-  for (const [value, off] of [['q', true], ['  1  ', true], ['lag!', false]]) {
+  for (const [value, off] of [['q', true], ['  1  ', true], ['lag ', true], ['lag!', false], ['闪退', false], ['튕김', false]]) {
     input.value = value;
     input.on.input();
     assert.equal(ok.disabled, off, value);

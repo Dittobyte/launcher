@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sections, editsFor, valueOf } from '../src/ceus-settings-model.js';
+import { sections, editsFor, fieldLockedReason, supportsMinVersion, valueOf } from '../src/ceus-settings-model.js';
 
 const fields = Object.values(sections).flat();
 assert.equal(new Set(fields.map((f) => f.key)).size, fields.length);
@@ -15,13 +15,27 @@ const edits = (key, value, values = { video_recommended: 'done' }) =>
     value,
     values,
   );
-for (const key of ['fps60', 'framegen']) {
-  const field = sections.Video.find((f) => f.key === key);
-  assert.ok(field.locked && field.detail);
-  assert.equal(valueOf(field, { [key]: '1' }), '0');
-  assert.deepEqual(edits(key, '1'), {});
-}
-assert.ok(!fields.some((f) => f.key === 'fps60_lock'));
+const frameRate = sections.Video.find((f) => f.key === 'frame_rate');
+assert.ok(frameRate && !frameRate.locked && frameRate.initial === '30' && frameRate.minVersion === '0.30.0');
+assert.equal(valueOf(frameRate, {}), '30');
+assert.equal(valueOf(frameRate, { frame_rate: '60' }), '60');
+assert.equal(valueOf(frameRate, { frame_rate: '120' }), '30');
+assert.deepEqual(edits('frame_rate', '60'), { frame_rate: '60' });
+assert.equal(edits('frame_rate', '60', {}).video_recommended, 'auto');
+assert.equal(supportsMinVersion('v0.28.0'), false);
+assert.equal(supportsMinVersion('v0.29.0'), false);
+assert.equal(supportsMinVersion('v0.30.0-alpha.1'), true);
+assert.equal(supportsMinVersion('v0.30.0'), true);
+assert.equal(supportsMinVersion('v0.31.0'), true);
+assert.equal(supportsMinVersion(null), true);
+assert.equal(fieldLockedReason(frameRate, 'v0.29.0'), 'Needs Ceus 0.30.0 or newer.');
+assert.equal(fieldLockedReason(frameRate, 'v0.30.0'), '');
+
+const framegen = sections.Video.find((f) => f.key === 'framegen');
+assert.ok(framegen.locked && framegen.detail === 'Not available yet.');
+assert.equal(valueOf(framegen, { framegen: '1' }), '0');
+assert.deepEqual(edits('framegen', '1'), {});
+assert.ok(!fields.some((f) => f.key === 'fps60' || f.key === 'fps60_lock'));
 const shaders = sections.Video.find((f) => f.key === 'gpu_prepare_shaders');
 assert.equal(valueOf(shaders, {}), 'auto');
 for (const [mode, value] of shaders.choices) {

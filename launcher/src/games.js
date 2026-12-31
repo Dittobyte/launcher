@@ -66,13 +66,13 @@ export const LOOKS = {
   ceus: {
     name: 'Ceus Legends', ownColours: true, griddbGame: 5286404,
     arts: [
-      // SteamGridDB heroes 120596, 87994, 146397 and 47308. The mountain scene also fits the tall card below.
-      hero('d35e0935c836b356c4b7c405367f3439', 'Viator_', '55% 55%'),
-      hero('d8c9863e35b9a909ec83bf8ea3deb74f', 'ProtonProp', '68% 45%'),
+      // SteamGridDB heroes 87994 (3840 x 1240, Arceus on the right so the logo on the left stays clear), 143074, 146397 and 47308.
+      hero('d8c9863e35b9a909ec83bf8ea3deb74f', 'ProtonProp', '68% 0%'),
+      hero('a09adb7625f82856e4e8de0e04e2c8a8', 'rileyrivers', '50% 45%', 'jpg'),
       hero('a2435779fa188030439d2f0c7287f669', 'Thestalos', '50% 40%'),
       hero('7fe6a2549dd3c145826cec43c82231f2', 'Hexprian', '50% 50%'),
     ],
-    card: { url: 'https://cdn2.steamgriddb.com/grid/da2243acc3d8425976293259259ffe1e.png', artist: 'Javierr.hilarioo' },
+    card: { url: 'https://cdn2.steamgriddb.com/hero/d8c9863e35b9a909ec83bf8ea3deb74f.png', artist: 'ProtonProp' },
   },
   crest: {
     name: 'Crest', griddbGame: 5501959,

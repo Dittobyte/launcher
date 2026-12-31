@@ -7,12 +7,12 @@ const scenario = qs.get('ceus') || 'new';
 const modsPreset = qs.get('ceusmods') || 'empty';
 const isOld = scenario === 'old';
 const latest = {
-  tag: 'v0.29.0',
-  name: 'Ceus 0.29.0',
-  date: '2026-12-26T12:00:00Z',
+  tag: 'v0.30.0',
+  name: 'Ceus 0.30.0',
+  date: '2026-12-31T12:00:00Z',
   url: 'https://github.com/Dittobyte/Ceus/releases',
   size: 140000000,
-  asset: 'Ceus-0.29.0-win64.zip',
+  asset: 'Ceus-0.30.0-win64.zip',
 };
 const status = {
   supported: scenario !== 'unsupported',

@@ -49,6 +49,8 @@ The version in the filename omits the tag's leading `v`. Dittobyte verifies the 
 
 Under the launcher's local data folder, `ceus/versions/<tag>/` holds the package and `ceus/data/` holds the player's files. Dittobyte passes the latter as `CEUS_DATA` during setup and play. It records its own path in `Dittobyte.path` beside the game so opening the executable directly returns to the launcher.
 
+Ceus's **Mods** page uses the **Ceus Mod Loader** (`mods/mods.toml`: `order` and `disabled`, where the later entry wins, shown reversed so higher in the list wins). It lists folders with `mod.toml`, `.pkmod` and `.zip` archives, and legacy `romfs/` folders. On first use with a Ceus build that includes the mod loader, any legacy `mods_order` / `mods_off` keys in `ceus.ini` are moved once into `mods/mods.toml` and removed from `ceus.ini`. Installing never runs or allows mod code; code mods stay held until the player allows them in Ceus's in-game **Mods** tab. Older Ceus builds without a `modloader` folder keep `ceus.ini` untouched and prompt the player to update Ceus.
+
 ## Mod loaders
 
 Each game that ships with a mod loader has one entry in `components.rs` (currently **Modtopia** for Recompia from `Dittobyte/modtopia`'s latest release, and **Ceus Mod Loader** for Ceus from `Dittobyte/Ceus` stable releases prefixed `modloader-v`).

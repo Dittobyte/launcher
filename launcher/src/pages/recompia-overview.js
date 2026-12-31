@@ -262,13 +262,13 @@ export function render(host, ctx) {
 
   host.innerHTML = `<div class="two" id="ov-layout">
     <div id="ov-main">
-      <div id="ov-channel"></div>
       <div id="ov-alerts"></div>
       <div id="ov-live" hidden></div>
       <p class="dim num" id="ov-shaders" hidden></p>
       <div id="ov-setup" hidden></div>
       <div id="ov-notices"></div>
       <div id="ov-body"></div>
+      <div id="ov-channel"></div>
     </div>
     <aside class="facts" id="ov-facts" aria-label="${esc(t('At a glance'))}"></aside>
   </div>`;

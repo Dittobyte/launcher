@@ -5,6 +5,10 @@
   background: var(--surface);
   overflow-wrap: anywhere;
 }
+/* On Overview it follows What changed */
+#ov-channel {
+  margin: 14px 0 0;
+}
 .experiment-head {
   display: flex;
   align-items: center;

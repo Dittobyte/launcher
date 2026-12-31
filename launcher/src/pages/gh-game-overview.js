@@ -133,10 +133,10 @@ function renderFacts(rows) {
 export function renderGameOverview(host, ctx, spec) {
   host.innerHTML = `<div class="two">
     <div id="ov-main">
-      <div id="ov-channel"></div>
       <div id="ov-alerts"></div>
       <div id="ov-live" hidden></div>
       <div id="ov-body"></div>
+      <div id="ov-channel"></div>
     </div>
     <aside class="facts" id="ov-facts" aria-label="${esc(t('At a glance'))}"></aside>
   </div>`;

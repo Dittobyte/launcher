@@ -2,6 +2,12 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## Unreleased
+
+- **Co-op:** **Stop server** is now also beside the server's console on **Overview**. You no longer need to open the world to stop it.
+- **Overview:** **Release channel** is now below **What changed**, and has the same corners as the other cards in every theme.
+- **Linux and some Macs:** the **Activity** panel and **Find** now open at their full height. They showed only a thin strip of their list.
+
 ## 1.3.9
 
 - **Save Editor:** updated to [Pokopia Editor 1.18.2](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.18.2).

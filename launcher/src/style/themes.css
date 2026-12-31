@@ -197,7 +197,7 @@ body:not(.pointer-nav) .nav button:focus-visible::after,
 }
 
 /* Cards */
-[data-soft] :is(.rows:not(:empty), .notice, .facts, .ls-card, .ls-panel-box, .rn, .pics-key-panel, .ach-mod, .ver-empty),
+[data-soft] :is(.rows:not(:empty), .notice, .experiment, .facts, .ls-card, .ls-panel-box, .rn, .pics-key-panel, .ach-mod, .ver-empty),
 [data-soft] #screen:has(> .stage:not(.slim)) .page-host section:not(:empty, section section, .facts section) {
   border: var(--line-w) solid var(--card-line);
   border-radius: var(--r-card);

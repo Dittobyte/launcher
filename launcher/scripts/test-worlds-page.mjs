@@ -347,6 +347,8 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   await tick();
   const con = host.querySelector('#cv-console');
   check(con.hidden === true, 'no console on the co-op Overview while no server runs');
+  const blocks = [...host.querySelector('#ov-main').children].map((el) => el.id);
+  check(blocks.indexOf('ov-channel') === blocks.indexOf('ov-body') + 1, 'the release channel follows What changed (#28)');
   const news = host.querySelector('#cv-news');
   check(news.textContent.includes('What changed') && news.textContent.includes('Fixed a test line') && !!news.querySelector('[data-subpage="versions"]'), 'co-op Overview shows the release notes');
   store.patch({ news: { releases: [release], update: release } }, 'news');
@@ -359,6 +361,18 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   input.value = 'hel';
   store.patch({ coop: { ...saved, status: { ...live, logTail: ['first line', 'second line'] } } }, 'coop');
   check(con.querySelector('#ws-cmd-input') === input && input.value === 'hel' && con.querySelector('#ws-log').textContent.includes('second line'), 'new log lines leave a half-typed command alone');
+  // #28: the server can be stopped beside its console
+  const stopBtn = () => con.querySelector('[data-world-common="stop-server"]');
+  let stops = 0;
+  const realStop = coopStore.stopServer;
+  coopStore.stopServer = async () => { stops++; return true; };
+  stopBtn().click();
+  await tick();
+  coopStore.stopServer = realStop;
+  check(stops === 1 && stopBtn().textContent.includes('Stop server'), 'Stop server beside the console stops the running server once');
+  store.patch({ coop: { ...saved, status: live, stopPending: true, busy: true } }, 'coop');
+  check(stopBtn().disabled && stopBtn().textContent.includes('Stopping...'), 'Stop server says Stopping... and cannot be pressed twice');
+  store.patch({ coop: { ...saved, status: live } }, 'coop');
   const sent = [];
   const realSend = coopStore.sendCommand;
   coopStore.sendCommand = async (...args) => { sent.push(args); return true; };

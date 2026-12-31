@@ -32,74 +32,16 @@ assert.equal(fieldLockedReason(frameRate, 'v0.29.0'), 'Needs Ceus 0.30.0 or newe
 assert.equal(fieldLockedReason(frameRate, 'v0.30.0'), '');
 
 const remaster = sections.Graphics.find((f) => f.key === 'remaster');
-const water = sections.Graphics.find((f) => f.key === 'remaster_water');
-const vibrance = sections.Graphics[sections.Graphics.indexOf(water) + 1];
-assert.equal(vibrance.key, 'remaster_water_vibrance');
-assert.equal(valueOf(vibrance, {}), '70');
-assert.deepEqual([vibrance.min, vibrance.max, vibrance.step], [0, 200, 5]);
-assert.ok(fieldLockedReason(vibrance, null, {}));
-assert.ok(fieldLockedReason(vibrance, null, { remaster: '1', remaster_water: '0' }));
-assert.equal(fieldLockedReason(vibrance, null, { remaster: '1' }), '');
-assert.ok(fieldLockedReason(vibrance, 'v0.30.0', { remaster: '1' }));
-assert.equal(valueOf(vibrance, { remaster_water_vibrance: '202' }), '200');
-assert.deepEqual(edits(vibrance.key, '0'), { remaster_water_vibrance: '0' });
-const grass = sections.Graphics.find((f) => f.key === 'remaster_grass');
 assert.equal(remaster.group, 'Graphics remaster');
+assert.equal(remaster.detail, 'Water and grass settings are in the game under Graphics.');
 assert.equal(valueOf(remaster, {}), '0');
-assert.equal(valueOf(water, {}), '1');
-assert.equal(valueOf(grass, {}), '1');
-assert.deepEqual(water.choices, [['0', 'Original'], ['1', 'Painted']]);
-assert.deepEqual(grass.choices, [['0', 'Original'], ['1', 'Painted']]);
-for (const field of [remaster, water, grass]) {
-  assert.equal(field.minVersion, '0.31.0');
-  assert.equal(fieldLockedReason(field, 'v0.30.0'), 'Needs Ceus 0.31.0 or newer.');
-  for (const tag of ['v0.31.0-alpha.1', 'v0.31.0', null]) {
-    assert.equal(fieldLockedReason(field, tag, { remaster: '1' }), '');
-  }
-  for (const value of ['0', '1']) assert.deepEqual(edits(field.key, value), { [field.key]: value });
+assert.ok(!fields.some((f) => f.key.startsWith('remaster_')));
+assert.equal(remaster.minVersion, '0.31.0');
+assert.equal(fieldLockedReason(remaster, 'v0.30.0'), 'Needs Ceus 0.31.0 or newer.');
+for (const tag of ['v0.31.0-alpha.1', 'v0.31.0', null]) {
+  assert.equal(fieldLockedReason(remaster, tag), '');
 }
-assert.ok(fieldLockedReason(water, 'v0.31.0'));
-assert.ok(fieldLockedReason(grass, 'v0.31.0'));
-assert.ok(fieldLockedReason(water, 'v0.31.0', { remaster: '0' }));
-assert.ok(fieldLockedReason(grass, 'v0.31.0', { remaster: '0' }));
-assert.equal(valueOf(water, { remaster: '0', remaster_water: '0' }), '0');
-assert.equal(valueOf(grass, { remaster: '0', remaster_grass: '0' }), '0');
-
-for (const [suffix, initial, min, max, step] of [
-  ['wind', '0.3', 0, 2, 0.05],
-  ['gust', '1750', 300, 2000, 50],
-  ['speed', '72', 0, 300, 2],
-  ['distance', '32', 8, 36, 1],
-  ['height', '225', 50, 500, 5],
-  ['colour', 'meadow'],
-  ['vibrance', '100', 0, 200, 5],
-  ['ground', '1'],
-]) {
-  const key = 'remaster_grass_' + suffix;
-  const field = sections.Graphics.find((f) => f.key === key);
-  assert.equal(valueOf(field, {}), initial);
-  assert.ok(field.detail && fieldLockedReason(field, null, {}));
-  assert.ok(fieldLockedReason(field, null, { remaster: '1', remaster_grass: '0' }));
-  assert.equal(fieldLockedReason(field, null, { remaster: '1' }), '');
-  assert.ok(fieldLockedReason(field, 'v0.30.0', { remaster: '1' }));
-  assert.deepEqual(edits(key, initial), { [key]: initial });
-  if (step) {
-    assert.deepEqual([field.min, field.max, field.step], [min, max, step]);
-    assert.equal(valueOf(field, { [key]: '-999' }), String(min));
-    assert.equal(valueOf(field, { [key]: '9999' }), String(max));
-    assert.equal(valueOf(field, { [key]: 'oops' }), initial);
-  }
-}
-
-const grassColour = sections.Graphics.find((f) => f.key === 'remaster_grass_colour');
-assert.deepEqual(grassColour.choices.map(([key]) => key), ['fresh', 'meadow', 'late_summer', 'dry']);
-assert.equal(valueOf(grassColour, { remaster_grass_colour: 'other' }), 'meadow');
-const height = sections.Graphics.find((f) => f.key === 'remaster_grass_height');
-assert.equal(valueOf(height, { remaster_grass_height: '100' }), '100');
-const wind = sections.Graphics.find((f) => f.key === 'remaster_grass_wind');
-assert.equal(valueOf(wind, { remaster_grass_wind: '0.35' }), '0.35');
-assert.equal(valueOf(wind, { remaster_grass_wind: '1.99' }), '2');
-assert.deepEqual(edits(wind.key, '0.05'), { remaster_grass_wind: '0.05' });
+for (const value of ['0', '1']) assert.deepEqual(edits(remaster.key, value), { remaster: value });
 
 const framegen = sections.Video.find((f) => f.key === 'framegen');
 assert.ok(framegen.locked && framegen.detail === 'Not available yet.');

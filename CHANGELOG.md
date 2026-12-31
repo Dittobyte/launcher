@@ -4,9 +4,7 @@ What players notice, newest first. A release's notes are its section here (`.git
 
 ## 1.3.13
 
-- **Grass colour:** choose Fresh, Meadow, Late summer or Dry in Ceus Legends. Meadow is the default. Use **Grass vibrance** to adjust the colour intensity.
-
-- **Graphics remaster for Ceus Legends:** painted water and grass, off by default. Turn it on in **Settings > Graphics**, choose each effect separately, and set the water vibrance and the height, distance and wind of the grass. Needs Ceus 0.31.0 or newer.
+- **Graphics remaster for Ceus Legends:** turn painted water and grass on or off under **Settings > Graphics** in the launcher. To adjust each effect, open **Settings > Graphics** in the game. The launcher keeps those choices when you save. Requires Ceus 0.31.0 or newer.
 
 ### Water
 

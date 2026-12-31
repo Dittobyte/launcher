@@ -1,22 +1,14 @@
 # Painted water and grass in Ceus Legends
 
-Open **Ceus Legends > Settings > Graphics > Graphics remaster**. This feature needs
-Ceus 0.31.0 or newer. With an older version, update Ceus to unlock the controls.
+In the launcher, open **Ceus Legends > Settings > Graphics > Graphics remaster**.
+Turn on **Enable remaster**. It starts off and needs Ceus 0.31.0 or newer.
+The launcher only changes the main switch. It preserves your water and grass choices.
 
-1. Turn on **Enable remaster**. It starts off.
-2. Set **Water** to **Painted** and start the game. This is the default choice
-   when you first enable the remaster. Look along the bank to see the new colours and foam. Foam and rings around characters may need a restart.
-3. Set **Grass** to **Painted** for new blades and ground colours. Tall grass still
-   marks the same hiding places.
+In the game, open **Settings > Graphics**. Choose **Painted** or **Original**
+separately for **Water** and **Grass**. The controls below are in this menu.
+Turning off **Graphics remaster** greys them out and restores both original effects.
 
-Choose **Original** for either effect to keep the game's own look. Turning off **Enable remaster** also restores
-both original effects and remembers your choices. Both rows stay greyed out
-while the switch is off. If you notice visual glitches, turn the switch off before
-starting the game again.
-
-You can also change all of these while playing, under **Settings > Graphics** in the game. The rows are greyed out there too while the remaster is off.
-
-The launcher saves each choice in `ceus.ini`. For example, to enable both effects use
+To enable both effects in `ceus.ini`, use these values.
 
 ```ini
 remaster = 1

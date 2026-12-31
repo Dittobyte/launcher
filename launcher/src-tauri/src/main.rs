@@ -18,6 +18,8 @@ mod components_cmds;
 mod config;
 mod ceus_saves;
 mod ceus_mods;
+mod ceus_mods_install;
+mod ceus_mods_toml;
 mod ceus_settings;
 mod ceus_about;
 mod ceus_cmds;

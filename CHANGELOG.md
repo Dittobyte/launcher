@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.11
+
+- **Save Editor:** updated to [Pokopia Editor 1.19.0](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.19.0).
+
 ## 1.3.10
 
 - **Co-op:** **Stop server** is now also beside the server's console on **Overview**. You no longer need to open the world to stop it.

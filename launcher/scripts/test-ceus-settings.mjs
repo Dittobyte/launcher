@@ -71,6 +71,8 @@ for (const [suffix, initial, min, max, step] of [
   ['speed', '72', 0, 300, 2],
   ['distance', '32', 8, 36, 1],
   ['height', '225', 50, 500, 5],
+  ['colour', 'meadow'],
+  ['vibrance', '100', 0, 200, 5],
   ['ground', '1'],
 ]) {
   const key = 'remaster_grass_' + suffix;
@@ -89,6 +91,9 @@ for (const [suffix, initial, min, max, step] of [
   }
 }
 
+const grassColour = sections.Graphics.find((f) => f.key === 'remaster_grass_colour');
+assert.deepEqual(grassColour.choices.map(([key]) => key), ['fresh', 'meadow', 'late_summer', 'dry']);
+assert.equal(valueOf(grassColour, { remaster_grass_colour: 'other' }), 'meadow');
 const height = sections.Graphics.find((f) => f.key === 'remaster_grass_height');
 assert.equal(valueOf(height, { remaster_grass_height: '100' }), '100');
 const wind = sections.Graphics.find((f) => f.key === 'remaster_grass_wind');

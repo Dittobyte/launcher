@@ -399,6 +399,19 @@ export const sections = {
         ...range('remaster_grass_height', msg('Grass height'), 225, 50, 500, 5, '%'),
         detail: msg('Changes only the height of short grass.'),
       },
+      {
+        ...pick('remaster_grass_colour', msg('Grass colour'), 'meadow', [
+          ['fresh', msg('Fresh')],
+          ['meadow', msg('Meadow')],
+          ['late_summer', msg('Late summer')],
+          ['dry', msg('Dry')],
+        ]),
+        detail: msg('Selects a palette for grass and painted ground.'),
+      },
+      {
+        ...range('remaster_grass_vibrance', msg('Grass vibrance'), 100, 0, 200, 5, '%'),
+        detail: msg('Sets the colour intensity of grass and painted ground.'),
+      },
       flag('remaster_grass_ground', msg('Painted ground'), true, msg('Matches the ground to the painted grass.')),
     ].map((field) => ({ ...field, minVersion: REMASTER_MIN_VERSION })),
   ],
@@ -465,6 +478,9 @@ export const sections = {
 
 export function valueOf(field, values) {
   if (field.locked) return field.initial;
+  if (field.key === 'remaster_grass_colour' && !field.choices.some(([key]) => key === values[field.key])) {
+    return field.initial;
+  }
   if (field.key.startsWith('remaster_') && field.scale) {
     const n = Number(values[field.key] ?? field.initial);
     if (!Number.isFinite(n) || values[field.key] === '') return field.initial;

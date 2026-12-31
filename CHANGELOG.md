@@ -2,7 +2,7 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
-## Unreleased
+## 1.3.10
 
 - **Co-op:** **Stop server** is now also beside the server's console on **Overview**. You no longer need to open the world to stop it.
 - **Overview:** **Release channel** is now below **What changed**, and has the same corners as the other cards in every theme.

@@ -52,5 +52,5 @@ export function ceusTask(c) {
   if (!busy(c)) return null;
   const job = preparing(c) ? c.prepare : c.job;
   const label = preparing(c) ? t('Setting up') : job.state === 'unpack' ? t('Unpacking') : t('Downloading');
-  return { kind: 'ceus', label: `${label} Ceus`, pct: pctOf(job) };
+  return { kind: 'ceus', label: `${label} Ceus Legends`, pct: pctOf(job) };
 }

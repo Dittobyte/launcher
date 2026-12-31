@@ -67,7 +67,7 @@ export function render(host, ctx) {
     const folder = (kind, label) => row(label, action(kind, t('Open folder'), 'folder-open', missing));
     patchHtml(body, `
       <section>
-        <h2 class="page-title">${esc(t('About'))} Ceus</h2>
+        <h2 class="page-title">${esc(t('About'))} Ceus Legends</h2>
         <div class="rows game-settings-rows">
           ${row(t('Version'), esc(c?.installed?.tag || t('Not installed')))}
           ${row(t('Source code'), action('project', 'GitHub', 'external-link'))}

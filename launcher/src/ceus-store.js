@@ -51,7 +51,7 @@ async function progress(field, p) {
   const download = field === 'job';
   const jobKey = download ? 'ceus:download' : 'ceus:prepare';
   if (p.state === 'error') {
-    const fallback = download ? t('The {name} download did not finish.', { name: 'Ceus' }) : t('Setup stopped with an error');
+    const fallback = download ? t('The {name} download did not finish.', { name: 'Ceus Legends' }) : t('Setup stopped with an error');
     toast(fromBackend(p.message) || fallback, 'error');
   } else if (!download && p.state === 'done') {
     toast(t('Setup finished'), 'ok');

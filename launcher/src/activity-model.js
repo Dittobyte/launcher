@@ -133,7 +133,7 @@ export function deriveRunningTasks(s, games = []) {
 
   for (const [gameId, name, task, preparing] of [
     ['crest', 'Crest', crestTask, crestPreparing],
-    ['ceus', 'Ceus', ceusTask, ceusPreparing],
+    ['ceus', 'Ceus Legends', ceusTask, ceusPreparing],
   ]) {
     const state = s[gameId];
     const active = task(state);
@@ -341,7 +341,7 @@ export function createActivityTracker({ now = () => Date.now(), games = () => []
       }
       case 'ceus-exit':
         push({
-          kind: 'crash', gameId: 'ceus', gameName: gName('ceus', 'Ceus'), tone: 'error',
+          kind: 'crash', gameId: 'ceus', gameName: gName('ceus', 'Ceus Legends'), tone: 'error',
           title: t('The game stopped unexpectedly'), detail: ev.detail || '', at: ev.at,
           action: { id: 'play-ceus', label: t('Try again'), icon: 'play' },
         });
@@ -547,7 +547,7 @@ export function createActivityTracker({ now = () => Date.now(), games = () => []
     prev.zonithJobState = zState;
 
     // 6-7. Both games download a release and then prepare the player's game files.
-    for (const [gameId, name, playable] of [['crest', 'Crest', crestPlayable], ['ceus', 'Ceus', ceusPlayable]]) {
+    for (const [gameId, name, playable] of [['crest', 'Crest', crestPlayable], ['ceus', 'Ceus Legends', ceusPlayable]]) {
       const game = s[gameId];
       const gameName = gName(gameId, name);
       const completed = () => playable(game)
@@ -635,7 +635,7 @@ export function createActivityTracker({ now = () => Date.now(), games = () => []
     }
     prev.zonithPlayError = s.zonithPlayError ?? null;
 
-    for (const [gameId, name] of [['crest', 'Crest'], ['ceus', 'Ceus']]) {
+    for (const [gameId, name] of [['crest', 'Crest'], ['ceus', 'Ceus Legends']]) {
       const key = gameId + 'PlayError';
       if (s[key] && s[key] !== prev[key]) {
         push({

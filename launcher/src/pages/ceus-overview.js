@@ -14,7 +14,7 @@ store.subscribe((s) => {
   const c = s.ceus;
   if (!c) return;
   if (c.job?.state === 'error') {
-    lastJobError = c.job.message || t('The {name} download did not finish.', { name: 'Ceus' });
+    lastJobError = c.job.message || t('The {name} download did not finish.', { name: 'Ceus Legends' });
   } else if (downloading(c) || c.job?.state === 'done' || c.job?.state === 'cancelled') {
     lastJobError = null;
   }
@@ -82,7 +82,7 @@ function alertOf(c, starting, s) {
     };
   }
   if (lastJobError) return {
-    tone: 'danger', title: t('The {name} download did not finish.', { name: 'Ceus' }),
+    tone: 'danger', title: t('The {name} download did not finish.', { name: 'Ceus Legends' }),
     detail: lastJobError, dismissible: true, actions: [retry('download')],
   };
   if (lastPrepareError) return {
@@ -151,7 +151,7 @@ function factsOf(c, s, ctx) {
 export function render(host, ctx) {
   return renderGameOverview(host, ctx, {
     gameId: 'ceus',
-    gameName: 'Ceus',
+    gameName: 'Ceus Legends',
     status: (s) => s.ceus,
     starting: (s) => s.ceusStarting,
     busy,

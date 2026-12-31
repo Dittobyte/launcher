@@ -40,7 +40,7 @@ import { MAX_PLAYERS } from './world-server-model.js';
 export const PRODUCTS = [
   { id: 'recompia', name: 'Recompia', games: ['recompia', 'coop'], signin: true },
   { id: 'zonith', name: 'Zonith', games: ['zonith'], signin: false },
-  { id: 'ceus', name: 'Ceus', games: ['ceus'], signin: false },
+  { id: 'ceus', name: 'Ceus Legends', games: ['ceus'], signin: false },
   { id: 'crest', name: 'Crest', games: ['crest'], signin: false },
 ];
 
@@ -64,7 +64,7 @@ export const LOOKS = {
     card: { url: 'https://cdn2.steamgriddb.com/grid/3c408c1adcb3ac8680cd97e5d38b9db7.jpg', artist: 'CluckenDip' },
   },
   ceus: {
-    name: 'Ceus', ownColours: true, griddbGame: 5286404,
+    name: 'Ceus Legends', ownColours: true, griddbGame: 5286404,
     arts: [
       // SteamGridDB heroes 120596, 87994, 146397 and 47308. The mountain scene also fits the tall card below.
       hero('d35e0935c836b356c4b7c405367f3439', 'Viator_', '55% 55%'),
@@ -114,7 +114,7 @@ export const GAMES = [
     pages: ['crest', 'crest-news', 'crest-settings'],
   },
   {
-    id: 'ceus', product: 'ceus', name: 'Ceus', tab: 'Ceus', icon: 'gamepad-2', home: 'ceus', mods: null, install: true,
+    id: 'ceus', product: 'ceus', name: 'Ceus Legends', tab: 'Ceus Legends', icon: 'gamepad-2', home: 'ceus', mods: null, install: true,
     look: 'ceus', settings: false, pages: ['ceus', 'ceus-news', 'ceus-settings'],
   },
 ];

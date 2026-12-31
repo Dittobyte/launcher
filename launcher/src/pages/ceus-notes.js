@@ -6,7 +6,7 @@ import { renderGameNotes } from './gh-game-notes.js';
 
 export function render(host, ctx) {
   return renderGameNotes(host, ctx, {
-    name: 'Ceus',
+    name: 'Ceus Legends',
     status: (s) => s.ceus,
     busy,
     starting: (s) => s.ceusStarting,

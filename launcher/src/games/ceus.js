@@ -28,12 +28,12 @@ const HERO = LOOKS.ceus.arts[0];
 
 export const ceus = {
   id: 'ceus',
-  name: 'Ceus',
+  name: 'Ceus Legends',
   product: 'ceus',
   icon: markUrl,
   logo: logoUrl,
   colour: '#125947',
-  colourSoft: '#fff0bc',
+  colourSoft: '#d4f5e2',
   art: {
     hero: HERO?.url ?? null,
     heroArtist: HERO?.artist ?? '',
@@ -43,7 +43,7 @@ export const ceus = {
     cardPosition: '50% 50%',
     griddbGame: LOOKS.ceus.griddbGame,
     curated: { bg: LOOKS.ceus.arts },
-    logoScale: 0.9,
+    logoScale: 1.15,
     motif: 2,
   },
   kind: t('Open-world adventure'),
@@ -184,7 +184,7 @@ export const ceus = {
   findEntries(s) {
     return this.tabs(s).map(({ id, label }) => ({
       id: 'ceus:page:' + id, kind: 'page', gameId: 'ceus',
-      title: 'Ceus · ' + label, enTitle: 'Ceus ' + id, subtitle: 'Ceus',
+      title: 'Ceus Legends · ' + label, enTitle: 'Ceus Legends ' + id, subtitle: 'Ceus Legends',
       icon: 'gamepad-2', harmless: false, run: (ctx) => ctx.openGame('ceus', { tab: id }),
     }));
   },

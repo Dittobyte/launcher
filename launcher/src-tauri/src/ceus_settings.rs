@@ -52,8 +52,7 @@ fn editable(k: &str) -> bool {
         hdr_paper_white_nits vsync present_mode gpu_dynamic_vertex gpu_overlap gpu_straight_shaders gpu_xfb_mirror
         gpu_robust_access gpu_texture_prefetch gpu_prepare_shaders gpu_pages_outside operation_mode dynamic_res tex_hd
         shadow_resolution shadow_sharpness ambient_occlusion ambient_occlusion_strength indirect_light indirect_light_strength
-        remaster remaster_water remaster_water_vibrance remaster_grass remaster_grass_wind remaster_grass_gust remaster_grass_speed
-        remaster_grass_height remaster_grass_colour remaster_grass_vibrance remaster_grass_distance remaster_grass_ground water_reflections upscaler xess_quality antialias sharpening temporal_aa resolution battle_abxy_position xbox_attack_layout
+        remaster water_reflections upscaler xess_quality antialias sharpening temporal_aa resolution battle_abxy_position xbox_attack_layout
         mouse_camera mouse_sens rumble rumble_strength controller_light background_input rstick_snap prompts menu_confirm
         screen_filter draw_distance fov";
     let slots = "a b x y lstick rstick l r zl zr plus minus left up right down";
@@ -129,32 +128,7 @@ fn patch(text: &str, mut edits: Values) -> Result<String, String> {
         if key == "gpu_prepare_shaders" && !matches!(value.as_str(), "auto" | "on" | "off") {
             return Err("Invalid Ceus setting.".into());
         }
-        if matches!(
-            key.as_str(),
-            "remaster" | "remaster_water" | "remaster_grass" | "remaster_grass_ground"
-        ) && !matches!(value.as_str(), "0" | "1")
-        {
-            return Err("Invalid Ceus setting.".into());
-        }
-        let remaster_range = match key.as_str() {
-            "remaster_water_vibrance" | "remaster_grass_vibrance" => Some((0., 200., 5.)),
-            "remaster_grass_wind" => Some((0., 2., 0.05)),
-            "remaster_grass_gust" => Some((300., 2000., 50.)),
-            "remaster_grass_speed" => Some((0., 300., 2.)),
-            "remaster_grass_distance" => Some((8., 36., 1.)),
-            "remaster_grass_height" => Some((50., 500., 5.)),
-            _ => None,
-        };
-        if let Some((min, max, step)) = remaster_range {
-            let n = value.parse::<f64>().map_err(|_| "Invalid Ceus setting.")?;
-            let ticks = (n - min) / step;
-            if !(min..=max).contains(&n) || (ticks - ticks.round()).abs() > 1e-8 {
-                return Err("Invalid Ceus setting.".into());
-            }
-        }
-        if key == "remaster_grass_colour"
-            && !matches!(value.as_str(), "fresh" | "meadow" | "late_summer" | "dry")
-        {
+        if key == "remaster" && !matches!(value.as_str(), "0" | "1") {
             return Err("Invalid Ceus setting.".into());
         }
         if key == "frame_rate" && !matches!(value.as_str(), "30" | "60") {
@@ -242,6 +216,25 @@ pub async fn ceus_fonts(app: AppHandle, folder: Option<String>) -> Result<CeusSe
 mod tests {
     use super::*;
     #[test]
+    fn remaster_switch_preserves_in_game_settings() {
+        let settings = concat!(
+            "remaster_water=0\r\nremaster_water_vibrance = 125\n",
+            "remaster_grass = 1\nremaster_grass_ground=0\n",
+            "remaster_grass_wind = 0.35\nremaster_grass_gust = 1900\n",
+            "remaster_grass_speed = 74\nremaster_grass_distance = 26\n",
+            "remaster_grass_height = 250\nremaster_grass_colour = late_summer\n",
+            "remaster_grass_vibrance = 115\nremaster_future = custom\n"
+        );
+        assert!(settings.lines().all(|line| field(line).is_none()));
+        let text = format!("remaster = 0\n{settings}");
+        let edits = Values::from([("remaster".into(), "1".into())]);
+        assert_eq!(
+            patch(&text, edits).unwrap(),
+            format!("{settings}remaster = 1\n")
+        );
+    }
+
+    #[test]
     fn edit_keeps_other_settings_and_replaces_duplicate_keys() {
         let text = "# custom\r\nmods_order = a|b\r\nvolume = 2\nvolume = 3\nbind_key_a = Keypad 0";
         let out = patch(text, Values::from([("volume".into(), "1.50".into())])).unwrap();
@@ -281,33 +274,9 @@ mod tests {
             let edits = Values::from([(key.into(), "1".into())]);
             assert_eq!(patch("", edits).unwrap(), format!("{key} = 0\n"));
         }
-        for key in [
-            "remaster",
-            "remaster_water",
-            "remaster_grass",
-            "remaster_grass_ground",
-        ] {
-            for value in ["0", "1", "2", "true", "-1"] {
-                let edits = Values::from([(key.into(), value.into())]);
-                let result = patch("", edits);
-                assert_eq!(result.is_ok(), matches!(value, "0" | "1"));
-                if let Ok(out) = result {
-                    assert_eq!(out, format!("{key} = {value}\n"));
-                }
-            }
-        }
-        for (key, good, bad) in [
-            ("remaster_grass_wind", "0.3", "NaN"),
-            ("remaster_grass_gust", "1750", "1725"),
-            ("remaster_grass_speed", "72", "301"),
-            ("remaster_grass_distance", "32", "37"),
-            ("remaster_water_vibrance", "150", "102"),
-            ("remaster_grass_height", "150", "105.5"),
-            ("remaster_grass_colour", "late_summer", "summer"),
-            ("remaster_grass_vibrance", "90", "93"),
-        ] {
-            assert!(patch("", Values::from([(key.into(), good.into())])).is_ok());
-            assert!(patch("", Values::from([(key.into(), bad.into())])).is_err());
+        for value in ["0", "1", "2", "true", "-1"] {
+            let edits = Values::from([("remaster".into(), value.into())]);
+            assert_eq!(patch("", edits).is_ok(), matches!(value, "0" | "1"));
         }
         for rate in ["30", "60", "120", "1"] {
             let edits = Values::from([("frame_rate".into(), rate.into())]);

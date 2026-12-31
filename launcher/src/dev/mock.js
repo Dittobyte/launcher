@@ -178,6 +178,8 @@ let mockMinimizeOnPlay = false;
 let mockDiscordPresence = false;
 let mockNotifyOnDone = true;
 const loaderPreset = params.get('loader') || '';
+const loaderStates = ['available', 'updating', 'failed', 'check_failed', 'deferred'];
+const loaderAvailStates = ['available', 'updating', 'failed', 'deferred'];
 let mockModLoadersAutoUpdate = !['available', 'auto_off'].includes(loaderPreset);
 const ceusPreset = params.get('ceus') || 'new';
 const ceusHasLoader = !['new', 'offline', 'unsupported', 'old'].includes(ceusPreset);
@@ -188,14 +190,14 @@ let mockComponents = [
     name: 'Modtopia',
     applicable: true,
     installed_version: '0.13.0',
-    available_version: ['available', 'updating', 'failed', 'deferred'].includes(loaderPreset) ? '0.14.0' : null,
-    available_tag: ['available', 'updating', 'failed', 'deferred'].includes(loaderPreset) ? 'v0.14.0' : null,
+    available_version: loaderAvailStates.includes(loaderPreset) ? '0.14.0' : null,
+    available_tag: loaderAvailStates.includes(loaderPreset) ? 'v0.14.0' : null,
     release_url: 'https://github.com/Dittobyte/modtopia/releases/tag/v0.14.0',
-    state: ['available', 'updating', 'failed', 'deferred'].includes(loaderPreset) ? loaderPreset : 'up_to_date',
+    state: loaderStates.includes(loaderPreset) ? loaderPreset : 'up_to_date',
     pct: loaderPreset === 'updating' ? 54 : null,
     done: loaderPreset === 'updating' ? 540_000 : null,
     total: loaderPreset === 'updating' ? 1_000_000 : null,
-    error: loaderPreset === 'failed' ? 'Could not reach GitHub: connection timed out.' : null,
+    error: loaderPreset === 'failed' ? 'Download failed: checksum did not match.' : (loaderPreset === 'check_failed' ? 'Could not reach GitHub: connection timed out.' : null),
   },
   {
     id: 'ceus-modloader',
@@ -203,14 +205,14 @@ let mockComponents = [
     name: 'Ceus Mod Loader',
     applicable: ceusHasLoader,
     installed_version: ceusHasLoader ? '0.1.0' : null,
-    available_version: ceusHasLoader && ['available', 'updating', 'failed', 'deferred'].includes(loaderPreset) ? '0.2.0' : null,
-    available_tag: ceusHasLoader && ['available', 'updating', 'failed', 'deferred'].includes(loaderPreset) ? 'modloader-v0.2.0' : null,
+    available_version: ceusHasLoader && loaderAvailStates.includes(loaderPreset) ? '0.2.0' : null,
+    available_tag: ceusHasLoader && loaderAvailStates.includes(loaderPreset) ? 'modloader-v0.2.0' : null,
     release_url: 'https://github.com/Dittobyte/Ceus/releases/tag/modloader-v0.2.0',
-    state: ceusHasLoader && ['available', 'updating', 'failed', 'deferred'].includes(loaderPreset) ? loaderPreset : 'up_to_date',
+    state: ceusHasLoader && loaderStates.includes(loaderPreset) ? loaderPreset : 'up_to_date',
     pct: ceusHasLoader && loaderPreset === 'updating' ? 42 : null,
     done: ceusHasLoader && loaderPreset === 'updating' ? 420_000 : null,
     total: ceusHasLoader && loaderPreset === 'updating' ? 1_000_000 : null,
-    error: ceusHasLoader && loaderPreset === 'failed' ? 'Download failed: checksum did not match.' : null,
+    error: ceusHasLoader && loaderPreset === 'failed' ? 'Download failed: checksum did not match.' : (ceusHasLoader && loaderPreset === 'check_failed' ? 'Could not reach GitHub: connection timed out.' : null),
   },
 ];
 async function runMockComponentUpdate(id) {

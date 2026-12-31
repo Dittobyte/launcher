@@ -82,7 +82,7 @@ pub struct ComponentStatus {
     pub available_version: Option<String>,
     pub available_tag: Option<String>,
     pub release_url: Option<String>,
-    /// "idle" | "checking" | "up_to_date" | "available" | "updating" | "deferred" | "failed"
+    /// "idle" | "checking" | "up_to_date" | "available" | "updating" | "deferred" | "check_failed" | "failed"
     pub state: String,
     pub pct: Option<f64>,
     pub done: Option<u64>,
@@ -164,11 +164,118 @@ pub fn compare_versions(a: &str, b: &str) -> Option<Ordering> {
     }))
 }
 
+#[cfg(test)]
 pub fn is_version_newer(candidate: &str, installed: Option<&str>) -> bool {
     let Some(cur) = installed else {
         return parse_version(candidate).is_some();
     };
     compare_versions(candidate, cur) == Some(Ordering::Greater)
+}
+
+/// Decides whether `picked` should be installed over the current state.
+///
+/// 1. If `current.json` already records the exact `(tag, asset, sha256)` and its version folder exists, the release is
+///    already installed: up to date, no download, no event (even if `installed_ver` differs from the tag).
+/// 2. Never go below `installed_ver`.
+/// 3. Strictly newer versions (or nothing installed yet) install.
+/// 4. Same numeric version as `installed_ver` installs again only when `current.json` has the same tag with a different
+///    asset or digest (e.g. a platform package arrived after `-data.zip`, or an asset was replaced), or its version folder
+///    is missing.
+pub fn should_install(
+    new_ver: &str,
+    picked: &Latest,
+    installed_ver: Option<&str>,
+    current: Option<&InstalledRecord>,
+    version_dir_exists: bool,
+) -> bool {
+    if parse_version(new_ver).is_none() {
+        return false;
+    }
+    if let Some(rec) = current {
+        if rec.tag == picked.tag && rec.asset == picked.asset && rec.sha256 == picked.sha256 && version_dir_exists {
+            return false;
+        }
+    }
+    let Some(cur_ver) = installed_ver else {
+        return true;
+    };
+    match compare_versions(new_ver, cur_ver) {
+        Some(Ordering::Greater) => true,
+        Some(Ordering::Equal) => current.is_some_and(|rec| rec.tag == picked.tag),
+        Some(Ordering::Less) | None => false,
+    }
+}
+
+/// Checks `should_install` against the on-disk `current.json`, version folder, and `spec.installed_version`.
+pub fn needs_install(spec: &ComponentSpec, root: &Path, game_dir: &Path, picked: &Latest) -> bool {
+    let Some(new_ver) = tag_version(spec, &picked.tag) else {
+        return false;
+    };
+    let installed_ver = (spec.installed_version)(root, game_dir);
+    let current = read_current(root);
+    let dir_exists = version_dir_for(root, &picked.tag).is_dir();
+    should_install(&new_ver, picked, installed_ver.as_deref(), current.as_ref(), dir_exists)
+}
+
+/// Atomically replaces `versions/<tag>` with `unpacked_top`, runs `spec.on_installed`, records `current.json`, and
+/// restores the previous folder if activation fails.
+pub(crate) fn commit_unpacked(
+    spec: &ComponentSpec,
+    root: &Path,
+    game_dir: &Path,
+    picked: &Latest,
+    unpacked_top: &Path,
+    prev_ver: Option<String>,
+) -> Result<ComponentUpdated, String> {
+    let new_ver = tag_version(spec, &picked.tag).unwrap_or_else(|| picked.tag.clone());
+    let dest = version_dir_for(root, &picked.tag);
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Cannot create {}: {e}", parent.display()))?;
+    }
+    let backup = crate::fsutil::temp_beside(&dest);
+    let had_dest = dest.exists();
+    if had_dest {
+        fs::rename(&dest, &backup).map_err(|e| format!("Cannot replace {}: {e}", dest.display()))?;
+    }
+    if let Err(e) = fs::rename(unpacked_top, &dest) {
+        if had_dest {
+            let _ = fs::rename(&backup, &dest);
+        }
+        return Err(format!("Cannot stage {} to {}: {e}", spec.name, dest.display()));
+    }
+    if let Err(e) = (spec.on_installed)(&dest, game_dir, &picked.tag) {
+        let _ = fs::remove_dir_all(&dest);
+        if had_dest {
+            let _ = fs::rename(&backup, &dest);
+        }
+        return Err(e);
+    }
+    if let Err(e) = write_current(
+        root,
+        &InstalledRecord {
+            tag: picked.tag.clone(),
+            asset: picked.asset.clone(),
+            sha256: picked.sha256.clone(),
+        },
+    ) {
+        let _ = fs::remove_dir_all(&dest);
+        if had_dest {
+            let _ = fs::rename(&backup, &dest);
+        }
+        return Err(e);
+    }
+    if had_dest {
+        let _ = fs::remove_dir_all(&backup);
+    }
+    let from = prev_ver.filter(|v| compare_versions(v, &new_ver) != Some(Ordering::Equal));
+    Ok(ComponentUpdated {
+        id: spec.id.into(),
+        game_id: spec.game_id.into(),
+        name: spec.name.into(),
+        from,
+        to: new_ver,
+        url: (!picked.url.is_empty()).then(|| picked.url.clone()),
+    })
 }
 
 /// Extracts the normalized version string from a release tag according to `spec.source`.
@@ -551,5 +658,111 @@ mod tests {
         assert!(!version_dir_for(&root, "v0.12.0").exists());
         assert!(version_dir_for(&root, "v0.13.0").is_dir());
         let _ = fs::remove_dir_all(root);
+    }
+
+    fn fake_latest(tag: &str, asset: &str, sha256: &str) -> Latest {
+        Latest {
+            tag: tag.into(),
+            name: "Modtopia".into(),
+            date: String::new(),
+            url: format!("https://github.com/Dittobyte/modtopia/releases/tag/{tag}"),
+            asset: asset.into(),
+            size: 128,
+            download_url: format!("https://example/{asset}"),
+            sha256: sha256.into(),
+        }
+    }
+
+    fn fake_spec(installed: fn(&Path, &Path) -> Option<String>) -> ComponentSpec {
+        ComponentSpec {
+            id: "test-loader",
+            game_id: "recompia",
+            name: "Test Loader",
+            source: ReleaseSource::Latest { url: "https://example/latest" },
+            asset_prefix: None,
+            asset_suffixes: &["-windows-x64.zip", "-data.zip"],
+            platform_supported: true,
+            require_game_installed: false,
+            is_game_installed: |_| true,
+            is_game_busy: |_| false,
+            try_lock_game: |_| Ok(Box::new(())),
+            installed_version: installed,
+            on_installed: |_, _, _| Ok(()),
+        }
+    }
+
+    #[test]
+    fn core_version_different_from_tag_installs_once_and_second_check_does_nothing() {
+        let root = temp_dir("core-diff");
+        let game = temp_dir("core-diff-game");
+        let spec = fake_spec(|_, _| Some("0.12.0".into()));
+        let picked = fake_latest("v0.13.0", "modtopia-windows-x64.zip", HEX_A);
+
+        assert!(needs_install(&spec, &root, &game, &picked));
+        let top = root.join("stage-1");
+        fs::create_dir_all(&top).unwrap();
+        fs::write(top.join("manifest.json"), r#"{"core_version":"0.12.0"}"#).unwrap();
+        let updated = commit_unpacked(&spec, &root, &game, &picked, &top, Some("0.12.0".into())).unwrap();
+        assert_eq!(updated.from.as_deref(), Some("0.12.0"));
+        assert_eq!(updated.to, "0.13.0");
+
+        // Second check sees matching current.json + version folder even though installed_version is still 0.12.0.
+        assert!(!needs_install(&spec, &root, &game, &picked));
+        let _ = fs::remove_dir_all(root);
+        let _ = fs::remove_dir_all(game);
+    }
+
+    #[test]
+    fn same_tag_with_new_digest_installs_once_and_never_downgrades() {
+        let root = temp_dir("same-tag-digest");
+        let game = temp_dir("same-tag-digest-game");
+        let spec = fake_spec(|_, _| Some("0.13.0".into()));
+        let first = fake_latest("v0.13.0", "modtopia-windows-x64.zip", HEX_A);
+        let replaced = fake_latest("v0.13.0", "modtopia-windows-x64.zip", HEX_B);
+
+        // Seed existing v0.13.0 install with HEX_A.
+        fs::create_dir_all(version_dir_for(&root, "v0.13.0")).unwrap();
+        write_current(&root, &InstalledRecord { tag: first.tag.clone(), asset: first.asset.clone(), sha256: first.sha256.clone() }).unwrap();
+        assert!(!needs_install(&spec, &root, &game, &first));
+
+        // Replaced asset with a new digest installs once, then becomes up to date.
+        assert!(needs_install(&spec, &root, &game, &replaced));
+        let top = root.join("stage-2");
+        fs::create_dir_all(&top).unwrap();
+        fs::write(top.join("marker.txt"), b"v2").unwrap();
+        let updated = commit_unpacked(&spec, &root, &game, &replaced, &top, Some("0.13.0".into())).unwrap();
+        assert_eq!(updated.from, None);
+        assert_eq!(updated.to, "0.13.0");
+        assert!(!needs_install(&spec, &root, &game, &replaced));
+
+        // Older tag with another digest must never install below installed_version.
+        let older = fake_latest("v0.12.0", "modtopia-windows-x64.zip", HEX_A);
+        assert!(!needs_install(&spec, &root, &game, &older));
+        let _ = fs::remove_dir_all(root);
+        let _ = fs::remove_dir_all(game);
+    }
+
+    #[test]
+    fn same_tag_upgrades_from_data_zip_to_platform_package_once() {
+        let root = temp_dir("data-to-plat");
+        let game = temp_dir("data-to-plat-game");
+        let spec = fake_spec(|_, _| Some("0.13.0".into()));
+        let data_pkg = fake_latest("v0.13.0", "modtopia-data.zip", HEX_A);
+        let plat_pkg = fake_latest("v0.13.0", "modtopia-windows-x64.zip", HEX_B);
+
+        fs::create_dir_all(version_dir_for(&root, "v0.13.0")).unwrap();
+        write_current(&root, &InstalledRecord { tag: data_pkg.tag.clone(), asset: data_pkg.asset.clone(), sha256: data_pkg.sha256.clone() }).unwrap();
+        assert!(!needs_install(&spec, &root, &game, &data_pkg));
+
+        // Platform package arrives for the same tag: installs once, then stays up to date.
+        assert!(needs_install(&spec, &root, &game, &plat_pkg));
+        let top = root.join("stage-3");
+        fs::create_dir_all(&top).unwrap();
+        fs::write(top.join("modtopia.dll"), b"bin").unwrap();
+        commit_unpacked(&spec, &root, &game, &plat_pkg, &top, Some("0.13.0".into())).unwrap();
+        assert!(!needs_install(&spec, &root, &game, &plat_pkg));
+        assert_eq!(read_current(&root).unwrap().asset, "modtopia-windows-x64.zip");
+        let _ = fs::remove_dir_all(root);
+        let _ = fs::remove_dir_all(game);
     }
 }

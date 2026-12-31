@@ -135,8 +135,18 @@ pub fn activate_in_ceus(
     }
 
     if let Some(cur) = effective_version(install_dir, Some(data_dir)) {
-        if compare_versions(new_ver, &cur) != Some(Ordering::Greater) {
-            return Ok(false);
+        match compare_versions(new_ver, &cur) {
+            Some(Ordering::Less) | None => return Ok(false),
+            Some(Ordering::Equal) => {
+                let dest = data_dir.join("modloader");
+                let same = fs::read(dest.join(LIB_FILE)).ok() == fs::read(&src_lib).ok()
+                    && fs::read(dest.join("VERSION")).ok() == fs::read(&src_ver).ok()
+                    && fs::read(dest.join("LICENSE-modtopia.txt")).ok() == fs::read(&src_lic).ok();
+                if same {
+                    return Ok(false);
+                }
+            }
+            Some(Ordering::Greater) => {}
         }
     }
 

@@ -135,7 +135,25 @@ assert.equal(vUpd.canCheck, false);
 
 const vFail = loaderRowView({ ...COMPONENTS[0], state: 'failed', error: 'Checksum mismatch' }, { gameBusy: false });
 assert.equal(vFail.showTryAgain, true);
+assert.equal(vFail.retryAction, 'update');
 assert.equal(vFail.errorText, 'Checksum mismatch');
+
+const vCheckFail = loaderRowView({ ...COMPONENTS[0], state: 'check_failed', available_version: null, error: 'Could not reach GitHub' }, { gameBusy: false });
+assert.equal(vCheckFail.statusText, 'Could not check for updates');
+assert.equal(vCheckFail.showTryAgain, true);
+assert.equal(vCheckFail.retryAction, 'check');
+assert.equal(vCheckFail.showCheckNow, false);
+assert.equal(vCheckFail.showUpdate, false);
+assert.equal(vCheckFail.errorText, '');
+
+const vCheckFailKnown = loaderRowView({ ...COMPONENTS[0], state: 'check_failed', error: 'Could not reach GitHub' }, { gameBusy: false });
+assert.equal(vCheckFailKnown.statusText, 'Modtopia 0.14.0 is available · Could not check for updates');
+assert.equal(vCheckFailKnown.showUpdate, true);
+assert.equal(vCheckFailKnown.showWhatChanged, true);
+assert.equal(vCheckFailKnown.showTryAgain, true);
+assert.equal(vCheckFailKnown.retryAction, 'check');
+assert.equal(hasModLoaderPrompt({ components: [{ ...COMPONENTS[0], state: 'check_failed' }], componentDismissed: {} }, 'recompia'), true);
+assert.equal(hasModLoaderPrompt({ components: [{ ...COMPONENTS[0], state: 'check_failed', available_version: null }], componentDismissed: {} }, 'recompia'), false);
 
 const vDef = loaderRowView({ ...COMPONENTS[0], state: 'deferred' }, { gameBusy: true });
 assert.equal(vDef.statusText, 'Update waiting until the game closes');

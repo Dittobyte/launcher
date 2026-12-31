@@ -50,29 +50,32 @@ export function mountModLoader(host, ctx, { gameId }) {
         }));
       }
       if (v.showTryAgain) {
+        const isCheck = v.retryAction === 'check';
         controls.push(button(t('Try again'), {
           variant: 'sm',
           icon: 'refresh-cw',
-          disabled: v.updateDisabled,
-          reason: busy ? t('The game is running.') : '',
-          attrs: { 'data-ml-act': 'update', 'data-ml-id': v.id, 'data-focus-key': `ml-retry:${v.id}` },
+          disabled: isCheck ? v.busy : v.updateDisabled,
+          reason: !isCheck && busy ? t('The game is running.') : '',
+          attrs: { 'data-ml-act': v.retryAction, 'data-ml-id': v.id, 'data-focus-key': `ml-retry:${v.id}` },
         }));
       }
-      if (v.releaseUrl && c.state === 'available') {
+      if (v.showWhatChanged) {
         controls.push(button(t('What changed'), {
           variant: 'quiet sm',
           icon: 'external-link',
           attrs: { 'data-ml-act': 'link', 'data-ml-url': v.releaseUrl, 'data-focus-key': `ml-notes:${v.id}` },
         }));
       }
-      controls.push(button(t('Check now'), {
-        variant: 'sm',
-        icon: 'refresh-cw',
-        busy: c.state === 'checking',
-        disabled: !v.canCheck,
-        reason: v.busy ? t('One moment') : '',
-        attrs: { 'data-ml-act': 'check', 'data-ml-id': v.id, 'data-focus-key': `ml-check:${v.id}` },
-      }));
+      if (v.showCheckNow) {
+        controls.push(button(t('Check now'), {
+          variant: 'sm',
+          icon: 'refresh-cw',
+          busy: c.state === 'checking',
+          disabled: !v.canCheck,
+          reason: v.busy ? t('One moment') : '',
+          attrs: { 'data-ml-act': 'check', 'data-ml-id': v.id, 'data-focus-key': `ml-check:${v.id}` },
+        }));
+      }
 
       const progHtml = v.updating
         ? `<div class="mod-loader-progress">${progress(v.pct, { label: t('Updating {name}', { name: v.name }) })}</div>`

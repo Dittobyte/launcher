@@ -52,7 +52,9 @@ export function modLoaderTaskFor(state, gameId) {
 /** Loaders for `gameId` that currently have a visible (not hidden by "Later") update prompt. */
 export function promptableLoaders(state, gameId, dismissed = state?.componentDismissed) {
   return loadersForGame(state?.components, gameId).filter(
-    (c) => c.state === 'available' && c.available_version && !isDismissed(c.id, c.available_version, dismissed),
+    (c) => (c.state === 'available' || c.state === 'check_failed')
+      && c.available_version
+      && !isDismissed(c.id, c.available_version, dismissed),
   );
 }
 
@@ -110,6 +112,12 @@ export function loaderRowView(c, { gameBusy = false } = {}) {
       statusText = t('Update waiting until the game closes');
       tone = 'info';
       break;
+    case 'check_failed':
+      statusText = c.available_version
+        ? `${t('{name} {version} is available', { name: c.name, version: c.available_version })} · ${t('Could not check for updates')}`
+        : t('Could not check for updates');
+      tone = 'muted';
+      break;
     case 'failed':
       statusText = t('Update failed');
       tone = 'error';
@@ -124,6 +132,7 @@ export function loaderRowView(c, { gameBusy = false } = {}) {
   }
 
   const busy = c.state === 'checking' || c.state === 'updating';
+  const hasKnownUpdate = (c.state === 'available' || c.state === 'check_failed') && !!c.available_version;
   return {
     id: c.id,
     name: c.name,
@@ -134,9 +143,12 @@ export function loaderRowView(c, { gameBusy = false } = {}) {
     busy,
     updating: c.state === 'updating',
     canCheck: !busy,
-    showUpdate: c.state === 'available' && !gameBusy,
+    showCheckNow: c.state !== 'check_failed',
+    showUpdate: (c.state === 'available' || hasKnownUpdate) && !gameBusy,
+    showWhatChanged: !!c.release_url && (c.state === 'available' || hasKnownUpdate),
     updateDisabled: busy || gameBusy,
-    showTryAgain: c.state === 'failed',
+    showTryAgain: c.state === 'failed' || c.state === 'check_failed',
+    retryAction: c.state === 'check_failed' ? 'check' : 'update',
     errorText: c.state === 'failed' ? (c.error || '') : '',
     releaseUrl: c.release_url || '',
     availableVersion: c.available_version || '',

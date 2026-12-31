@@ -35,11 +35,11 @@ export const componentStore = {
     }
   },
 
-  async check(id) {
+  async check(id, { quiet = false } = {}) {
     try {
       await api.componentCheck({ id });
     } catch (e) {
-      toast(errText(e), 'error');
+      if (!quiet) toast(errText(e), 'error');
     }
     await componentStore.refresh();
   },
@@ -61,8 +61,8 @@ export const componentStore = {
       await api.saveConfig({ config: { ...fresh, mod_loaders_auto_update: !!on } });
       if (on) {
         for (const c of store.state.components || []) {
-          if (c.applicable && c.state === 'available') {
-            componentStore.check(c.id);
+          if (c.applicable && (c.state === 'available' || (c.state === 'check_failed' && c.available_version))) {
+            componentStore.check(c.id, { quiet: true });
           }
         }
       }

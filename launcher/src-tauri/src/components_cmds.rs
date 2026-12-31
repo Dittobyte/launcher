@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
 use crate::components::{
-    component_root, fetch_release, is_version_newer, pick_asset_for, prune_old_versions, read_cache,
-    spec_applicable, tag_version, version_dir_for, write_cache, write_current, CheckCache, ComponentSpec,
-    ComponentStatus, ComponentUpdated, FetchOutcome, InstalledRecord, ALL,
+    commit_unpacked, component_root, fetch_release, needs_install, pick_asset_for, prune_old_versions, read_cache,
+    spec_applicable, tag_version, write_cache, CheckCache, ComponentSpec, ComponentStatus, ComponentUpdated,
+    FetchOutcome, ALL,
 };
 use crate::gh_product::{self, GhRelease};
 
@@ -93,6 +93,28 @@ fn set_entry(app: &AppHandle, game_dir: &Path, id: &'static str, f: impl FnOnce(
     emit_all(app, game_dir);
 }
 
+fn apply_check_failure(
+    ent: &mut RuntimeEntry,
+    spec: &ComponentSpec,
+    root: &Path,
+    game_dir: &Path,
+    cached_rel: Option<&GhRelease>,
+    err: &str,
+) {
+    ent.status.state = "check_failed".into();
+    ent.status.error = Some(err.to_string());
+    // Keep an already known available version visible when offline, including one cached from an earlier session.
+    if ent.status.available_version.is_none() {
+        if let Some(picked) = cached_rel.and_then(|r| pick_asset_for(spec, r)) {
+            if needs_install(spec, root, game_dir, &picked) {
+                ent.status.available_version = Some(tag_version(spec, &picked.tag).unwrap_or_else(|| picked.tag.clone()));
+                ent.status.available_tag = Some(picked.tag);
+                ent.status.release_url = (!picked.url.is_empty()).then_some(picked.url);
+            }
+        }
+    }
+}
+
 fn install_release(
     app: &AppHandle,
     spec: &ComponentSpec,
@@ -107,10 +129,11 @@ fn install_release(
     let Some(new_ver) = tag_version(spec, &picked.tag) else {
         return Ok(None);
     };
-    let prev_ver = (spec.installed_version)(root, game_dir);
-    if !is_version_newer(&new_ver, prev_ver.as_deref()) {
+    if !needs_install(spec, root, game_dir, &picked) {
+        prune_old_versions(root, &picked.tag);
         return Ok(None);
     }
+    let prev_ver = (spec.installed_version)(root, game_dir);
 
     if (spec.is_game_busy)(app) {
         if allow_defer {
@@ -177,6 +200,7 @@ fn install_release(
         let top = gh_product::single_top(&staging.join("unpacked"))
             .ok_or_else(|| format!("{} {} archive did not unpack to a single folder.", spec.name, picked.tag))?;
 
+        // If the game started during download/extract, the staging folder is removed below and fetched again later.
         let _game_lock = match (spec.try_lock_game)(app) {
             Ok(guard) => guard,
             Err(why) => {
@@ -194,32 +218,8 @@ fn install_release(
             }
         };
 
-        let dest = version_dir_for(root, &picked.tag);
-        let _ = fs::remove_dir_all(&dest);
-        if let Some(parent) = dest.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("Cannot create {}: {e}", parent.display()))?;
-        }
-        fs::rename(&top, &dest).map_err(|e| format!("Cannot stage {} to {}: {e}", spec.name, dest.display()))?;
-        if let Err(e) = (spec.on_installed)(&dest, game_dir, &picked.tag) {
-            let _ = fs::remove_dir_all(&dest);
-            return Err(e);
-        }
-        write_current(
-            root,
-            &InstalledRecord {
-                tag: picked.tag.clone(),
-                asset: picked.asset.clone(),
-                sha256: picked.sha256.clone(),
-            },
-        )?;
-        Ok(Some(ComponentUpdated {
-            id: spec.id.into(),
-            game_id: spec.game_id.into(),
-            name: spec.name.into(),
-            from: prev_ver,
-            to: new_ver,
-            url: (!picked.url.is_empty()).then(|| picked.url.clone()),
-        }))
+        let updated = commit_unpacked(spec, root, game_dir, &picked, &top, prev_ver)?;
+        Ok(Some(updated))
     })();
 
     let _ = fs::remove_dir_all(&staging);
@@ -293,8 +293,7 @@ fn check_one(app: &AppHandle, spec: &ComponentSpec, game_dir: &Path, force_insta
             }
             Err(e) => {
                 set_entry(app, game_dir, spec.id, |ent| {
-                    ent.status.state = "failed".into();
-                    ent.status.error = Some(e.clone());
+                    apply_check_failure(ent, spec, &root, game_dir, cached_rel.as_ref(), &e);
                 });
                 return Err(e);
             }
@@ -325,7 +324,8 @@ fn check_one(app: &AppHandle, spec: &ComponentSpec, game_dir: &Path, force_insta
 
         let new_ver = tag_version(spec, &picked.tag).unwrap_or_else(|| picked.tag.clone());
         let cur_ver = (spec.installed_version)(&root, game_dir);
-        if !is_version_newer(&new_ver, cur_ver.as_deref()) {
+        if !needs_install(spec, &root, game_dir, &picked) {
+            prune_old_versions(&root, &picked.tag);
             set_entry(app, game_dir, spec.id, |ent| {
                 ent.pending_install = false;
                 ent.status.installed_version = cur_ver;
@@ -465,9 +465,8 @@ pub async fn component_update(app: AppHandle, id: String) -> Result<ComponentSta
             map.get(spec.id).and_then(|e| e.cached_release.clone())
         };
         if let (Some(root), Some(rel)) = (component_root(spec), cached) {
-            if let Some(ver) = tag_version(spec, &rel.tag_name) {
-                let cur = (spec.installed_version)(&root, &game_dir);
-                if is_version_newer(&ver, cur.as_deref()) {
+            if let Some(picked) = pick_asset_for(spec, &rel) {
+                if needs_install(spec, &root, &game_dir, &picked) {
                     install_release(&app, spec, &root, &game_dir, &rel, false)?;
                     return Ok(snapshot_all(&game_dir).into_iter().find(|s| s.id == spec.id).expect("component"));
                 }
@@ -477,4 +476,59 @@ pub async fn component_update(app: AppHandle, id: String) -> Result<ComponentSta
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::components::ReleaseSource;
+    use serde_json::json;
+
+    #[test]
+    fn offline_check_uses_check_failed_and_keeps_known_available_version() {
+        let root = crate::fsutil::temp_beside(&std::env::temp_dir().join("recompia-comp-offline"));
+        let game = crate::fsutil::temp_beside(&std::env::temp_dir().join("recompia-comp-offline-game"));
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(&game).unwrap();
+        let spec = ComponentSpec {
+            id: "modtopia",
+            game_id: "recompia",
+            name: "Modtopia",
+            source: ReleaseSource::Latest { url: "https://example/latest" },
+            asset_prefix: None,
+            asset_suffixes: &["-data.zip"],
+            platform_supported: true,
+            require_game_installed: false,
+            is_game_installed: |_| true,
+            is_game_busy: |_| false,
+            try_lock_game: |_| Ok(Box::new(())),
+            installed_version: |_, _| Some("0.13.0".into()),
+            on_installed: |_, _, _| Ok(()),
+        };
+        let rel: GhRelease = serde_json::from_value(json!({
+            "tag_name": "v0.14.0",
+            "html_url": "https://github.com/Dittobyte/modtopia/releases/tag/v0.14.0",
+            "assets": [{
+                "name": "modtopia-data.zip",
+                "size": 100,
+                "browser_download_url": "https://example/data.zip",
+                "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+            }]
+        }))
+        .unwrap();
+
+        let mut ent = initial_entry(&spec, &game);
+        apply_check_failure(&mut ent, &spec, &root, &game, Some(&rel), "Could not reach GitHub");
+        assert_eq!(ent.status.state, "check_failed");
+        assert_eq!(ent.status.available_version.as_deref(), Some("0.14.0"));
+        assert_eq!(ent.status.available_tag.as_deref(), Some("v0.14.0"));
+
+        let mut ent_empty = initial_entry(&spec, &game);
+        apply_check_failure(&mut ent_empty, &spec, &root, &game, None, "Could not reach GitHub");
+        assert_eq!(ent_empty.status.state, "check_failed");
+        assert_eq!(ent_empty.status.available_version, None);
+
+        let _ = fs::remove_dir_all(root);
+        let _ = fs::remove_dir_all(game);
+    }
 }

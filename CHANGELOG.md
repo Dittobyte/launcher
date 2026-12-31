@@ -5,6 +5,7 @@ What players notice, newest first. A release's notes are its section here (`.git
 ## 1.3.12
 
 - **Mod loaders:** updates to **Modtopia** and **Ceus Mod Loader** are now visible while they run, recorded in **Activity** with a link to **What changed**, and shown on each game's **Mods** page with **Check now** and an **Update mod loaders automatically** switch (also in **Launcher settings**). When switched off, the launcher prompts you instead of downloading automatically.
+- **Ceus mods:** the **Mods** page now uses the **Ceus Mod Loader** (`mods/mods.toml`), lifting the old 15-mod and name-length limits, supporting `mod.toml` folders, `.pkmod` / `.zip` archives and legacy `romfs/` folders, moving existing `ceus.ini` mod choices over automatically once, and marking code mods clearly (allowing code stays in the game's **Mods** tab).
 
 ## 1.3.11
 

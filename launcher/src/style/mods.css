@@ -284,6 +284,25 @@
   padding: 10px 14px;
 }
 
+/* Ceus Mod Loader rows */
+.ceus-mod-desc {
+  font-size: var(--text-detail);
+  color: var(--dim);
+  margin: 4px 0 0;
+  max-width: 72ch;
+}
+
+.ceus-mod-note {
+  font-size: 13px;
+  color: var(--dim);
+  margin: 4px 0 0;
+  max-width: 72ch;
+}
+
+.ceus-mod-note.warn {
+  color: var(--warn);
+}
+
 /* Built-in extras */
 .mod-extra-intro {
   padding: 0 0 10px;

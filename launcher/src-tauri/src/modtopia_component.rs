@@ -8,12 +8,16 @@
 //! for the game runtime and hot-reloads the launcher's FFI dispatch table immediately.
 
 use serde::{Deserialize, Serialize};
+use std::any::Any;
 use std::cmp::Ordering;
 use std::fs;
 use std::path::{Path, PathBuf};
+use tauri::AppHandle;
 
-use crate::components::ComponentSpec;
+use crate::components::{compare_versions, ComponentSpec, ReleaseSource};
+use crate::guard::{ensure_idle, game_running, Need};
 use crate::modtopia_ffi::{self as ffi, HOST_ABI_VERSION};
+use crate::states::States;
 
 const PLATFORM_ASSET_SUFFIX: &str = if cfg!(windows) {
     "-windows-x64.zip"
@@ -25,11 +29,49 @@ const PLATFORM_ASSET_SUFFIX: &str = if cfg!(windows) {
 
 pub static SPEC: ComponentSpec = ComponentSpec {
     id: "modtopia",
+    game_id: "recompia",
     name: "Modtopia",
-    latest_release_url: "https://api.github.com/repos/Dittobyte/modtopia/releases/latest",
+    source: ReleaseSource::Latest {
+        url: "https://api.github.com/repos/Dittobyte/modtopia/releases/latest",
+    },
+    asset_prefix: None,
     asset_suffixes: &[PLATFORM_ASSET_SUFFIX, "-data.zip"],
+    platform_supported: true,
+    require_game_installed: false,
+    is_game_installed: |_| true,
+    is_game_busy,
+    try_lock_game,
+    installed_version,
     on_installed,
 };
+
+fn is_game_busy(app: &AppHandle) -> bool {
+    game_running(&app.play()) || app.setup().running() || app.updates().busy()
+}
+
+fn try_lock_game(app: &AppHandle) -> Result<Box<dyn Any + Send>, String> {
+    ensure_idle(
+        app,
+        &[
+            Need::Game("Close the game to update Modtopia."),
+            Need::Setup("Wait for setup to finish before updating Modtopia."),
+            Need::Update,
+        ],
+    )?;
+    Ok(Box::new(()))
+}
+
+fn installed_version(root: &Path, _game_dir: &Path) -> Option<String> {
+    let mut best = ffi::core_version();
+    if let Some((dir, _)) = crate::components::active_version_dir(root) {
+        if let Ok(manifest) = read_manifest(&dir) {
+            if compare_versions(&manifest.core_version, &best) == Some(Ordering::Greater) {
+                best = manifest.core_version;
+            }
+        }
+    }
+    Some(best)
+}
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq)]
 struct Manifest {

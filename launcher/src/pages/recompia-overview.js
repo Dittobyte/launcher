@@ -593,6 +593,13 @@ export function render(host, ctx) {
       item?.action?.();
       return;
     }
+    const noticeSec = e.target.closest('[data-notice-sec]');
+    if (noticeSec) {
+      const list = typeof ctx?.game?.notices === 'function' ? getNotices(ctx.game, store.state, ctx) : [];
+      const item = list.find((n) => n.id === noticeSec.dataset.noticeSec);
+      item?.secondaryAction?.();
+      return;
+    }
     const noticeDismiss = e.target.closest('[data-notice-dismiss]');
     if (noticeDismiss) {
       const list = typeof ctx?.game?.notices === 'function' ? getNotices(ctx.game, store.state, ctx) : [];

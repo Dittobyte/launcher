@@ -64,6 +64,8 @@ pub struct Config {
     pub picked_version: String,
     /// Also update third-party mods from the hub at startup. Official Modtopia mods always check for updates.
     pub mods_auto_update: bool,
+    /// Update each game's mod loader automatically when a newer release arrives. On by default.
+    pub mod_loaders_auto_update: bool,
     /// The player unlocked the Community Achievements mod (mods_lock.rs): it may be switched off or removed, and the launcher no longer
     /// installs or switches it on by itself. Locked unless the player unlocks it.
     pub achievements_unlocked: bool,
@@ -115,6 +117,7 @@ impl Default for Config {
             channel: String::new(),
             picked_version: String::new(),
             mods_auto_update: false,
+            mod_loaders_auto_update: true,
             achievements_unlocked: false,
             achievements_sharing_unlocked: false,
             events_unlocked: false,
@@ -400,7 +403,7 @@ pub fn load_config_for(game_dir: &Path) -> Result<Config, String> {
 // overrides (including theme and Discord) still belong to each active profile.
 const LAUNCHER_FIELDS: &[&str] = &[
     "window", "game", "theme", "discord_presence", "notify_on_done", "minimize_on_play",
-    "mods_auto_update", "mod_votes", "crest", "renamed_in",
+    "mods_auto_update", "mod_loaders_auto_update", "mod_votes", "crest", "renamed_in",
 ];
 
 fn read_fields(path: &Path) -> Result<Map<String, Value>, String> {
@@ -599,6 +602,7 @@ mod tests {
         assert_eq!(cfg.picked_version, "", "no version picked: Latest");
         assert!(!cfg.signin_skipped, "a launcher.json from before the sign-in offer has not skipped it");
         assert!(!cfg.cloud_islands, "Cloud Islands are off unless the player switches them on");
+        assert!(cfg.mod_loaders_auto_update, "mod loaders update automatically by default");
     }
 
     #[test]

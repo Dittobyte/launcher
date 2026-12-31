@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.12
+
+- **Mod loaders:** updates to **Modtopia** and **Ceus Mod Loader** are now visible while they run, recorded in **Activity** with a link to **What changed**, and shown on each game's **Mods** page with **Check now** and an **Update mod loaders automatically** switch (also in **Launcher settings**). When switched off, the launcher prompts you instead of downloading automatically.
+
 ## 1.3.11
 
 - **Save Editor:** updated to [Pokopia Editor 1.19.0](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.19.0).

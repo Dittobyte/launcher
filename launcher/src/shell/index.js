@@ -2,6 +2,7 @@
 import { api } from '../api.js';
 import { defaultGame, getGame, getGames } from '../games/index.js';
 import { store } from '../store.js';
+import { componentStore } from '../component-store.js';
 import { ceusStore } from '../ceus-store.js';
 import { crestStore } from '../crest-store.js';
 import { gamePhase } from '../action.js';
@@ -272,6 +273,7 @@ export async function startShell() {
 
   // Start stores (no startup popups!)
   store.start().catch((e) => console.error(e));
+  componentStore.start().catch((e) => console.error(e));
   ceusStore.start().catch((e) => console.error(e));
   crestStore.start().catch((e) => console.error(e));
 

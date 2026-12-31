@@ -49,6 +49,15 @@ The version in the filename omits the tag's leading `v`. Dittobyte verifies the 
 
 Under the launcher's local data folder, `ceus/versions/<tag>/` holds the package and `ceus/data/` holds the player's files. Dittobyte passes the latter as `CEUS_DATA` during setup and play. It records its own path in `Dittobyte.path` beside the game so opening the executable directly returns to the launcher.
 
+## Mod loaders
+
+Each game that ships with a mod loader has one entry in `components.rs` (currently **Modtopia** for Recompia from `Dittobyte/modtopia`'s latest release, and **Ceus Mod Loader** for Ceus from `Dittobyte/Ceus` stable releases prefixed `modloader-v`).
+
+- Checks run at startup and with the 30-minute game check using conditional `If-None-Match` requests so unchanged answers spend no API quota.
+- Versions are compared numerically (`0.10.0` is newer than `0.9.0`), never downgrading. For Ceus, the installed version is the newer of `<version dir>/modloader/VERSION` and `<ceus data>/modloader/VERSION`.
+- Downloads verify size, GitHub's SHA-256 digest and single top folder before an atomic swap. A loader is never replaced while its game runs or is being set up; pending updates finish once the game closes.
+- **Update mod loaders automatically** is on by default in **Launcher settings** and on each game's **Mods** page. While updating, progress shows as **Updating \<name\>** in the top bar, Activity and the Mods page, followed by a confirmation and Activity entry linking to **What changed**. When switched off, no download runs automatically and the player sees a prompt (**\<name\> \<version\> is available** with **Update**, **What changed**, and **Later** to hide that version until the next one).
+
 ## Releasing the launcher
 
 1. If Recompia's settings, command line page or Modtopia changed: `sh launcher/scripts/sync-recompia.sh`, run the checks, commit.

@@ -3,6 +3,7 @@
 import { api } from '../api.js';
 import { AUTO, LANGUAGES, savedLanguage, setLanguage, t } from '../i18n.js';
 import { store } from '../store.js';
+import { componentStore } from '../component-store.js';
 import { updateStatusParts } from '../launcher-settings-model.js';
 import { LAUNCHER_RELEASES_URL, checkErrorNotice, diskNewerNotice, launcherUpdateAction, updateErrorText } from '../updates-model.js';
 import { button, errText, esc, metaJoin, patchHtml, problem, row, select, toast, toggleSwitch } from '../ui/index.js';
@@ -14,7 +15,7 @@ import { getGames, shownGames } from '../games/index.js';
 import { setReopenRoute } from '../shell/router.js';
 
 export function mountGeneral(host, ctx) {
-  let cfg = { minimize_on_play: false, discord_presence: false, notify_on_done: true, mods_auto_update: false };
+  let cfg = { minimize_on_play: false, discord_presence: false, notify_on_done: true, mods_auto_update: false, mod_loaders_auto_update: true };
   let checking = false;
   let checked = false;
   let saving = new Set();
@@ -54,6 +55,11 @@ export function mountGeneral(host, ctx) {
         toggleSwitch('launcher-mods-auto', false, { label: t('Update mods automatically') }),
         { detail: t('Once each time the launcher starts, from the mod hub. Mods you switched off stay off.') },
       )}
+      ${row(
+        t('Update mod loaders automatically'),
+        toggleSwitch('launcher-loaders-auto', true, { label: t('Update mod loaders automatically') }),
+        { detail: t("Updates each game's mod loader in the background when a new version comes out. Switch off to choose when to update.") },
+      )}
     </div>
   </section>
   <section>
@@ -72,6 +78,7 @@ export function mountGeneral(host, ctx) {
   const notifyBtn = host.querySelector('#launcher-notify');
   const quickBtn = host.querySelector('#launcher-quick');
   const modsAutoBtn = host.querySelector('#launcher-mods-auto');
+  const loadersAutoBtn = host.querySelector('#launcher-loaders-auto');
   const shownHost = host.querySelector('#lg-shown-games');
   const updatesAlertsHost = host.querySelector('#lg-updates-alerts');
   const updatesHost = host.querySelector('#lg-updates-rows');
@@ -96,6 +103,10 @@ export function mountGeneral(host, ctx) {
     if (modsAutoBtn) {
       modsAutoBtn.setAttribute('aria-checked', cfg.mods_auto_update ? 'true' : 'false');
       modsAutoBtn.disabled = saving.has('mods_auto_update');
+    }
+    if (loadersAutoBtn) {
+      loadersAutoBtn.setAttribute('aria-checked', cfg.mod_loaders_auto_update !== false ? 'true' : 'false');
+      loadersAutoBtn.disabled = saving.has('mod_loaders_auto_update');
     }
   }
 
@@ -177,6 +188,14 @@ export function mountGeneral(host, ctx) {
         await api.saveConfig({ config: updated });
         cfg = updated;
         if (key === 'quick_shaders') await store.refresh();
+        if (key === 'mod_loaders_auto_update') {
+          store.patch({ modLoadersAutoUpdate: !!next }, 'config');
+          if (next) {
+            for (const c of store.state.components || []) {
+              if (c.applicable && c.state === 'available') componentStore.check(c.id);
+            }
+          }
+        }
         toast(t('Saved'), 'ok');
       } catch (e) {
         cfg = { ...cfg, [key]: prev };
@@ -218,6 +237,7 @@ export function mountGeneral(host, ctx) {
       if (sw.id === 'launcher-notify') return void saveToggle('notify_on_done', next);
       if (sw.id === 'launcher-quick') return void saveToggle('quick_shaders', next);
       if (sw.id === 'launcher-mods-auto') return void saveToggle('mods_auto_update', next);
+      if (sw.id === 'launcher-loaders-auto') return void saveToggle('mod_loaders_auto_update', next);
     }
 
     const actBtn = e.target.closest('[data-lg]');

@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct GhAsset {
     pub name: String,
     #[serde(default)]
@@ -19,7 +19,7 @@ pub struct GhAsset {
     pub digest: Option<String>,
 }
 
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct GhRelease {
     pub tag_name: String,
     #[serde(default)]

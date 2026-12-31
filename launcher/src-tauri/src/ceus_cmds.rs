@@ -31,8 +31,9 @@ const EXE: &str = if cfg!(windows) {
 static CEUS: GhProduct = GhProduct::new(
     "ceus",
     "Ceus",
-    "https://api.github.com/repos/Dittobyte/Ceus/releases?per_page=20",
-);
+    "https://api.github.com/repos/Dittobyte/Ceus/releases?per_page=100",
+)
+.with_page_until(is_ceus_release);
 static GAME: AtomicBool = AtomicBool::new(false);
 static PREPARE: Mutex<Option<Progress>> = Mutex::new(None);
 static HOST: Mutex<Option<Result<Host, String>>> = Mutex::new(None);
@@ -82,6 +83,10 @@ fn valid_tag(tag: &str) -> bool {
         && v.split('.')
             .all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()))
         && crate::releases::is_newer(tag, "0.27.3")
+}
+
+fn is_ceus_release(r: &GhRelease) -> bool {
+    !r.draft && !r.prerelease && valid_tag(&r.tag_name)
 }
 
 fn latest(list: &[GhRelease]) -> Option<Latest> {
@@ -417,6 +422,18 @@ pub(crate) fn install_dir() -> Result<PathBuf, String> {
         &installed(&root).ok_or("Download Ceus first.")?.tag,
     ))
 }
+pub(crate) fn install_dir_opt() -> Option<PathBuf> {
+    let root = CEUS.dir().ok()?;
+    Some(package(&root, &installed(&root)?.tag))
+}
+pub(crate) fn is_installed() -> bool {
+    install_dir_opt().is_some()
+}
+pub(crate) fn has_modloader() -> bool {
+    let in_pkg = install_dir_opt().is_some_and(|d| d.join("modloader").is_dir());
+    let in_data = data_dir().is_ok_and(|d| d.join("modloader").is_dir());
+    in_pkg || in_data
+}
 pub(crate) fn forget_status() {
     *lock(&HOST) = None;
 }
@@ -569,6 +586,7 @@ pub fn ceus_prepare(app: AppHandle, rebuild: Option<bool>) -> Result<(), String>
         *lock(&PREPARE) = None;
         drop(claim);
         let _ = app.emit("ceus-prepare", p.clone());
+        crate::components::on_game_idle(&app, "ceus");
         crate::notify::task_ended(
             &app,
             "Ceus",
@@ -655,6 +673,38 @@ mod tests {
         assert!(!valid_tag("v0.28.0-alpha.1"));
         assert!(!valid_package_tag("v0.27.3-alpha.1"));
         assert!(!valid_package_tag("v0.29.0-alpha/other"));
+        for ml in ["modloader-v0.1.0", "modloader-v0.29.0", "modloader-v1.0.0"] {
+            assert!(!valid_tag(ml) && !valid_package_tag(ml), "{ml}");
+        }
+        let ml_list = gh_product::parse_releases(json!([
+            release("modloader-v1.0.0", format!("ceus-modloader-1.0.0{SUFFIX}"), false, &digest),
+            release("modloader-v0.99.0", format!("Ceus-0.99.0{SUFFIX}"), false, &digest),
+            release("v0.29.0", format!("Ceus-0.29.0{SUFFIX}"), false, &digest),
+        ]).to_string().as_bytes()).unwrap();
+        assert_eq!(latest(&ml_list).unwrap().tag, "v0.29.0");
+        assert!(latest(&ml_list[..2]).is_none());
+    }
+
+    #[test]
+    fn many_modloader_releases_cannot_push_ceus_off_the_release_pages() {
+        let digest = format!("sha256:{}", "ab".repeat(32));
+        let ml = |i: usize| json!({"tag_name": format!("modloader-v0.{i}.0"), "assets": [{"name": format!("ceus-modloader-0.{i}.0-windows-x64.zip"), "size": 100, "browser_download_url": "https://example.com/ml", "digest": digest}]});
+        let page1: Vec<_> = (21..=120).rev().map(ml).collect();
+        let mut page2: Vec<_> = (1..=20).rev().map(ml).collect();
+        page2.push(json!({"tag_name": "v0.29.0", "assets": [{"name": format!("Ceus-0.29.0{SUFFIX}"), "size": 1000, "browser_download_url": "https://example.com/ceus", "digest": digest}]}));
+        let (body, _) = crate::gh_product_job::fetch_release_pages(
+            "https://api.github.com/repos/Dittobyte/Ceus/releases?per_page=100",
+            None,
+            Some(is_ceus_release),
+            |url, _| Ok(crate::gh_product_job::PageResp::Body {
+                body: serde_json::to_vec(if url.ends_with("page=2") { &page2 } else { &page1 }).unwrap(),
+                etag: (!url.ends_with("page=2")).then(|| "\"e1\"".into()),
+                next: (!url.ends_with("page=2")).then(|| "https://api.github.com/repos/Dittobyte/Ceus/releases?per_page=100&page=2".into()),
+            }),
+        ).unwrap().unwrap();
+        let mut list = gh_product::parse_releases(&body).unwrap();
+        list.retain(|r| valid_tag(&r.tag_name));
+        assert_eq!((list.len(), latest(&list).unwrap().tag.as_str()), (1, "v0.29.0"));
     }
 
     #[test]

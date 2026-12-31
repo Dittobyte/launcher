@@ -197,6 +197,7 @@ pub fn start_setup(app: AppHandle, state: SetupArg, gentle: Option<bool>, coop: 
         let elapsed = started.elapsed();
         let end_state = end.state;
         emit(end);
+        crate::components::on_game_idle(&app, "recompia");
         match end_state {
             RunState::Done => crate::notify::task_ended(&app, "Recompia", "Setup finished. Ready to play.", "", elapsed, false, false),
             RunState::Error => crate::notify::task_ended(&app, "Recompia", "Setup stopped with an error.", "", elapsed, true, false),

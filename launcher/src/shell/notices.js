@@ -48,7 +48,7 @@ export function getNotices(game, state, ctx) {
   return list;
 }
 
-/** Renders the notices list markup. Clicks are handled via `[data-notice-act]` and `[data-notice-dismiss]`. */
+/** Renders the notices list markup. Clicks are handled via `[data-notice-act]`, `[data-notice-sec]` and `[data-notice-dismiss]`. */
 export function renderNoticesHtml(notices) {
   if (!notices.length) return '';
   return `<div class="notices" aria-label="${esc(t('Notices'))}">${notices.map((n) => `
@@ -57,7 +57,10 @@ export function renderNoticesHtml(notices) {
       <span class="notice-text">${esc(n.text)}</span>
       <span class="notice-actions">
         ${n.actionLabel ? button(n.actionLabel, { variant: 'sm', attrs: { 'data-notice-act': n.id } }) : ''}
-        ${iconButton('x', t('Dismiss'), { variant: 'quiet', attrs: { 'data-notice-dismiss': n.id } })}
+        ${n.secondaryLabel ? button(n.secondaryLabel, { variant: 'quiet sm', icon: 'external-link', attrs: { 'data-notice-sec': n.id } }) : ''}
+        ${n.dismissLabel
+          ? button(n.dismissLabel, { variant: 'quiet sm', attrs: { 'data-notice-dismiss': n.id } })
+          : iconButton('x', t('Dismiss'), { variant: 'quiet', attrs: { 'data-notice-dismiss': n.id } })}
       </span>
     </div>`).join('')}</div>`;
 }

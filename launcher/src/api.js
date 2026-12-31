@@ -159,6 +159,10 @@ export const api = {
   modsKeepLocked: () => invoke('mods_keep_locked'),   // [{ what, steps: ['install' | 'switch_on' | 'share_on'] }] done, at launcher start and when Set up finishes
   modsSetLock: (args) => invoke('mods_set_lock', args),   // { what: 'mod' | 'sharing' | 'events', locked }
   openModsDir: () => invoke('open_mods_dir'),
+  // Mod loaders across all games (components.rs)
+  componentsStatus: () => invoke('components_status'),
+  componentCheck: (args) => invoke('component_check', args),   // { id }
+  componentUpdate: (args) => invoke('component_update', args),   // { id }
   // Zonith (zonith.rs): the launcher fetches its newest release; Zonith's own setup builds the game, the launcher starts the game
   zonithStatus: (args) => invoke('zonith_status', args),   // { refresh }
   zonithDownload: () => invoke('zonith_download'),   // progress: "zonith-progress"

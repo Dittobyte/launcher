@@ -2,9 +2,21 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
-## Next
+## 1.3.13
 
 - **Graphics remaster for Ceus Legends:** painted water and grass, off by default. Turn it on in **Settings > Graphics**, choose each effect separately, and set the water vibrance and the height, distance and wind of the grass. Needs Ceus 0.31.0 or newer.
+
+### Water
+
+![Original and painted water side by side](https://github.com/Dittobyte/Ceus/releases/download/v0.31.0/Ceus-0.31.0-water.jpg)
+
+**[Watch the video: water before and after](https://github.com/Dittobyte/Ceus/releases/download/v0.31.0/Ceus-0.31.0-water.mp4)**
+
+### Grass
+
+![Original and painted grass side by side](https://github.com/Dittobyte/Ceus/releases/download/v0.31.0/Ceus-0.31.0-grass.jpg)
+
+**[Watch the video: grass before and after](https://github.com/Dittobyte/Ceus/releases/download/v0.31.0/Ceus-0.31.0-grass.mp4)**
 
 ## 1.3.12
 

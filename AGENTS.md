@@ -22,5 +22,7 @@ and what must not break.
 - **This is the only place the launcher is changed.** It has its own version and releases
   ([docs/UPDATES.md](docs/UPDATES.md)); nothing in Recompia changes for them. `runtime/docs/*.json`, `runtime/third_party/modtopia` and `docs/command-line.md` are
   copies of Recompia's files, built into the launcher: `launcher/scripts/sync-recompia.sh` renews them, never edit them here.
+- **Document what you make, in the same change.** Every new feature, script, setting and file format gets a page in `docs/` or its place in an
+  existing one: what it is for, an example that works, every option, its limits. Without it the work is not finished.
 - A change players notice gets a line in `CHANGELOG.md`.
 - News for players needs no release: edit `NOTICES.md`.

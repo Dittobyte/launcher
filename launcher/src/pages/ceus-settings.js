@@ -8,10 +8,10 @@ import { store } from '../store.js';
 import { button, confirm, errText, esc, patchHtml, row, select, slider, toast, toggleSwitch } from '../ui/index.js';
 
 function fieldRow(f, values, reason, installedTag) {
-  const lockReason = fieldLockedReason(f, installedTag);
+  const lockReason = fieldLockedReason(f, installedTag, values);
   if (lockReason) reason = lockReason;
   const label = t(f.label);
-  const value = lockReason ? f.initial : valueOf(f, values);
+  const value = valueOf(f, values);
   const id = 'ceus-' + f.key;
   const options = { label, disabled: !!reason, reason, attrs: { 'data-ceus-key': f.key } };
   let control;
@@ -19,7 +19,12 @@ function fieldRow(f, values, reason, installedTag) {
     const choices = f.choices.map((x) => (Array.isArray(x) ? [x[0], t(x[1])] : [x, t(x)]));
     control = select(id, choices, value, options);
   } else if (f.scale) {
-    control = slider(id, f.min, f.max, Math.round(Number(value) * f.scale), { ...options, step: f.step, suffix: f.suffix });
+    const scaled = Number(value) * f.scale;
+    control = slider(id, f.min, f.max, f.step < 1 ? scaled : Math.round(scaled), {
+      ...options,
+      step: f.step,
+      suffix: f.suffix,
+    });
   } else {
     control = toggleSwitch(id, value === '1', options);
   }
@@ -89,7 +94,10 @@ export function render(host, ctx) {
         )
         .join(''),
     );
-    const fields = sections[tab].map((f) => fieldRow(f, snapshot.values, reason, c.installed?.tag));
+    const fields = sections[tab].map((f) => {
+      const heading = f.group ? `<h3 class="set-subhead">${esc(t(f.group))}</h3>` : '';
+      return heading + fieldRow(f, snapshot.values, reason, c.installed?.tag);
+    });
     if (tab === 'Keyboard' || tab === 'Controller') {
       fields.push(
         row(
@@ -142,7 +150,8 @@ export function render(host, ctx) {
 
   function edit(el) {
     const field = sections[tab].find((f) => f.key === el.dataset.ceusKey);
-    if (!field || !snapshot || el.disabled || fieldLockedReason(field, store.state.ceus?.installed?.tag)) return;
+    if (!field || !snapshot || el.disabled) return;
+    if (fieldLockedReason(field, store.state.ceus?.installed?.tag, snapshot.values)) return;
     const value = field.choices
       ? el.value
       : field.scale

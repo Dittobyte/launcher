@@ -1879,7 +1879,7 @@ export default {
   "Switch fonts": "Switch 字型",
   "Choose the folder with your Switch .bfttf or .ttf files.": "選擇含有你的 Switch .bfttf 或 .ttf 檔案的資料夾。",
   "Remove Switch fonts": "移除 Switch 字型",
-  "Press F1 while playing to open settings.": "遊戲中按 F1 開啟設定。",
+  "While playing, you find these in the game's own settings menu.": "遊戲中可在遊戲內建的設定選單找到這些選項。",
   "Saving…": "儲存中…",
   "Only the copies in Ceus will be removed.": "只會移除 Ceus 內的副本。",
   "Video": "視訊",

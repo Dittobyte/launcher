@@ -1879,7 +1879,7 @@ export default {
   "Switch fonts": "Fuentes de Switch",
   "Choose the folder with your Switch .bfttf or .ttf files.": "Elige la carpeta con los archivos .bfttf o .ttf de tu Switch.",
   "Remove Switch fonts": "Quitar fuentes de Switch",
-  "Press F1 while playing to open settings.": "Pulsa F1 durante la partida para abrir los ajustes.",
+  "While playing, you find these in the game's own settings menu.": "Durante la partida los encuentras en el menú de ajustes del propio juego.",
   "Saving…": "Guardando…",
   "Only the copies in Ceus will be removed.": "Solo se eliminarán las copias de Ceus.",
   "Video": "Vídeo",

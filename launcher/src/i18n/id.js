@@ -1876,7 +1876,7 @@ export default {
   "Switch fonts": "Font Switch",
   "Choose the folder with your Switch .bfttf or .ttf files.": "Pilih folder berisi file .bfttf atau .ttf Switch Anda.",
   "Remove Switch fonts": "Hapus font Switch",
-  "Press F1 while playing to open settings.": "Tekan F1 saat bermain untuk membuka pengaturan.",
+  "While playing, you find these in the game's own settings menu.": "Saat bermain, semuanya ada di menu pengaturan gim itu sendiri.",
   "Saving…": "Menyimpan…",
   "Only the copies in Ceus will be removed.": "Hanya salinan di Ceus yang akan dihapus.",
   "Video": "Video",

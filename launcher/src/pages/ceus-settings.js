@@ -50,7 +50,7 @@ function files(c, fonts, reason) {
 export function render(host, ctx) {
   host.innerHTML = `<div class="one"><section>
     <div class="set-head"><h2 class="page-title">${esc(t('Settings'))}</h2><span class="set-saved" role="status" aria-live="polite"></span></div>
-    <p class="set-foot">${esc(t('Press F1 while playing to open settings.'))}</p>
+    <p class="set-foot">${esc(t("While playing, you find these in the game's own settings menu."))}</p>
     <div class="game-cats" role="group" aria-label="${esc(t('Settings section'))}"></div>
     <p class="disabled-why"></p><div class="rows game-settings-rows"></div>
     <p class="set-foot">${esc(t('Changes apply next time the game starts'))}</p>

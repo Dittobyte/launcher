@@ -1882,7 +1882,7 @@ export default {
   "Switch fonts": "Switch-Schriften",
   "Choose the folder with your Switch .bfttf or .ttf files.": "Wähle den Ordner mit den .bfttf- oder .ttf-Dateien deiner Switch.",
   "Remove Switch fonts": "Switch-Schriften entfernen",
-  "Press F1 while playing to open settings.": "Drücke im Spiel F1, um die Einstellungen zu öffnen.",
+  "While playing, you find these in the game's own settings menu.": "Im Spiel findest du sie im Einstellungsmenü des Spiels.",
   "Saving…": "Wird gespeichert…",
   "Only the copies in Ceus will be removed.": "Nur die Kopien in Ceus werden entfernt.",
   "Video": "Video",

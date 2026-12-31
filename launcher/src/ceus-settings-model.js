@@ -2,6 +2,7 @@ import { msg, t } from './i18n.js';
 import { isNewer } from './markdown.js';
 
 export const FRAME_RATE_MIN_VERSION = '0.30.0';
+const REMASTER_MIN_VERSION = '0.31.0';
 
 /** Installed Ceus is at least minVersion (including prereleases of minVersion), or not installed yet. */
 export function supportsMinVersion(installedTag, minVersion = FRAME_RATE_MIN_VERSION) {
@@ -9,10 +10,22 @@ export function supportsMinVersion(installedTag, minVersion = FRAME_RATE_MIN_VER
 }
 
 /** Reason a field cannot be changed right now, or '' when editable. */
-export function fieldLockedReason(field, installedTag) {
+export function fieldLockedReason(field, installedTag, values = {}) {
   if (field.locked) return field.detail ? t(field.detail) : '';
   if (field.minVersion && !supportsMinVersion(installedTag, field.minVersion)) {
     return t('Needs Ceus {version} or newer.', { version: field.minVersion });
+  }
+  if (field.key === 'remaster_water' && values.remaster !== '1') {
+    return t('Turn on graphics remaster to change the water.');
+  }
+  if (field.key === 'remaster_water_vibrance' && (values.remaster !== '1' || values.remaster_water === '0')) {
+    return t('Select painted water to change this setting.');
+  }
+  if (field.key === 'remaster_grass' && values.remaster !== '1') {
+    return t('Turn on graphics remaster to change the grass.');
+  }
+  if (field.key.startsWith('remaster_grass_') && (values.remaster !== '1' || values.remaster_grass === '0')) {
+    return t('Select painted grass to change this setting.');
   }
   return '';
 }
@@ -330,6 +343,64 @@ export const sections = {
     pick('indirect_light', msg('Indirect lighting'), '0', levels),
     range('indirect_light_strength', msg('Indirect light strength'), 100, 50, 300, 5, '%'),
     flag('water_reflections', msg('Water reflections')),
+    {
+      group: msg('Graphics remaster'),
+      ...flag('remaster', msg('Enable remaster'), false, msg('This new feature may cause visual glitches.')),
+      minVersion: REMASTER_MIN_VERSION,
+    },
+    {
+      ...pick(
+        'remaster_water',
+        msg('Water'),
+        '1',
+        [
+          ['0', msg('Original')],
+          ['1', msg('Painted')],
+        ],
+        msg('Foam and rings around characters may need a restart.'),
+      ),
+      minVersion: REMASTER_MIN_VERSION,
+    },
+    {
+      ...range('remaster_water_vibrance', msg('Water vibrance'), 70, 0, 200, 5, '%'),
+      detail: msg('Changes the intensity of the water colors.'),
+      minVersion: REMASTER_MIN_VERSION,
+    },
+    {
+      ...pick(
+        'remaster_grass',
+        msg('Grass'),
+        '1',
+        [
+          ['0', msg('Original')],
+          ['1', msg('Painted')],
+        ],
+      ),
+      minVersion: REMASTER_MIN_VERSION,
+    },
+    ...[
+      {
+        ...range('remaster_grass_wind', msg('Wind'), 0.3, 0, 2, 0.05, 'x'),
+        detail: msg('Sets how much the grass bends in the wind.'),
+      },
+      {
+        ...range('remaster_grass_gust', msg('Gust size'), 1750, 300, 2000, 50, ' cm'),
+        detail: msg('Sets the width of each gust.'),
+      },
+      {
+        ...range('remaster_grass_speed', msg('Gust speed'), 72, 0, 300, 2, ' cm/s'),
+        detail: msg('Sets how fast gusts cross the grass.'),
+      },
+      {
+        ...range('remaster_grass_distance', msg('Grass distance'), 32, 8, 36, 1, ' m'),
+        detail: msg('Sets how far away blades disappear.'),
+      },
+      {
+        ...range('remaster_grass_height', msg('Grass height'), 225, 50, 500, 5, '%'),
+        detail: msg('Changes only the height of short grass.'),
+      },
+      flag('remaster_grass_ground', msg('Painted ground'), true, msg('Matches the ground to the painted grass.')),
+    ].map((field) => ({ ...field, minVersion: REMASTER_MIN_VERSION })),
   ],
   [msg('Compatibility')]: Object.entries({
     dynamic_vertex: msg('Dynamic vertex input'),
@@ -394,6 +465,12 @@ export const sections = {
 
 export function valueOf(field, values) {
   if (field.locked) return field.initial;
+  if (field.key.startsWith('remaster_') && field.scale) {
+    const n = Number(values[field.key] ?? field.initial);
+    if (!Number.isFinite(n) || values[field.key] === '') return field.initial;
+    const stepped = Math.round((n - field.min) / field.step) * field.step + field.min;
+    return String(Number(Math.min(field.max, Math.max(field.min, stepped)).toFixed(2)));
+  }
   if (field.key === 'frame_rate') {
     return values.frame_rate === '60' ? '60' : '30';
   }

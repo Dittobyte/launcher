@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## Next
+
+- **Graphics remaster for Ceus Legends:** painted water and grass, off by default. Turn it on in **Settings > Graphics**, choose each effect separately, and set the water vibrance and the height, distance and wind of the grass. Needs Ceus 0.31.0 or newer.
+
 ## 1.3.12
 
 - **60 FPS for Ceus Legends:** choose **30** or **60** under **Settings > Video**. Needs Ceus 0.30.0.

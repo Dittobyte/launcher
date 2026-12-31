@@ -17,7 +17,6 @@ use tauri::{AppHandle, Emitter};
 use crate::config::config_path;
 use crate::release_names::Product;
 use crate::releases::{self, Target};
-use crate::states::States;
 use crate::schedule::{Cadence, ClockEvent, PersistedCheck, Schedule, Trigger, UpdateCheckState, TICK_SECS};
 use crate::update_check::{CheckFailure, CheckOutcome};
 
@@ -57,9 +56,7 @@ fn check_games(app: &AppHandle, trigger: Trigger) -> Result<CheckOutcome, CheckF
         if crate::crest_cmds::check_background(app) {
             let _ = app.emit("crest-update", ());
         }
-        if crate::components::behind() && !crate::guard::game_running(&app.play()) {
-            crate::components::update_all_async(app.package_info().version.to_string(), crate::config::game_dir(app));
-        }
+        crate::components::check_all_async(app.clone());
     }
     crate::update_cmds::check(app)
 }
@@ -218,6 +215,7 @@ pub fn on_focus(app: &AppHandle) {
 }
 
 pub fn on_game_closed(app: &AppHandle) {
+    crate::components::on_game_closed(app);
     trigger_both(app, Trigger::GameClosed);
 }
 

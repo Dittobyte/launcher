@@ -14,12 +14,14 @@ mod cloud_signin;
 mod cli;
 mod cli_progress;
 mod components;
+mod components_cmds;
 mod config;
 mod ceus_saves;
 mod ceus_mods;
 mod ceus_settings;
 mod ceus_about;
 mod ceus_cmds;
+mod ceus_component;
 mod crest;
 mod crest_cmds;
 mod crest_host;
@@ -267,10 +269,10 @@ fn main() {
             }
             // controllers read natively, for a webview without the Gamepad API (pad.rs)
             pad::start(app.handle().clone());
-            // Modular background components (currently Modtopia shared core & mappings): activate cached copy, then check `latest`.
+            // Mod loaders for every game (Modtopia, Ceus Mod Loader, ...): activate cached copies, then check for updates.
             let initial_game = game_dir(app.handle());
             components::init_all(&initial_game);
-            components::update_all_async(app.package_info().version.to_string(), initial_game);
+            components::check_all_async(app.handle().clone());
             // "Report a bug" in the game, and reports an earlier start could not send
             let handle = app.handle().clone();
             report_game::start(move || game_dir(&handle));
@@ -414,6 +416,9 @@ fn main() {
             mods_cmds::mods_keep_locked,
             mods_cmds::mods_set_lock,
             mods_cmds::open_mods_dir,
+            components_cmds::components_status,
+            components_cmds::component_check,
+            components_cmds::component_update,
             achievements_cmds::achievements_view,
             zonith_cmds::zonith_status,
             zonith_cmds::zonith_download,

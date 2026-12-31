@@ -16,6 +16,8 @@ use tauri::{AppHandle, Emitter};
 use crate::gh_product::{self, GhRelease, Latest, Progress};
 
 const LIST_LIMIT: u64 = 4 << 20;
+const MAX_RELEASE_PAGES: usize = 10;
+type FetchedPages = Option<(Vec<u8>, Option<String>)>;
 
 /// What the game does with an unpacked release: (the package's top folder, the cancel flag). Runs on the job's thread.
 pub type Place = Box<dyn FnOnce(&Path, &AtomicBool) -> Result<(), String> + Send>;
@@ -27,6 +29,8 @@ pub struct GhProduct {
     pub name: &'static str,
     /// the API's release list (unauthenticated; 404 = not public yet)
     pub releases_url: &'static str,
+    /// Optional predicate: when set, follow GitHub's `rel="next"` links until a matching release is seen (or pages end).
+    page_until: Option<fn(&GhRelease) -> bool>,
     busy: AtomicBool,
     cancel: AtomicBool,
     progress: Mutex<Option<Progress>>,
@@ -114,12 +118,18 @@ impl GhProduct {
             id,
             name,
             releases_url,
+            page_until: None,
             busy: AtomicBool::new(false),
             cancel: AtomicBool::new(false),
             progress: Mutex::new(None),
             releases: Mutex::new(None),
             etag: Mutex::new(None),
         }
+    }
+
+    pub const fn with_page_until(mut self, predicate: fn(&GhRelease) -> bool) -> GhProduct {
+        self.page_until = Some(predicate);
+        self
     }
 
     /// `<app local data>/<id>`.
@@ -170,33 +180,37 @@ impl GhProduct {
         let _ = app.emit(&format!("{}-progress", self.id), p);
     }
 
-    /// One GET of the release list with separate connect/read timeouts and conditional ETag (304 costs no API quota): the body and its
-    /// tag, which `releases` keeps once the list was read whole. None: unchanged.
-    fn fetch(&self, version: &str) -> Result<Option<(Vec<u8>, Option<String>)>, String> {
-        use std::io::Read;
+    /// One GET of the release list (or paginated pages when `page_until` is set) with separate connect/read timeouts and conditional
+    /// ETag on page 1 (304 costs no API quota): the body and its tag, which `releases` keeps once the list was read whole. None: unchanged.
+    fn fetch(&self, version: &str) -> Result<FetchedPages, String> {
         let agent = ureq::AgentBuilder::new()
             .timeout_connect(Duration::from_secs(15))
             .timeout_read(Duration::from_secs(20))
             .user_agent(&crate::releases::user_agent(version))
             .build();
-        let mut req = agent.get(self.releases_url).set("Accept", "application/vnd.github+json");
-        if let Some(tag) = self.etag.lock().unwrap_or_else(|e| e.into_inner()).as_deref() {
-            req = req.set("If-None-Match", tag);
-        }
-        match req.call() {
-            Ok(r) if r.status() == 304 => Ok(None),
-            Ok(r) => {
-                let tag = r.header("etag").map(str::to_string);
-                let mut body = Vec::new();
-                r.into_reader().take(LIST_LIMIT).read_to_end(&mut body).map_err(|_| "offline".to_string())?;
-                Ok(Some((body, tag)))
+        let etag = self.etag.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        fetch_release_pages(self.releases_url, etag.as_deref(), self.page_until, |url, tag| {
+            use std::io::Read;
+            let mut req = agent.get(url).set("Accept", "application/vnd.github+json");
+            if let Some(t) = tag {
+                req = req.set("If-None-Match", t);
             }
-            Err(ureq::Error::Status(404, _)) => Err("not_public".into()),
-            Err(e) => {
-                diagnostic!("{}: release check failed: {e}", self.id);
-                Err("offline".into())
+            match req.call() {
+                Ok(r) if r.status() == 304 => Ok(PageResp::NotModified),
+                Ok(r) => {
+                    let next = r.header("link").and_then(crate::releases::next_link);
+                    let etag = r.header("etag").map(str::to_string);
+                    let mut body = Vec::new();
+                    r.into_reader().take(LIST_LIMIT).read_to_end(&mut body).map_err(|_| "offline".to_string())?;
+                    Ok(PageResp::Body { body, etag, next })
+                }
+                Err(ureq::Error::Status(404, _)) => Err("not_public".into()),
+                Err(e) => {
+                    diagnostic!("{}: release check failed: {e}", self.id);
+                    Err("offline".into())
+                }
             }
-        }
+        })
     }
 
     /// Cheap zero-quota probe against `https://github.com/<repo>/releases/latest` before touching the API: returns true if a newer
@@ -205,19 +219,29 @@ impl GhProduct {
         if crate::experiments::active(self.id).is_some() {
             return false;
         }
-        let cached_latest = self
-            .releases
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
-            .and_then(|(list, _)| list.iter().find(|r| !r.prerelease).map(|r| r.tag_name.clone()));
+        let has_tag = |tag: &str| {
+            self.releases
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .is_some_and(|(list, _)| list.iter().any(|r| !r.prerelease && r.tag_name == tag))
+        };
         match crate::update_check::probe_latest_tag(repo, version) {
             Ok(crate::update_check::LatestTag::Tag(tag)) => {
-                if cached_latest.as_deref() == Some(tag.as_str()) {
+                // On shared repos where another product may own `/releases/latest` (or use `--latest=false`),
+                // refresh with conditional ETag if the probed tag isn't already in our list or doesn't match our predicate.
+                let predicate_mismatch = self.page_until.is_some_and(|pred| {
+                    self.releases
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .as_ref()
+                        .is_none_or(|(list, _)| !list.iter().any(|r| r.tag_name == tag && pred(r)))
+                });
+                if has_tag(&tag) && !predicate_mismatch {
                     return false;
                 }
-                let (list, err) = self.releases(version, true);
-                err.is_none() && !list.is_empty()
+                let (list, err, changed) = self.releases_inner(version, true);
+                changed && err.is_none() && !list.is_empty()
             }
             Ok(crate::update_check::LatestTag::NotPublic | crate::update_check::LatestTag::NoReleases) | Err(_) => false,
         }
@@ -227,22 +251,28 @@ impl GhProduct {
     /// installed game never waits for GitHub), else one GET, then the cache file on failure. The lock is not held over the
     /// GET: two refreshes at once each ask, and the later answer stays.
     pub fn releases(&self, version: &str, refresh: bool) -> (Vec<GhRelease>, Option<String>) {
+        let (list, err, _) = self.releases_inner(version, refresh);
+        (list, err)
+    }
+
+    fn releases_inner(&self, version: &str, refresh: bool) -> (Vec<GhRelease>, Option<String>, bool) {
         if !refresh {
-            if let Some(v) = self.releases.lock().unwrap_or_else(|e| e.into_inner()).clone() {
-                return v;
+            if let Some((list, err)) = self.releases.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+                return (list, err, false);
             }
         }
         let cache = self.dir().map(|d| d.join("releases.json")).ok();
         let cached = || cache.as_ref().and_then(|c| std::fs::read(c).ok()).and_then(|b| gh_product::parse_releases(&b).ok());
         if let (false, Some(list)) = (refresh, cached()) {
             let mut mem = self.releases.lock().unwrap_or_else(|e| e.into_inner());
-            return mem.get_or_insert((list, None)).clone();
+            let (l, e) = mem.get_or_insert((list, None)).clone();
+            return (l, e, false);
         }
         let fetched = self.fetch(version).and_then(|opt| match opt {
             None => Ok(None),
             Some((b, tag)) => gh_product::parse_releases(&b).map(|l| Some((b, tag, l))).map_err(|_| "offline".to_string()),
         });
-        let got = match fetched {
+        let (got, changed) = match fetched {
             Ok(Some((body, tag, list))) => {
                 *self.etag.lock().unwrap_or_else(|e| e.into_inner()) = tag;
                 if let Some(c) = &cache {
@@ -251,24 +281,24 @@ impl GhProduct {
                         diagnostic!("{}: release list not cached: {e}", self.id);
                     }
                 }
-                (list, None)
+                ((list, None), true)
             }
             Ok(None) => {
                 let mem = self.releases.lock().unwrap_or_else(|e| e.into_inner()).clone().map(|v| v.0);
-                (mem.or_else(cached).unwrap_or_default(), None)
+                ((mem.or_else(cached).unwrap_or_default(), None), false)
             }
             // not public: nothing to show, whatever an older cache says
             Err(e) if e == "not_public" => {
                 *self.etag.lock().unwrap_or_else(|e| e.into_inner()) = None;
-                (Vec::new(), Some(e))
+                ((Vec::new(), Some(e)), false)
             }
             Err(e) => {
                 let mem = self.releases.lock().unwrap_or_else(|e| e.into_inner()).clone().map(|v| v.0);
-                (cached().or(mem).unwrap_or_default(), Some(e))
+                ((cached().or(mem).unwrap_or_default(), Some(e)), false)
             }
         };
         *self.releases.lock().unwrap_or_else(|e| e.into_inner()) = Some(got.clone());
-        got
+        (got.0, got.1, changed)
     }
 
     /// Downloads, checks and unpacks `l` on a thread of its own, then hands the package to `place`. `claim` is this product's job; it
@@ -291,6 +321,7 @@ impl GhProduct {
             // the page asks for the status as soon as it hears the end, and gets none while the job is claimed
             drop(claim);
             self.emit(&app, end);
+            crate::components::on_game_idle(&app, self.id);
             match state.as_str() {
                 "done" => crate::notify::task_ended(&app, self.name, "Download finished.", "", elapsed, false, false),
                 "error" => crate::notify::task_ended(&app, self.name, "The {name} download did not finish.", self.name, elapsed, true, false),
@@ -328,9 +359,104 @@ impl GhProduct {
     }
 }
 
+#[derive(Debug)]
+pub(crate) enum PageResp {
+    NotModified,
+    Body {
+        body: Vec<u8>,
+        etag: Option<String>,
+        next: Option<String>,
+    },
+}
+
+/// Fetches one page (when `page_until` is `None`) or follows GitHub `rel="next"` links until a release satisfies `page_until`
+/// (up to `MAX_RELEASE_PAGES`), returning the combined JSON array and page 1's ETag. A 304 on page 1 returns `Ok(None)`.
+pub(crate) fn fetch_release_pages(
+    first_url: &str,
+    etag: Option<&str>,
+    page_until: Option<fn(&GhRelease) -> bool>,
+    mut get: impl FnMut(&str, Option<&str>) -> Result<PageResp, String>,
+) -> Result<FetchedPages, String> {
+    let PageResp::Body { body, etag: first_etag, mut next } = get(first_url, etag)? else {
+        return Ok(None);
+    };
+    let Some(matches) = page_until else {
+        return Ok(Some((body, first_etag)));
+    };
+    let first_items: Vec<serde_json::Value> = serde_json::from_slice(&body).map_err(|_| "offline".to_string())?;
+    let parsed = gh_product::parse_releases(&body).map_err(|_| "offline".to_string())?;
+    if parsed.iter().any(matches) || next.is_none() {
+        return Ok(Some((body, first_etag)));
+    }
+    let mut all = first_items;
+    for _ in 1..MAX_RELEASE_PAGES {
+        let Some(url) = next.take() else { break };
+        let PageResp::Body { body: page_body, next: page_next, .. } = get(&url, None)? else {
+            break;
+        };
+        let items: Vec<serde_json::Value> = serde_json::from_slice(&page_body).map_err(|_| "offline".to_string())?;
+        let page_parsed = gh_product::parse_releases(&page_body).map_err(|_| "offline".to_string())?;
+        all.extend(items);
+        if page_parsed.iter().any(matches) {
+            break;
+        }
+        next = page_next;
+    }
+    let combined = serde_json::to_vec(&all).map_err(|_| "offline".to_string())?;
+    Ok(Some((combined, first_etag)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paginated_fetch_follows_next_until_matching_release_and_honors_304() {
+        let make = |tag: &str| serde_json::json!({"tag_name": tag, "assets": []});
+        let page1: Vec<_> = (1..=25).map(|i| make(&format!("modloader-v0.{i}.0"))).collect();
+        let page2 = vec![make("modloader-v0.0.1"), make("v0.29.0")];
+        let mut seen = Vec::new();
+        let (body, etag) = fetch_release_pages(
+            "https://api.github.com/repos/Dittobyte/Ceus/releases?per_page=100",
+            Some("\"etag-old\""),
+            Some(|r| r.tag_name.starts_with('v')),
+            |url, tag| {
+                seen.push((url.to_string(), tag.map(str::to_string)));
+                if url.ends_with("page=2") {
+                    Ok(PageResp::Body { body: serde_json::to_vec(&page2).unwrap(), etag: None, next: None })
+                } else {
+                    Ok(PageResp::Body {
+                        body: serde_json::to_vec(&page1).unwrap(),
+                        etag: Some("\"etag-new\"".into()),
+                        next: Some("https://api.github.com/repos/Dittobyte/Ceus/releases?per_page=100&page=2".into()),
+                    })
+                }
+            },
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(etag.as_deref(), Some("\"etag-new\""));
+        assert_eq!(seen.len(), 2);
+        assert_eq!(seen[0].1.as_deref(), Some("\"etag-old\""));
+        assert_eq!(seen[1].1, None);
+        let parsed = gh_product::parse_releases(&body).unwrap();
+        assert!(parsed.iter().any(|r| r.tag_name == "v0.29.0"));
+
+        // 304 on page 1 stops immediately without requesting page 2
+        let mut calls = 0;
+        let unchanged = fetch_release_pages(
+            "https://api.github.com/repos/Dittobyte/Ceus/releases?per_page=100",
+            Some("\"etag-new\""),
+            Some(|r| r.tag_name.starts_with('v')),
+            |_, _| {
+                calls += 1;
+                Ok(PageResp::NotModified)
+            },
+        )
+        .unwrap();
+        assert!(unchanged.is_none());
+        assert_eq!(calls, 1);
+    }
 
     #[test]
     fn experiment_needs_exact_release_and_matching_executable() {

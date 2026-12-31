@@ -45,6 +45,106 @@ Buttons without own words are translated already. For own words, add a line belo
 After a commit, a green tick next to it means the launcher can read the file. A red cross says what is wrong.
 -->
 
+## Game version 2.0.1a is no longer supported
+- where: games, recompia
+- kind: important
+
+Recompia **0.28.11** and every update after it work only with game version **3.0.0**.
+
+**Staying on 2.0.1a? Do not update Recompia.** Keep 0.28.10, the last version that runs it.
+
+Moving to 3.0.0? Update your game to 3.0.0 first, then update Recompia. Your saves and co-op worlds from 2.0.1a open on 3.0.0.
+
+### es
+title: La versión 2.0.1a del juego ya no es compatible
+
+Recompia **0.28.11** y todas las actualizaciones posteriores solo funcionan con la versión **3.0.0** del juego.
+
+**¿Te quedas en la 2.0.1a? No actualices Recompia.** Conserva la 0.28.10, la última versión que la admite.
+
+¿Pasas a la 3.0.0? Actualiza primero el juego a la 3.0.0 y después Recompia. Tus partidas y mundos cooperativos de la 2.0.1a se abren en la 3.0.0.
+
+### ja
+title: ゲームのバージョン 2.0.1a のサポートは終了します
+
+Recompia **0.28.11** 以降のすべての更新は、ゲームのバージョン **3.0.0** でのみ動作します。
+
+**2.0.1a を使い続ける場合は、Recompia を更新しないでください。** 2.0.1a に対応する最後のバージョン 0.28.10 をそのままお使いください。
+
+3.0.0 に移る場合は、先にゲームを 3.0.0 に更新してから Recompia を更新してください。2.0.1a のセーブデータと協力プレイのワールドは 3.0.0 で開けます。
+
+### fr
+title: La version 2.0.1a du jeu n'est plus prise en charge
+
+Recompia **0.28.11** et toutes les mises à jour suivantes fonctionnent uniquement avec la version **3.0.0** du jeu.
+
+**Vous restez sur la 2.0.1a ? Ne mettez pas Recompia à jour.** Gardez la 0.28.10, la dernière version compatible.
+
+Vous passez à la 3.0.0 ? Mettez d'abord le jeu à jour en 3.0.0, puis Recompia. Vos sauvegardes et vos mondes coop de la 2.0.1a s'ouvrent avec la 3.0.0.
+
+### it
+title: La versione 2.0.1a del gioco non è più supportata
+
+Recompia **0.28.11** e tutti gli aggiornamenti successivi funzionano solo con la versione **3.0.0** del gioco.
+
+**Vuoi restare alla 2.0.1a? Non aggiornare Recompia.** Tieni la 0.28.10, l'ultima versione che la supporta.
+
+Vuoi passare alla 3.0.0? Aggiorna prima il gioco alla 3.0.0, poi Recompia. I salvataggi e i mondi co-op della 2.0.1a si aprono con la 3.0.0.
+
+### de
+title: Die Spielversion 2.0.1a wird nicht mehr unterstützt
+
+Recompia **0.28.11** und alle späteren Updates laufen nur noch mit der Spielversion **3.0.0**.
+
+**Du bleibst bei 2.0.1a? Dann aktualisiere Recompia nicht.** Behalte 0.28.10, die letzte Version dafür.
+
+Du wechselst zu 3.0.0? Aktualisiere zuerst das Spiel auf 3.0.0, dann Recompia. Deine Spielstände und Koop-Welten aus 2.0.1a lassen sich mit 3.0.0 öffnen.
+
+### pt-BR
+title: A versão 2.0.1a do jogo não é mais compatível
+
+O Recompia **0.28.11** e todas as atualizações seguintes funcionam somente com a versão **3.0.0** do jogo.
+
+**Vai continuar na 2.0.1a? Não atualize o Recompia.** Fique com a 0.28.10, a última versão compatível.
+
+Vai passar para a 3.0.0? Atualize primeiro o jogo para a 3.0.0 e depois o Recompia. Seus saves e mundos co-op da 2.0.1a abrem na 3.0.0.
+
+### ko
+title: 게임 버전 2.0.1a는 더 이상 지원되지 않습니다
+
+Recompia **0.28.11**과 이후의 모든 업데이트는 게임 버전 **3.0.0**에서만 작동합니다.
+
+**2.0.1a를 계속 사용하려면 Recompia를 업데이트하지 마세요.** 2.0.1a를 지원하는 마지막 버전인 0.28.10을 그대로 사용하세요.
+
+3.0.0으로 옮기려면 먼저 게임을 3.0.0으로 업데이트한 다음 Recompia를 업데이트하세요. 2.0.1a의 세이브와 협동 월드는 3.0.0에서 열립니다.
+
+### zh-CN
+title: 不再支持游戏版本 2.0.1a
+
+Recompia **0.28.11** 及之后的所有更新仅支持游戏版本 **3.0.0**。
+
+**如果要继续使用 2.0.1a，请不要更新 Recompia。** 请保留 0.28.10，这是支持它的最后一个版本。
+
+如果要换到 3.0.0，请先将游戏更新到 3.0.0，再更新 Recompia。2.0.1a 的存档和联机世界可以在 3.0.0 中打开。
+
+### zh-TW
+title: 不再支援遊戲版本 2.0.1a
+
+Recompia **0.28.11** 及之後的所有更新僅支援遊戲版本 **3.0.0**。
+
+**如果要繼續使用 2.0.1a，請不要更新 Recompia。** 請保留 0.28.10，這是支援它的最後一個版本。
+
+如果要換到 3.0.0，請先將遊戲更新到 3.0.0，再更新 Recompia。2.0.1a 的存檔和連線世界可以在 3.0.0 中開啟。
+
+### id
+title: Versi game 2.0.1a tidak lagi didukung
+
+Recompia **0.28.11** dan semua pembaruan setelahnya hanya berfungsi dengan versi game **3.0.0**.
+
+**Tetap memakai 2.0.1a? Jangan perbarui Recompia.** Tetap gunakan 0.28.10, versi terakhir yang mendukungnya.
+
+Pindah ke 3.0.0? Perbarui game ke 3.0.0 terlebih dahulu, lalu perbarui Recompia. Save dan dunia co-op dari 2.0.1a dapat dibuka di 3.0.0.
+
 ## Co-op is still in beta.
 - id: coop-beta
 - where: co-op

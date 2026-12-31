@@ -1,4 +1,21 @@
 import { msg, t } from './i18n.js';
+import { isNewer } from './markdown.js';
+
+export const FRAME_RATE_MIN_VERSION = '0.30.0';
+
+/** Installed Ceus is at least minVersion (including prereleases of minVersion), or not installed yet. */
+export function supportsMinVersion(installedTag, minVersion = FRAME_RATE_MIN_VERSION) {
+  return !installedTag || !isNewer(`${minVersion}-0`, installedTag);
+}
+
+/** Reason a field cannot be changed right now, or '' when editable. */
+export function fieldLockedReason(field, installedTag) {
+  if (field.locked) return field.detail ? t(field.detail) : '';
+  if (field.minVersion && !supportsMinVersion(installedTag, field.minVersion)) {
+    return t('Needs Ceus {version} or newer.', { version: field.minVersion });
+  }
+  return '';
+}
 
 // Keys and defaults match Ceus runtime/settings.c and runtime/hle/bindings.c.
 const pick = (key, label, initial, choices, detail) => ({ key, label, initial, choices, detail });
@@ -220,9 +237,21 @@ export const sections = {
       '3x',
       '4x',
     ]),
-    { ...flag('fps60', '60 FPS', false, msg('Ceus currently runs at 30 FPS only.')), locked: true },
+    {
+      ...pick(
+        'frame_rate',
+        msg('Frame rate'),
+        '30',
+        [
+          ['30', '30'],
+          ['60', '60'],
+        ],
+        msg('60 is smoother and needs a faster PC. Game speed stays the same.'),
+      ),
+      minVersion: FRAME_RATE_MIN_VERSION,
+    },
     flag('show_fps', msg('Show FPS')),
-    { ...flag('framegen', msg('Frame generation'), false, msg('Ceus currently runs at 30 FPS only.')), locked: true },
+    { ...flag('framegen', msg('Frame generation'), false, msg('Not available yet.')), locked: true },
     pick(
       'gpu_prepare_shaders',
       msg('Shader loading'),
@@ -365,6 +394,9 @@ export const sections = {
 
 export function valueOf(field, values) {
   if (field.locked) return field.initial;
+  if (field.key === 'frame_rate') {
+    return values.frame_rate === '60' ? '60' : '30';
+  }
   if (field.key === 'gpu_prepare_shaders') {
     const mode = values[field.key];
     if (mode === '1' || mode === 'on') return 'on';

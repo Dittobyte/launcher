@@ -48,7 +48,7 @@ fn font_files(dir: &Path) -> Result<Vec<String>, String> {
 
 fn editable(k: &str) -> bool {
     let keys = "fullscreen aspect aspect_asked screen_mode_set menu_tip_seen video_recommended language launcher_language
-        volume volume_v2 reverb movie_audio show_fps fps60 fps60_lock framegen hud_decoupling aniso16 hdr hdr_peak_nits
+        volume volume_v2 reverb movie_audio show_fps frame_rate fps60 fps60_lock framegen hud_decoupling aniso16 hdr hdr_peak_nits
         hdr_paper_white_nits vsync present_mode gpu_dynamic_vertex gpu_overlap gpu_straight_shaders gpu_xfb_mirror
         gpu_robust_access gpu_texture_prefetch gpu_prepare_shaders gpu_pages_outside operation_mode dynamic_res tex_hd
         shadow_resolution shadow_sharpness ambient_occlusion ambient_occlusion_strength indirect_light indirect_light_strength
@@ -126,6 +126,9 @@ fn patch(text: &str, mut edits: Values) -> Result<String, String> {
             return Err("Invalid Ceus setting.".into());
         }
         if key == "gpu_prepare_shaders" && !matches!(value.as_str(), "auto" | "on" | "off") {
+            return Err("Invalid Ceus setting.".into());
+        }
+        if key == "frame_rate" && !matches!(value.as_str(), "30" | "60") {
             return Err("Invalid Ceus setting.".into());
         }
         let value = if locked(&key) { "0" } else { &value };
@@ -234,18 +237,28 @@ mod tests {
         assert!(!ini.exists());
         fs::write(
             &ini,
-            "fps60=1\nframegen=1\nfps60_lock=1\nfps60=1\nvolume=2\n",
+            "fps60=1\nframegen=1\nfps60_lock=1\nfps60=1\nframe_rate=60\nvolume=2\n",
         )
         .unwrap();
         let values = snapshot(&root).unwrap().values;
+        assert_eq!(values["frame_rate"], "60");
         prepare_play(&root).unwrap();
         let text = read_ini(&root).unwrap();
-        assert!(text.starts_with("volume=2\n"));
+        assert!(text.starts_with("frame_rate=60\nvolume=2\n"));
+        assert_eq!(snapshot(&root).unwrap().values["frame_rate"], "60");
         for key in ["fps60", "fps60_lock", "framegen"] {
             assert_eq!(values[key], "0");
             assert_eq!(text.matches(&format!("{key} = 0\n")).count(), 1);
             let edits = Values::from([(key.into(), "1".into())]);
             assert_eq!(patch("", edits).unwrap(), format!("{key} = 0\n"));
+        }
+        for rate in ["30", "60", "120", "1"] {
+            let edits = Values::from([("frame_rate".into(), rate.into())]);
+            let res = patch(&text, edits);
+            assert_eq!(res.is_ok(), matches!(rate, "30" | "60"));
+            if let Ok(out) = res {
+                assert!(out.contains(&format!("frame_rate = {rate}\n")));
+            }
         }
         for mode in ["auto", "off", "on", "invalid"] {
             let edits = Values::from([("gpu_prepare_shaders".into(), mode.into())]);

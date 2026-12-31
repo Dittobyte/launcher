@@ -216,7 +216,8 @@ export function renderStageArt(game, { off = false } = {}) {
   const shape = motifShape(game);
   const motif = `<svg class="stage-motif" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" fill="${esc(game.colourSoft || '#ffffff')}" aria-hidden="true"><g transform="translate(0)">${shape}</g><g transform="translate(200)">${shape}</g><g transform="translate(400)">${shape}</g></svg>`;
   const fallback = `<div class="stage-fallback">${motif}</div>`;
-  const img = bg.src ? `<img class="stage-hero" src="${esc(bg.src)}" style="--hero-pos:${esc(heroPos)};--slim-pos:${esc(slimPos)}" alt="" onerror="this.remove();" />` : '';
+  const belowBar = !bg.custom && game?.art?.heroBelowBar ? ' data-below-bar' : '';
+  const img = bg.src ? `<img class="stage-hero"${belowBar} src="${esc(bg.src)}" style="--hero-pos:${esc(heroPos)};--slim-pos:${esc(slimPos)}" alt="" onerror="this.remove();" />` : '';
   // the themes that fill the window with the picture show it soft behind everything as well (style/themes.css)
   const soft = bg.src ? `<img class="stage-soft" src="${esc(bg.src)}" alt="" aria-hidden="true" onerror="this.remove();" />` : '';
   return `<div class="stage-art${off ? ' off' : ''}${bg.src ? ' has-art' : ''}" style="--c:${esc(game.colour)};--c-soft:${esc(game.colourSoft || '#ffffff')}">${fallback}${soft}${img}</div>`;

@@ -1,16 +1,17 @@
 import '../style/games.css';
 import { api } from '../api.js';
 import { busy } from '../ceus-model.js';
-import { sections, editsFor, valueOf } from '../ceus-settings-model.js';
+import { sections, editsFor, fieldLockedReason, valueOf } from '../ceus-settings-model.js';
 import { ceusStore } from '../ceus-store.js';
 import { t } from '../i18n.js';
 import { store } from '../store.js';
 import { button, confirm, errText, esc, patchHtml, row, select, slider, toast, toggleSwitch } from '../ui/index.js';
 
-function fieldRow(f, values, reason) {
-  if (f.locked) reason = t(f.detail);
+function fieldRow(f, values, reason, installedTag) {
+  const lockReason = fieldLockedReason(f, installedTag);
+  if (lockReason) reason = lockReason;
   const label = t(f.label);
-  const value = valueOf(f, values);
+  const value = lockReason ? f.initial : valueOf(f, values);
   const id = 'ceus-' + f.key;
   const options = { label, disabled: !!reason, reason, attrs: { 'data-ceus-key': f.key } };
   let control;
@@ -22,8 +23,8 @@ function fieldRow(f, values, reason) {
   } else {
     control = toggleSwitch(id, value === '1', options);
   }
-  const detail = f.key === 'video_recommended' && value !== 'auto' ? '' : f.detail;
-  return row(label, control, { id: id + '-label', detail: detail ? t(detail) : '' });
+  const detail = lockReason || (f.key === 'video_recommended' && value !== 'auto' ? '' : f.detail ? t(f.detail) : '');
+  return row(label, control, { id: id + '-label', detail });
 }
 
 function files(c, fonts, reason) {
@@ -49,7 +50,7 @@ function files(c, fonts, reason) {
 export function render(host, ctx) {
   host.innerHTML = `<div class="one"><section>
     <div class="set-head"><h2 class="page-title">${esc(t('Settings'))}</h2><span class="set-saved" role="status" aria-live="polite"></span></div>
-    <p class="set-foot">${esc(t('Press F1 while playing to open settings.'))}</p>
+    <p class="set-foot">${esc(t("While playing, you find these in the game's own settings menu."))}</p>
     <div class="game-cats" role="group" aria-label="${esc(t('Settings section'))}"></div>
     <p class="disabled-why"></p><div class="rows game-settings-rows"></div>
     <p class="set-foot">${esc(t('Changes apply next time the game starts'))}</p>
@@ -88,7 +89,7 @@ export function render(host, ctx) {
         )
         .join(''),
     );
-    const fields = sections[tab].map((f) => fieldRow(f, snapshot.values, reason));
+    const fields = sections[tab].map((f) => fieldRow(f, snapshot.values, reason, c.installed?.tag));
     if (tab === 'Keyboard' || tab === 'Controller') {
       fields.push(
         row(
@@ -141,7 +142,7 @@ export function render(host, ctx) {
 
   function edit(el) {
     const field = sections[tab].find((f) => f.key === el.dataset.ceusKey);
-    if (!field || !snapshot || el.disabled) return;
+    if (!field || !snapshot || el.disabled || fieldLockedReason(field, store.state.ceus?.installed?.tag)) return;
     const value = field.choices
       ? el.value
       : field.scale

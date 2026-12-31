@@ -53,7 +53,7 @@ fn editable(k: &str) -> bool {
         gpu_robust_access gpu_texture_prefetch gpu_prepare_shaders gpu_pages_outside operation_mode dynamic_res tex_hd
         shadow_resolution shadow_sharpness ambient_occlusion ambient_occlusion_strength indirect_light indirect_light_strength
         remaster remaster_water remaster_water_vibrance remaster_grass remaster_grass_wind remaster_grass_gust remaster_grass_speed
-        remaster_grass_height remaster_grass_distance remaster_grass_ground water_reflections upscaler xess_quality antialias sharpening temporal_aa resolution battle_abxy_position xbox_attack_layout
+        remaster_grass_height remaster_grass_colour remaster_grass_vibrance remaster_grass_distance remaster_grass_ground water_reflections upscaler xess_quality antialias sharpening temporal_aa resolution battle_abxy_position xbox_attack_layout
         mouse_camera mouse_sens rumble rumble_strength controller_light background_input rstick_snap prompts menu_confirm
         screen_filter draw_distance fov";
     let slots = "a b x y lstick rstick l r zl zr plus minus left up right down";
@@ -137,7 +137,7 @@ fn patch(text: &str, mut edits: Values) -> Result<String, String> {
             return Err("Invalid Ceus setting.".into());
         }
         let remaster_range = match key.as_str() {
-            "remaster_water_vibrance" => Some((0., 200., 5.)),
+            "remaster_water_vibrance" | "remaster_grass_vibrance" => Some((0., 200., 5.)),
             "remaster_grass_wind" => Some((0., 2., 0.05)),
             "remaster_grass_gust" => Some((300., 2000., 50.)),
             "remaster_grass_speed" => Some((0., 300., 2.)),
@@ -151,6 +151,11 @@ fn patch(text: &str, mut edits: Values) -> Result<String, String> {
             if !(min..=max).contains(&n) || (ticks - ticks.round()).abs() > 1e-8 {
                 return Err("Invalid Ceus setting.".into());
             }
+        }
+        if key == "remaster_grass_colour"
+            && !matches!(value.as_str(), "fresh" | "meadow" | "late_summer" | "dry")
+        {
+            return Err("Invalid Ceus setting.".into());
         }
         if key == "frame_rate" && !matches!(value.as_str(), "30" | "60") {
             return Err("Invalid Ceus setting.".into());
@@ -298,6 +303,8 @@ mod tests {
             ("remaster_grass_distance", "32", "37"),
             ("remaster_water_vibrance", "150", "102"),
             ("remaster_grass_height", "150", "105.5"),
+            ("remaster_grass_colour", "late_summer", "summer"),
+            ("remaster_grass_vibrance", "90", "93"),
         ] {
             assert!(patch("", Values::from([(key.into(), good.into())])).is_ok());
             assert!(patch("", Values::from([(key.into(), bad.into())])).is_err());

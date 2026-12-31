@@ -6,8 +6,9 @@ import { button, esc, patchHtml, toast } from '../ui/index.js';
 import { copyWithFeedback } from './world-shared.js';
 import { coopStore } from './world-state.js';
 
-/** Fills `sectionEl` (a hidden <section>); `worldDir()` is the world the commands are for. */
-export function mountWorldConsole(sectionEl, worldDir) {
+/** Fills `sectionEl` (a hidden <section>); `worldDir()` is the world the commands are for. `stop`: with a Stop server button, for a page that
+ *  has none of its own (the page handles `data-world-common`). */
+export function mountWorldConsole(sectionEl, worldDir, { stop = false } = {}) {
   sectionEl.innerHTML = `<h2>${esc(t('Server console'))}</h2>
     <p class="disabled-why" id="w-console-why" hidden></p>
     <div class="acts" id="w-console-acts"></div>
@@ -36,8 +37,9 @@ export function mountWorldConsole(sectionEl, worldDir) {
     sectionEl.hidden = !show;
     if (!show) return;
     const off = !live || stopping;
-    const reason = !live ? t('Server stopped') : t('Stopping...');
-    whyEl.textContent = off ? reason : '';
+    const reason = !live ? t('Server stopped') : stopping ? t('Stopping...') : '';
+    const busy = !!coopStore.state.busy;
+    whyEl.textContent = reason;
     whyEl.hidden = !off;
     patchHtml(actsEl, [
       button(t('Players'), { variant: 'sm', icon: 'users', disabled: off, reason, attrs: { 'data-w-cmd': 'list' } }),
@@ -45,6 +47,9 @@ export function mountWorldConsole(sectionEl, worldDir) {
       button(t('Backup'), { variant: 'sm', icon: 'file-archive', disabled: off, reason, attrs: { 'data-w-cmd': 'backup' } }),
       button(t('Gather logs'), { variant: 'sm', icon: 'file-text', disabled: off, reason, attrs: { 'data-w-cmd': 'gather-logs' } }),
       button(t('Copy log'), { variant: 'quiet sm', icon: 'copy', attrs: { 'data-w-act': 'copy-log' } }),
+      stop && live ? button(stopping ? t('Stopping...') : t('Stop server'), {
+        variant: 'danger sm', icon: 'square', disabled: off || busy, reason: reason || (busy ? t('One moment') : ''), attrs: { 'data-world-common': 'stop-server' },
+      }) : '',
     ].join(''));
     updateLog(logTail ?? []);
     inputEl.disabled = off;

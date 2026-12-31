@@ -127,7 +127,7 @@
 }
 
 /* Glass needs its blur only where the picture behind it is sharp: Overview. */
-:root[data-look="frosted"]:not([data-plain-glass]) #app:has(.stage:not(.slim)) :is(.topbar, .ctl, .notice, .facts, .rn),
+:root[data-look="frosted"]:not([data-plain-glass]) #app:has(.stage:not(.slim)) :is(.topbar, .ctl, .notice, .experiment, .facts, .rn),
 :root[data-look="frosted"]:not([data-plain-glass]) #screen:has(> .stage:not(.slim)) .page-host section:not(:empty, section section, .facts section) {
   -webkit-backdrop-filter: blur(20px) saturate(1.4);
   backdrop-filter: blur(20px) saturate(1.4);

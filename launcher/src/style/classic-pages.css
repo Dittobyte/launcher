@@ -85,7 +85,7 @@
 }
 
 /* Glass cards */
-[data-look="classic"] :is(.rows:not(:empty), .notice, .facts, .ls-card, .ls-panel-box) {
+[data-look="classic"] :is(.rows:not(:empty), .notice, .experiment, .facts, .ls-card, .ls-panel-box) {
   border: 1px solid var(--glass-line);
   border-radius: 20px;
   background: var(--glass);

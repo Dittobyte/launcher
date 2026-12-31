@@ -248,7 +248,7 @@ export function mountCoopOverview(bodyEl, factsEl, ctx, newsHtml) {
   const warningsEl = bodyEl.querySelector('#cv-warnings');
   const worldsEl = bodyEl.querySelector('#cv-worlds');
   const newsEl = bodyEl.querySelector('#cv-news');
-  const consoleView = mountWorldConsole(bodyEl.querySelector('#cv-console'), () => coopStore.state.status?.worldDir || '');
+  const consoleView = mountWorldConsole(bodyEl.querySelector('#cv-console'), () => coopStore.state.status?.worldDir || '', { stop: true });
 
   function draw(appState) {
     const coop = coopStore.state;

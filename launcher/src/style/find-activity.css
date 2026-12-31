@@ -119,8 +119,9 @@ dialog.find-dlg[open] {
   display: none;
 }
 
+/* The two lists below keep their content's height as flex-basis: with `flex: 1` WebKitGTK (Linux) and older WebKit give them no height at all. */
 .find-list {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   max-height: min(420px, calc(100vh - 180px));
   padding: 6px 0;
@@ -274,7 +275,7 @@ dialog.act-dlg::backdrop {
 }
 
 .act-body {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   padding: 8px 18px 16px;
 }

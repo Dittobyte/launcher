@@ -8,6 +8,7 @@ import { reportTexts } from './report-texts.js';
 import { fromBackend } from './backend-text.js';
 import { confirm, errCode, errText, esc, icon, toast } from './ui.js';
 import { keptText, updatedLine } from './mods-model.js';
+import { readDismissed } from './mod-loader-model.js';
 import { canInstall, canUpdate, gamePhase, needsFinish, taskOf } from './action.js';
 import { needsWarningDialog } from './setup-model.js';
 import { askOnlineOnce } from './online.js';
@@ -188,6 +189,9 @@ export const store = {
     ceusPlayError: null,
     ceusCrash: null,
     activityEvent: null,     // last discrete store event (backup made, mod update, shader repack outcome) for Activity
+    components: [],          // mod loader statuses across all games (components.rs)
+    modLoadersAutoUpdate: true,
+    componentDismissed: readDismissed(),
     zonithCrash: null,       // { code } when Zonith exited abnormally (cleared on next Play or dismiss)
     autoPlay: null,          // play-when-done state (in-memory only, never persisted)
   },

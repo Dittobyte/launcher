@@ -10,6 +10,7 @@ import {
   setPlayWhenDone,
 } from '../play-when-done.js';
 import { notesOf, versionOf } from '../release-model.js';
+import { dismissNotice, getNotices, onNoticesChange, renderNoticesHtml } from '../shell/notices.js';
 import { store } from '../store.js';
 import { button, esc, icon, metaJoin, patchHtml, problem, progress, steps } from '../ui/index.js';
 
@@ -134,6 +135,7 @@ export function renderGameOverview(host, ctx, spec) {
   host.innerHTML = `<div class="two">
     <div id="ov-main">
       <div id="ov-alerts"></div>
+      <div id="ov-notices"></div>
       <div id="ov-live" hidden></div>
       <div id="ov-body"></div>
       <div id="ov-channel"></div>
@@ -143,6 +145,7 @@ export function renderGameOverview(host, ctx, spec) {
 
   const disposeExperiments = mountExperiments(host.querySelector('#ov-channel'), spec.gameId, spec.gameName);
   const alertsEl = host.querySelector('#ov-alerts');
+  const noticesEl = host.querySelector('#ov-notices');
   const liveEl = host.querySelector('#ov-live');
   const bodyEl = host.querySelector('#ov-body');
   const factsEl = host.querySelector('#ov-facts');
@@ -235,11 +238,17 @@ export function renderGameOverview(host, ctx, spec) {
     || bodyEl.querySelector('button:not(:disabled)')
     || host.closest?.('#view');
 
+  function drawNotices(s) {
+    const list = typeof ctx?.game?.notices === 'function' ? getNotices(ctx.game, s, ctx) : [];
+    patchHtml(noticesEl, renderNoticesHtml(list), { fallback: alertFallback });
+  }
+
   function draw(s) {
     const g = spec.status(s);
     const starting = !!spec.starting(s);
     const alert = spec.alert(g, starting, s);
     patchHtml(alertsEl, renderAlert(alert), { fallback: alertFallback });
+    drawNotices(s);
     drawLive(g, starting);
 
     const setupHtml = spec.busy(g) ? '' : renderSetupCard(spec.setupCard(g, starting));
@@ -250,6 +259,25 @@ export function renderGameOverview(host, ctx, spec) {
   }
 
   const onClick = (e) => {
+    const noticeAct = e.target.closest('[data-notice-act]');
+    if (noticeAct) {
+      const list = typeof ctx?.game?.notices === 'function' ? getNotices(ctx.game, store.state, ctx) : [];
+      list.find((n) => n.id === noticeAct.dataset.noticeAct)?.action?.();
+      return;
+    }
+    const noticeSec = e.target.closest('[data-notice-sec]');
+    if (noticeSec) {
+      const list = typeof ctx?.game?.notices === 'function' ? getNotices(ctx.game, store.state, ctx) : [];
+      list.find((n) => n.id === noticeSec.dataset.noticeSec)?.secondaryAction?.();
+      return;
+    }
+    const noticeDismiss = e.target.closest('[data-notice-dismiss]');
+    if (noticeDismiss) {
+      const list = typeof ctx?.game?.notices === 'function' ? getNotices(ctx.game, store.state, ctx) : [];
+      const item = list.find((n) => n.id === noticeDismiss.dataset.noticeDismiss);
+      dismissNotice(noticeDismiss.dataset.noticeDismiss, item?.onDismiss);
+      return;
+    }
     const pwdBtn = e.target.closest('[data-pwd-job]');
     if (pwdBtn && !pwdBtn.disabled) {
       const next = pwdBtn.getAttribute('aria-checked') !== 'true';
@@ -273,11 +301,13 @@ export function renderGameOverview(host, ctx, spec) {
 
   host.addEventListener('click', onClick);
   ctx?.on?.(draw);
+  const offNotices = onNoticesChange(() => drawNotices(store.state));
   draw(store.state);
   const unmount = spec.onMount?.(ctx, () => draw(store.state));
 
   return () => {
     disposeExperiments();
+    offNotices();
     host.removeEventListener('click', onClick);
     if (typeof unmount === 'function') unmount();
   };

@@ -171,6 +171,23 @@ export function deriveRunningTasks(s, games = []) {
     });
   }
 
+  for (const c of s.components ?? []) {
+    if (!c?.applicable || c.state !== 'updating') continue;
+    const pct = c.pct == null ? null : Math.max(0, Math.min(100, Math.round(c.pct)));
+    tasks.push({
+      id: `component:${c.id}`,
+      kind: 'mod-loader',
+      gameId: c.game_id,
+      gameName: gameNameOf(games, c.game_id, c.game_id),
+      label: t('Updating {name}', { name: c.name }),
+      detail: '',
+      pct,
+      short: pct == null ? '' : `${pct}%`,
+      cancel: null,
+      open: { gameId: c.game_id, tab: 'mods' },
+    });
+  }
+
   return tasks;
 }
 
@@ -286,6 +303,22 @@ export function createActivityTracker({ now = () => Date.now(), games = () => []
           detail: ev.detail || '',
           at: ev.at,
           action: { id: 'open-mods', label: t('Open'), icon: 'puzzle' },
+        });
+        break;
+      }
+      case 'mod-loader-update': {
+        const gameId = ev.gameId || 'recompia';
+        push({
+          kind: 'mod-loader',
+          gameId,
+          gameName: gName(gameId, gameId),
+          tone: ev.tone || 'ok',
+          title: ev.title || t('Mod loader updated'),
+          detail: ev.detail || '',
+          at: ev.at,
+          action: ev.url
+            ? { id: 'open-link', label: t('What changed'), icon: 'external-link', payload: { url: ev.url } }
+            : { id: 'open-game', label: t('Open'), icon: 'puzzle', payload: { gameId, tab: 'mods' } },
         });
         break;
       }

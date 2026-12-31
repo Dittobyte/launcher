@@ -222,6 +222,8 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
         });
       case 'open-game':
         return closeAndGo(() => router.openGame(p.gameId || item.gameId || 'recompia', { tab: p.tab || 'overview' }));
+      case 'open-link':
+        return api.openLink({ url: p.url }).catch((e) => toast(errText(e), 'error'));
     }
   }
 

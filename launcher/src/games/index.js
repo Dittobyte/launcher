@@ -1,7 +1,10 @@
 // Registry of every game shown in the Marquee shell.
 // Adding a game is adding one file in src/games/<id>.js and listing it in GAMES_LIST below.
+import { api } from '../api.js';
 import { t } from '../i18n.js';
-import { esc } from '../ui/index.js';
+import { esc, errText, toast } from '../ui/index.js';
+import { hasModLoaderPrompt, modLoaderNoticesFor, modLoaderTaskFor } from '../mod-loader-model.js';
+import { componentStore } from '../component-store.js';
 import { shownOf } from '../shown-games-model.js';
 import * as gamePictures from '../pages/game-pictures.js';
 import * as gamePicturesBrowse from '../pages/game-pictures-browse.js';
@@ -10,10 +13,25 @@ import { zonith } from './zonith.js';
 import { ceus } from './ceus.js';
 import { crest } from './crest.js';
 
-/** Shared sub-pages registered on every game through one helper (no per-game copies). */
+/** Shared sub-pages and mod loader wiring registered on every game through one helper (no per-game copies). */
 function withSharedPages(game) {
   return {
     ...game,
+    hasUpdate(s) {
+      return !!(game.hasUpdate?.(s) || hasModLoaderPrompt(s, game.id));
+    },
+    task(s) {
+      return game.task?.(s) || modLoaderTaskFor(s, game.id);
+    },
+    notices(s, ctx) {
+      const base = typeof game.notices === 'function' ? game.notices(s, ctx) : [];
+      const loader = modLoaderNoticesFor(s, game.id, {
+        onUpdate: (c) => componentStore.update(c.id),
+        onWhatChanged: (c) => api.openLink({ url: c.release_url }).catch((e) => toast(errText(e), 'error')),
+        onLater: (c) => componentStore.dismiss(c.id, c.available_version),
+      });
+      return [...base, ...loader];
+    },
     pages: {
       pictures: { title: t('Pictures'), parentTab: 'settings', mod: gamePictures },
       'pictures-browse': { title: t('SteamGridDB'), parentTab: 'settings', mod: gamePicturesBrowse },

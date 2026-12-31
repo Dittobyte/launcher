@@ -257,6 +257,33 @@
   border-top: 1px solid var(--line);
 }
 
+/* Mod loader row and update notice */
+.mod-loader-sec {
+  padding-bottom: 6px;
+}
+
+.mod-loader-notices {
+  margin-bottom: 10px;
+}
+
+.mod-loader-notices .notices {
+  margin-top: 0;
+}
+
+.mod-loader-card {
+  border-bottom: 1px solid var(--line);
+}
+
+.mod-loader-progress {
+  padding: 2px 0 10px;
+  max-width: 360px;
+}
+
+.mod-loader-err {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+}
+
 /* Built-in extras */
 .mod-extra-intro {
   padding: 0 0 10px;

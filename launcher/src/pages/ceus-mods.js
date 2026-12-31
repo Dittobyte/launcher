@@ -4,6 +4,7 @@ import { busy } from '../ceus-model.js';
 import { t } from '../i18n.js';
 import { store } from '../store.js';
 import { button, confirm, errText, esc, iconButton, patchHtml, problem, row, toggleSwitch } from '../ui/index.js';
+import { mountModLoader } from './mod-loader-row.js';
 
 export function render(host, ctx) {
   let alive = true;
@@ -11,8 +12,9 @@ export function render(host, ctx) {
   let pending = '';
   let error = '';
   let previous = '';
-  host.innerHTML = '<div class="one mods-page"></div>';
-  const body = host.querySelector('.mods-page');
+  host.innerHTML = '<div class="one mods-page"><div id="ceus-loader-host"></div><div id="ceus-mods-body"></div></div>';
+  const loader = mountModLoader(host.querySelector('#ceus-loader-host'), ctx, { gameId: 'ceus' });
+  const body = host.querySelector('#ceus-mods-body');
 
   function reason(s) {
     if (s.ceus?.running) return t('Close the game to change your mods.');
@@ -110,6 +112,7 @@ export function render(host, ctx) {
   run('list');
   return () => {
     alive = false;
+    loader.dispose();
     off?.();
     body.removeEventListener('click', click);
   };

@@ -125,6 +125,30 @@ tracker.observe({ ...s0, activityEvent: { seq: 3, kind: 'mod-update', tone: 'ok'
 assert.equal(tracker.items[0].kind, 'mod-update');
 assert.equal(tracker.items[0].action?.id, 'open-mods');
 
+// Mod loader updating in running tasks + completed update with What changed link
+const withLoader = deriveRunningTasks({
+  components: [{ id: 'ceus-modloader', game_id: 'ceus', name: 'Ceus Mod Loader', applicable: true, state: 'updating', pct: 48 }],
+}, [...GAMES, { id: 'ceus', name: 'Ceus' }]);
+assert.equal(withLoader.length, 1);
+assert.equal(withLoader[0].label, 'Updating Ceus Mod Loader');
+assert.equal(withLoader[0].pct, 48);
+assert.equal(withLoader[0].open.tab, 'mods');
+tracker.observe({
+  ...s0,
+  activityEvent: {
+    seq: 4,
+    kind: 'mod-loader-update',
+    gameId: 'ceus',
+    tone: 'ok',
+    title: 'Ceus Mod Loader updated: 0.1.0 to 0.2.0',
+    url: 'https://github.com/Dittobyte/Ceus/releases/tag/modloader-v0.2.0',
+  },
+});
+assert.equal(tracker.items[0].kind, 'mod-loader');
+assert.equal(tracker.items[0].title, 'Ceus Mod Loader updated: 0.1.0 to 0.2.0');
+assert.equal(tracker.items[0].action?.id, 'open-link');
+assert.equal(tracker.items[0].action?.label, 'What changed');
+
 // Crash -> recorded with Show log; marking seen does NOT touch crashDismissed
 const sCrash = {
   ...s0,

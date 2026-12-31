@@ -177,6 +177,65 @@ let mockSteam = {
 let mockMinimizeOnPlay = false;
 let mockDiscordPresence = false;
 let mockNotifyOnDone = true;
+const loaderPreset = params.get('loader') || '';
+let mockModLoadersAutoUpdate = !['available', 'auto_off'].includes(loaderPreset);
+const ceusPreset = params.get('ceus') || 'new';
+const ceusHasLoader = !['new', 'offline', 'unsupported', 'old'].includes(ceusPreset);
+let mockComponents = [
+  {
+    id: 'modtopia',
+    game_id: 'recompia',
+    name: 'Modtopia',
+    applicable: true,
+    installed_version: '0.13.0',
+    available_version: ['available', 'updating', 'failed', 'deferred'].includes(loaderPreset) ? '0.14.0' : null,
+    available_tag: ['available', 'updating', 'failed', 'deferred'].includes(loaderPreset) ? 'v0.14.0' : null,
+    release_url: 'https://github.com/Dittobyte/modtopia/releases/tag/v0.14.0',
+    state: ['available', 'updating', 'failed', 'deferred'].includes(loaderPreset) ? loaderPreset : 'up_to_date',
+    pct: loaderPreset === 'updating' ? 54 : null,
+    done: loaderPreset === 'updating' ? 540_000 : null,
+    total: loaderPreset === 'updating' ? 1_000_000 : null,
+    error: loaderPreset === 'failed' ? 'Could not reach GitHub: connection timed out.' : null,
+  },
+  {
+    id: 'ceus-modloader',
+    game_id: 'ceus',
+    name: 'Ceus Mod Loader',
+    applicable: ceusHasLoader,
+    installed_version: ceusHasLoader ? '0.1.0' : null,
+    available_version: ceusHasLoader && ['available', 'updating', 'failed', 'deferred'].includes(loaderPreset) ? '0.2.0' : null,
+    available_tag: ceusHasLoader && ['available', 'updating', 'failed', 'deferred'].includes(loaderPreset) ? 'modloader-v0.2.0' : null,
+    release_url: 'https://github.com/Dittobyte/Ceus/releases/tag/modloader-v0.2.0',
+    state: ceusHasLoader && ['available', 'updating', 'failed', 'deferred'].includes(loaderPreset) ? loaderPreset : 'up_to_date',
+    pct: ceusHasLoader && loaderPreset === 'updating' ? 42 : null,
+    done: ceusHasLoader && loaderPreset === 'updating' ? 420_000 : null,
+    total: ceusHasLoader && loaderPreset === 'updating' ? 1_000_000 : null,
+    error: ceusHasLoader && loaderPreset === 'failed' ? 'Download failed: checksum did not match.' : null,
+  },
+];
+async function runMockComponentUpdate(id) {
+  const c = mockComponents.find((x) => x.id === id);
+  if (!c) throw 'Unknown mod loader.';
+  const from = c.installed_version;
+  const to = c.available_version || (id === 'ceus-modloader' ? '0.2.0' : '0.14.0');
+  c.state = 'updating';
+  c.error = null;
+  for (let pct = 0; pct <= 100; pct += 25) {
+    c.pct = pct;
+    emit('component-status', structuredClone(mockComponents));
+    await sleep(120);
+  }
+  c.installed_version = to;
+  c.available_version = null;
+  c.available_tag = null;
+  c.state = 'up_to_date';
+  c.pct = null;
+  c.done = null;
+  c.total = null;
+  emit('component-status', structuredClone(mockComponents));
+  emit('component-updated', { id: c.id, game_id: c.game_id, name: c.name, from, to, url: c.release_url });
+  return structuredClone(c);
+}
 let mockChannel = 'stable';
 let mockPicked = '';
 let mockTheme = params.get('usertheme') || '';   // &usertheme=<pack>/<id> starts with one of the mock packs chosen
@@ -771,8 +830,8 @@ function handle(cmd, args) {
       return null;
     case 'save_log_bundle': return { path: 'C:/Users/Player/Downloads/recompia-logs-20260101-120000.zip' };
     case 'world_player_limit': return mockHostingLimit;
-    case 'get_config': return { dump_dir: dumpDir, game_dir: '', minimize_on_play: mockMinimizeOnPlay, discord_presence: mockDiscordPresence, notify_on_done: mockNotifyOnDone, gentle_build: false, loose_shaders: looseShaders, channel: mockChannel, picked_version: mockPicked, mods_auto_update: modsAutoUpdate, achievements_unlocked: !mockLocks.kept, achievements_sharing_unlocked: !mockLocks.sharing, ...mockOnline, cloud_islands: mockCloud, signin_skipped: mockSkipped, game: mockGame, theme: mockTheme, world_host: structuredClone(mockWorldHost), world_servers: structuredClone(mockWorldServers) };
-    case 'save_config': mockMinimizeOnPlay = !!args.config.minimize_on_play; mockDiscordPresence = !!args.config.discord_presence; if ('notify_on_done' in args.config) mockNotifyOnDone = !!args.config.notify_on_done; modsAutoUpdate = !!args.config.mods_auto_update; looseShaders = !!args.config.loose_shaders; mockChannel = args.config.channel || 'stable'; mockPicked = args.config.picked_version ?? ''; mockGame = args.config.game ?? mockGame;
+    case 'get_config': return { dump_dir: dumpDir, game_dir: '', minimize_on_play: mockMinimizeOnPlay, discord_presence: mockDiscordPresence, notify_on_done: mockNotifyOnDone, gentle_build: false, loose_shaders: looseShaders, channel: mockChannel, picked_version: mockPicked, mods_auto_update: modsAutoUpdate, mod_loaders_auto_update: mockModLoadersAutoUpdate, achievements_unlocked: !mockLocks.kept, achievements_sharing_unlocked: !mockLocks.sharing, ...mockOnline, cloud_islands: mockCloud, signin_skipped: mockSkipped, game: mockGame, theme: mockTheme, world_host: structuredClone(mockWorldHost), world_servers: structuredClone(mockWorldServers) };
+    case 'save_config': mockMinimizeOnPlay = !!args.config.minimize_on_play; mockDiscordPresence = !!args.config.discord_presence; if ('notify_on_done' in args.config) mockNotifyOnDone = !!args.config.notify_on_done; modsAutoUpdate = !!args.config.mods_auto_update; if ('mod_loaders_auto_update' in args.config) mockModLoadersAutoUpdate = !!args.config.mod_loaders_auto_update; looseShaders = !!args.config.loose_shaders; mockChannel = args.config.channel || 'stable'; mockPicked = args.config.picked_version ?? ''; mockGame = args.config.game ?? mockGame;
       mockSkipped = !!args.config.signin_skipped; mockCloud = !!args.config.cloud_islands;
       mockOnline = { online_asked: !!args.config.online_asked, online_name: args.config.online_name ?? '', online_salt: args.config.online_salt ?? '' };
       if (args.config.world_host) mockWorldHost = structuredClone(args.config.world_host);
@@ -1136,6 +1195,15 @@ function handle(cmd, args) {
     case 'reload_fresh_page': return false;
     case 'take_preserved_storage': return null;
     case 'restart_launcher': return null;
+    case 'components_status': return structuredClone(mockComponents);
+    case 'component_check': {
+      const c = mockComponents.find((x) => x.id === args?.id);
+      if (!c) throw 'Unknown mod loader.';
+      if (c.state === 'available' && mockModLoadersAutoUpdate) return runMockComponentUpdate(c.id);
+      emit('component-status', structuredClone(mockComponents));
+      return structuredClone(c);
+    }
+    case 'component_update': return runMockComponentUpdate(args?.id);
     default: {
       const crest = crestMock(cmd, args);   // Crest's commands (mock-crest.js, &c=<state>)
       if (crest !== undefined) return crest;

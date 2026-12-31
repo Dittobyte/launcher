@@ -2,6 +2,7 @@
 // Follows the Solo / Co-op mode switch in the game bar, and supports openTab('mods', { row: '<schema row id>' })
 // to scroll to and focus a specific built-in extra row from Settings search.
 import '../style/mods.css';
+import { mountModLoader } from './mod-loader-row.js';
 import { mountInstalled } from './mods-installed.js';
 import { mountBuiltin } from './mods-builtin.js';
 
@@ -12,14 +13,17 @@ export function render(host, ctx) {
   const initialScope = ctx?.params?.scope ?? null;
 
   host.innerHTML = `<div class="one mods-page">
+    <div id="mods-loader-host"></div>
     <div id="mods-installed-host"></div>
     <div id="mods-builtin-host"></div>
   </div>`;
 
+  const loader = mountModLoader(host.querySelector('#mods-loader-host'), ctx, { gameId: 'recompia' });
   const installed = mountInstalled(host.querySelector('#mods-installed-host'), ctx, { coop, initialScope, focusModId });
   const builtin = mountBuiltin(host.querySelector('#mods-builtin-host'), ctx, { coop, focusRowId });
 
   return () => {
+    loader.dispose();
     installed.dispose();
     builtin.dispose();
   };

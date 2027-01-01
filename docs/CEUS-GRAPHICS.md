@@ -6,7 +6,7 @@ A **Restart** label marks settings that take effect at the next start. A value f
 
 ## Graphics remaster
 
-Open **Remaster** and turn on **Graphics remaster**. It starts off and needs Ceus 0.31.0 or newer. Once it is on, water, trees, grass, and stone and path textures are painted by default. **Light** starts as the original. Rows are gray while the part they belong to is off.
+Open **Remaster** and turn on **Graphics remaster**. It starts off and needs Ceus 0.31.0 or newer. Once it is on, water, trees, grass, and stone and path textures are painted by default. **Light** and **Flowers** start as the original, and **Sun shafts** starts off. Rows are gray while the part they belong to is off.
 
 ```ini
 remaster = 1

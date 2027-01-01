@@ -283,6 +283,7 @@ export const sections = {
       ],
       { restart: true, customUnit: 'x' },
     ),
+    flag('shadow_soft', msg('Soft shadows'), false, { restart: true }),
     flag('game_ao', msg('Ambient occlusion'), false),
     pick('smoothing', msg('Smoothing'), 'off', [
       ['off', msg("Off (game's)")],
@@ -316,6 +317,7 @@ export const sections = {
   [msg('Remaster')]: [
     flag('remaster', msg('Graphics remaster'), false, remasterOpts()),
     pick('remaster_light', msg('Light'), '0', paintedChoices, remasterOpts({ enabled: remasterOn })),
+    flag('remaster_sun_shafts', msg('Sun shafts'), false, remasterOpts({ enabled: remasterOn })),
     pick('remaster_water', msg('Water'), '1', paintedChoices, remasterOpts({ enabled: remasterOn })),
     range('remaster_water_vibrance', msg('Water vibrance'), 70, 0, 200, 5, '%', 1, remasterOpts({ enabled: waterOn })),
     pick('remaster_trees', msg('Trees'), '1', paintedChoices, remasterOpts({ enabled: remasterOn })),
@@ -330,6 +332,7 @@ export const sections = {
       1,
       remasterOpts({ enabled: treesOn, restart: true }),
     ),
+    range('remaster_tree_sway', msg('Tree sway'), 100, 0, 300, 10, '%', 1, remasterOpts({ enabled: treesOn })),
     range(
       'remaster_debris_amount',
       msg('Logs and rocks'),
@@ -341,6 +344,7 @@ export const sections = {
       1,
       remasterOpts({ enabled: treesOn, restart: true }),
     ),
+    pick('remaster_flowers', msg('Flowers'), '0', paintedChoices, remasterOpts({ enabled: remasterOn })),
     pick('remaster_grass', msg('Grass'), '1', paintedChoices, remasterOpts({ enabled: remasterOn })),
     range('remaster_grass_wind', msg('Wind'), 0.3, 0, 2, 0.05, 'x', 1, remasterOpts({ enabled: grassOn })),
     range('remaster_grass_gust', msg('Gust size'), 1750, 300, 2000, 50, ' cm', 1, remasterOpts({ enabled: grassOn })),

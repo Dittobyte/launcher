@@ -4,13 +4,10 @@ What players notice, newest first. A release's notes are its section here (`.git
 
 ## 1.3.14
 
-- **Save Editor:** updated to [Pokopia Editor 1.19.1](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.19.1).
-
-## 1.3.13
-
 - **Graphics remaster for Ceus Legends:** painted water, grass, trees, stone and paths. Turn it on under **Settings > Remaster > Graphics remaster**, then adjust each part there. It is off by default and needs Ceus 0.31.0. **Light** stays your own choice on the same page.
 - **45 FPS for Ceus Legends, early version:** choose **30**, **45** or **60** under **Settings > Video > Frame rate**. 45 is made for handhelds. 45 and 60 may still show glitches. 45 needs Ceus 0.31.0.
 - **New settings pages for Ceus Legends:** **Video**, **Graphics**, **Remaster**, **Audio**, **Controls**, **Game** and **Troubleshooting**, the same as in the game. Settings that need a restart are marked. Your current values stay as they are.
+- **Save Editor:** updated to [Pokopia Editor 1.19.1](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.19.1).
 
 ### Trees
 

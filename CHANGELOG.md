@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.15
+
+- **Ceus Legends 0.32.0 settings:** adds **Soft shadows**, **Sun shafts**, the **Tree sway** slider, and **Flowers** under **Settings > Graphics** and **Settings > Remaster**, with full translations across all 10 languages.
+
 ## 1.3.14
 
 - **Graphics remaster for Ceus Legends:** painted water, grass, trees, stone and paths. Turn it on under **Settings > Remaster > Graphics remaster**, then adjust each part there. It is off by default and needs Ceus 0.31.0. **Light** stays your own choice on the same page.

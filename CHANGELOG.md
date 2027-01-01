@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.14
+
+- **Save Editor:** updated to [Pokopia Editor 1.19.1](https://github.com/cycalo/Pokopia-Editor/releases/tag/v1.19.1).
+
 ## 1.3.13
 
 - **Graphics remaster for Ceus Legends:** painted water, grass, trees, stone and paths. Turn it on under **Settings > Remaster > Graphics remaster**, then adjust each part there. It is off by default and needs Ceus 0.31.0. **Light** stays your own choice on the same page.

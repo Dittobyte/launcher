@@ -47,13 +47,18 @@ fn font_files(dir: &Path) -> Result<Vec<String>, String> {
 }
 
 fn editable(k: &str) -> bool {
-    let keys = "fullscreen aspect aspect_asked screen_mode_set menu_tip_seen video_recommended language launcher_language
-        volume volume_v2 reverb movie_audio show_fps frame_rate fps60 fps60_lock framegen hud_decoupling aniso16 hdr hdr_peak_nits
+    let keys = "fullscreen aspect language launcher_language
+        volume volume_v2 reverb movie_audio show_fps frame_rate fps60 fps60_lock framegen aniso16 hdr hdr_peak_nits
         hdr_paper_white_nits vsync present_mode gpu_dynamic_vertex gpu_overlap gpu_straight_shaders gpu_xfb_mirror
-        gpu_robust_access gpu_texture_prefetch gpu_prepare_shaders gpu_pages_outside operation_mode dynamic_res tex_hd
-        shadow_resolution shadow_sharpness ambient_occlusion ambient_occlusion_strength indirect_light indirect_light_strength
-        remaster water_reflections upscaler xess_quality antialias sharpening temporal_aa resolution battle_abxy_position xbox_attack_layout
-        mouse_camera mouse_sens rumble rumble_strength controller_light background_input rstick_snap prompts menu_confirm
+        gpu_robust_access gpu_texture_prefetch gpu_prepare_shaders gpu_pages_outside tex_hd
+        shadow_resolution shadow_sharpness game_ao
+        remaster remaster_light remaster_water remaster_water_vibrance remaster_trees remaster_tree_density
+        remaster_debris_amount remaster_grass remaster_grass_wind remaster_grass_gust remaster_grass_speed
+        remaster_grass_distance remaster_grass_height remaster_grass_colour remaster_grass_vibrance
+        remaster_grass_ground remaster_undergrowth_amount remaster_undergrowth_distance remaster_particles
+        remaster_ground
+        antialias sharpening temporal_aa resolution battle_abxy_position xbox_attack_layout
+        mouse_camera mouse_sens rumble rumble_strength background_input rstick_snap prompts menu_confirm
         screen_filter draw_distance fov";
     let slots = "a b x y lstick rstick l r zl zr plus minus left up right down";
     let includes = |list: &str, key: &str| list.split_whitespace().any(|v| v == key);
@@ -131,7 +136,7 @@ fn patch(text: &str, mut edits: Values) -> Result<String, String> {
         if key == "remaster" && !matches!(value.as_str(), "0" | "1") {
             return Err("Invalid Ceus setting.".into());
         }
-        if key == "frame_rate" && !matches!(value.as_str(), "30" | "60") {
+        if key == "frame_rate" && !matches!(value.as_str(), "30" | "45" | "60") {
             return Err("Invalid Ceus setting.".into());
         }
         let value = if locked(&key) { "0" } else { &value };
@@ -223,15 +228,23 @@ mod tests {
             "remaster_grass_wind = 0.35\nremaster_grass_gust = 1900\n",
             "remaster_grass_speed = 74\nremaster_grass_distance = 26\n",
             "remaster_grass_height = 250\nremaster_grass_colour = late_summer\n",
-            "remaster_grass_vibrance = 115\nremaster_future = custom\n"
+            "remaster_grass_vibrance = 115\nremaster_ground = 1\nremaster_future = custom\n"
         );
-        assert!(settings.lines().all(|line| field(line).is_none()));
+        assert!(field("remaster_future = custom").is_none());
         let text = format!("remaster = 0\n{settings}");
         let edits = Values::from([("remaster".into(), "1".into())]);
         assert_eq!(
             patch(&text, edits).unwrap(),
             format!("{settings}remaster = 1\n")
         );
+        let edits2 = Values::from([
+            ("remaster_ground".into(), "0".into()),
+            ("game_ao".into(), "1".into()),
+        ]);
+        let patched = patch(&text, edits2).unwrap();
+        assert!(patched.contains("remaster_ground = 0\n"));
+        assert!(patched.contains("game_ao = 1\n"));
+        assert!(patched.contains("remaster_future = custom\n"));
     }
 
     #[test]
@@ -278,10 +291,10 @@ mod tests {
             let edits = Values::from([("remaster".into(), value.into())]);
             assert_eq!(patch("", edits).is_ok(), matches!(value, "0" | "1"));
         }
-        for rate in ["30", "60", "120", "1"] {
+        for rate in ["30", "45", "60", "120", "1"] {
             let edits = Values::from([("frame_rate".into(), rate.into())]);
             let res = patch(&text, edits);
-            assert_eq!(res.is_ok(), matches!(rate, "30" | "60"));
+            assert_eq!(res.is_ok(), matches!(rate, "30" | "45" | "60"));
             if let Ok(out) = res {
                 assert!(out.contains(&format!("frame_rate = {rate}\n")));
             }

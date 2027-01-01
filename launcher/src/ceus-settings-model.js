@@ -2,6 +2,7 @@ import { msg, t } from './i18n.js';
 import { isNewer } from './markdown.js';
 
 export const FRAME_RATE_MIN_VERSION = '0.30.0';
+export const ENABLE_45FPS = true; // false leaves the choice out
 const REMASTER_MIN_VERSION = '0.31.0';
 
 /** Installed Ceus is at least minVersion (including prereleases of minVersion), or not installed yet. */
@@ -18,10 +19,10 @@ export function fieldLockedReason(field, installedTag) {
   return '';
 }
 
-// Keys and defaults match Ceus runtime/settings.c and runtime/hle/bindings.c.
-const pick = (key, label, initial, choices, detail) => ({ key, label, initial, choices, detail });
-const flag = (key, label, initial = false, detail) => ({ key, label, initial: initial ? '1' : '0', detail });
-const range = (key, label, initial, min, max, step, suffix, scale = 1) => ({
+// Keys and defaults match Ceus runtime/settings.c, runtime/ceus_settings_rows.c and runtime/hle/bindings.c.
+const pick = (key, label, initial, choices, opts = {}) => ({ key, label, initial, choices, ...opts });
+const flag = (key, label, initial = false, opts = {}) => ({ key, label, initial: initial ? '1' : '0', ...opts });
+const range = (key, label, initial, min, max, step, suffix, scale = 1, opts = {}) => ({
   key,
   label,
   initial: String(initial),
@@ -30,13 +31,20 @@ const range = (key, label, initial, min, max, step, suffix, scale = 1) => ({
   step,
   suffix,
   scale,
+  ...opts,
 });
-const levels = [
-  ['0', 'Off'],
-  ['1', msg('Low')],
-  ['2', msg('Medium')],
-  ['3', 'High'],
+
+const on = (values, key, fallback = '0') => (values[key] ?? fallback) === '1';
+const remasterOn = (v) => on(v, 'remaster', '0');
+const waterOn = (v) => remasterOn(v) && on(v, 'remaster_water', '1');
+const treesOn = (v) => remasterOn(v) && on(v, 'remaster_trees', '1');
+const grassOn = (v) => remasterOn(v) && on(v, 'remaster_grass', '1');
+const undergrowthOn = (v) => treesOn(v) && grassOn(v);
+const paintedChoices = [
+  ['0', msg('Original')],
+  ['1', msg('Painted')],
 ];
+
 const languages = [
   ['auto', 'Auto'],
   ['ja', '日本語'],
@@ -187,133 +195,99 @@ const keyChoices = [
 ];
 const mouseChoices = [['none', msg('Unbound')], ...slots.slice(0, 16).map((slot, i) => [slot, labels[i]])];
 
+const remasterOpts = (extra = {}) => ({ minVersion: REMASTER_MIN_VERSION, ...extra });
+
 export const sections = {
-  Game: [
-    pick('fullscreen', msg('Window mode'), '0', [
-      ['0', 'Windowed'],
-      ['1', 'Fullscreen'],
-    ]),
+  [msg('Video')]: [
+    flag('fullscreen', 'Fullscreen', false),
     pick('aspect', 'Aspect ratio', 'unlocked', [
-      ['original', msg('Original (16:9)')],
       ['unlocked', msg('Unlocked (ultrawide)')],
+      ['original', msg('Original 16:9')],
     ]),
     pick(
-      'video_recommended',
-      msg('Video settings'),
-      'auto',
-      [
-        ['auto', msg('Recommended for this PC')],
-        ['done', 'Custom'],
-      ],
-      msg('On the next launch, Ceus chooses resolution, frame rate and texture filtering for your hardware.'),
+      'frame_rate',
+      msg('Frame rate'),
+      '30',
+      ENABLE_45FPS
+        ? [
+            ['30', '30'],
+            ['45', '45'],
+            ['60', '60'],
+          ]
+        : [
+            ['30', '30'],
+            ['60', '60'],
+          ],
+      {
+        restart: true,
+        minVersion: FRAME_RATE_MIN_VERSION,
+        detail: msg('60 is smoothest; 45 is for handhelds and looks best on a screen with VRR or 90 Hz.'),
+      },
     ),
-    pick('language', 'Game language', 'auto', languages),
-    pick('launcher_language', msg('In-game menu language'), 'auto', [
-      ['auto', 'Auto'],
-      ['en', 'English'],
-      ['pt', 'Português'],
+    pick('resolution', 'Resolution', 'dynamic', [
+      ['dynamic', msg('Auto (recommended)')],
+      ['match', msg('Display')],
+      ['720p', '720p'],
+      ['1x', '1080p'],
+      ['1.5x', '1440p'],
+      ['2x', '4K'],
     ]),
+    pick('present_mode', 'VSync', 'mailbox', [
+      ['mailbox', 'Off'],
+      ['fifo', 'On'],
+    ]),
+    flag('hdr', 'HDR', false),
+    pick(
+      'hdr_peak_nits',
+      msg('HDR peak brightness'),
+      '600',
+      [
+        ['400', '400 nits'],
+        ['600', '600 nits'],
+        ['800', '800 nits'],
+        ['1000', '1000 nits'],
+        ['1500', '1500 nits'],
+      ],
+      { visible: (v) => on(v, 'hdr', '0'), customUnit: ' nits' },
+    ),
+    pick(
+      'hdr_paper_white_nits',
+      msg('HDR menu brightness'),
+      '200',
+      [
+        ['100', '100 nits'],
+        ['150', '150 nits'],
+        ['200', '200 nits'],
+        ['250', '250 nits'],
+        ['300', '300 nits'],
+      ],
+      { visible: (v) => on(v, 'hdr', '0'), customUnit: ' nits' },
+    ),
+    flag('show_fps', msg('Show FPS'), false),
+  ],
+  Graphics: [
     pick('draw_distance', msg('Draw distance'), 'high', [
       ['standard', msg('Standard (1×)')],
       ['high', msg('High (2.5×)')],
       ['ultra', 'Ultra (4×)'],
     ]),
     range('fov', msg('Field of view'), 60, 45, 90, 5, '°'),
-    range('volume', 'Volume', 3, 0, 800, 10, '%', 100),
-    flag('reverb', msg('Room reverb'), true),
-    flag('movie_audio', msg('Movie audio'), true),
-  ],
-  [msg('Video')]: [
-    pick('resolution', 'Resolution', 'auto', [
-      ['auto', 'Auto'],
-      ['match', 'Match display'],
-      ['dynamic', msg('Dynamic resolution')],
-      '25%',
-      '50%',
-      '75%',
-      '720p',
-      '1x',
-      '1.5x',
-      '2x',
-      '3x',
-      '4x',
-    ]),
-    {
-      ...pick(
-        'frame_rate',
-        msg('Frame rate'),
-        '30',
-        [
-          ['30', '30'],
-          ['60', '60'],
-        ],
-        msg('60 is smoother and needs a faster PC. Game speed stays the same.'),
-      ),
-      minVersion: FRAME_RATE_MIN_VERSION,
-    },
-    flag('show_fps', msg('Show FPS')),
-    { ...flag('framegen', msg('Frame generation'), false, msg('Not available yet.')), locked: true },
     pick(
-      'gpu_prepare_shaders',
-      msg('Shader loading'),
-      'auto',
+      'shadow_resolution',
+      msg('Shadows'),
+      '1',
       [
-        ['auto', 'Auto'],
-        ['off', msg('Quick Play')],
-        ['on', msg('Preload all')],
+        ['1', msg('Standard')],
+        ['2', 'High'],
+        ['4', 'Ultra'],
       ],
-      msg('Quick Play loads shaders as you play. Preload all prepares known shaders before startup to reduce stutter.'),
+      { restart: true, customUnit: 'x' },
     ),
-    pick('present_mode', 'VSync', 'mailbox', [
-      ['mailbox', msg('Off (low latency)')],
-      ['fifo', 'On'],
-      ['immediate', msg('Off (unlimited)')],
-    ]),
-    pick('operation_mode', msg('Console mode'), 'auto', [
-      ['auto', 'Auto'],
-      ['docked', msg('Docked')],
-      ['handheld', msg('Handheld')],
-    ]),
-    pick('dynamic_res', msg('Dynamic resolution'), 'off', [
-      ['off', 'Off'],
-      ['game', 'Game'],
-    ]),
-    pick('screen_filter', msg('Color filter'), 'hisui_vibrant', [
-      ['off', 'Off'],
-      ['hisui_vibrant', 'Hisui Vibrant'],
-      ['hisui_cinematic', 'Hisui Cinematic'],
-      ['gameboy', 'Game Boy'],
-      ['gameboy_color', 'Game Boy Color'],
-      ['grayscale', msg('Grayscale')],
-    ]),
-    flag('hdr', 'HDR'),
-    range('hdr_peak_nits', msg('Peak brightness'), 600, 200, 10000, 50, ' nits'),
-    range('hdr_paper_white_nits', msg('Paper white'), 200, 80, 500, 10, ' nits'),
-  ],
-  Graphics: [
-    pick('upscaler', 'Upscaler', 'auto', [
-      ['auto', 'Auto'],
-      ['bilinear', msg('Bilinear')],
-      ['fsr1', 'AMD FSR 1'],
-      ['xess', 'Intel XeSS'],
-    ]),
-    pick(
-      'xess_quality',
-      msg('XeSS quality'),
-      '3',
-      ['Ultra performance', 'Performance', 'Balanced', 'Quality', msg('Ultra quality'), msg('Native AA')].map((v, i) => [
-        String(i),
-        v,
-      ]),
-    ),
-    pick('antialias', msg('Anti-aliasing'), 'off', [
-      ['off', 'Off'],
+    flag('game_ao', msg('Ambient occlusion'), false),
+    pick('smoothing', msg('Smoothing'), 'off', [
+      ['off', msg("Off (game's)")],
       ['smaa', 'SMAA'],
-    ]),
-    pick('temporal_aa', msg('Temporal anti-aliasing'), 'game', [
-      ['game', 'Game'],
-      ['fsr2', 'AMD FSR 2'],
-      ['fsr3', 'AMD FSR 3.1'],
+      ['fsr2', 'FSR'],
     ]),
     pick('sharpening', msg('Sharpening'), 'auto', [
       ['auto', 'Auto'],
@@ -322,37 +296,115 @@ export const sections = {
       ['medium', msg('Medium')],
       ['high', 'High'],
     ]),
-    flag('aniso16', msg('Anisotropic filtering (16×)')),
-    flag('tex_hd', msg('HD textures'), true),
-    range('shadow_resolution', msg('Shadow resolution'), 1, 1, 4, 1, '×'),
-    range('shadow_sharpness', msg('Shadow sharpness'), 1, 1, 4, 1, '×'),
-    pick('ambient_occlusion', msg('Ambient occlusion'), '1', levels),
-    range('ambient_occlusion_strength', msg('Ambient occlusion strength'), 100, 25, 100, 5, '%'),
-    pick('indirect_light', msg('Indirect lighting'), '0', levels),
-    range('indirect_light_strength', msg('Indirect light strength'), 100, 50, 300, 5, '%'),
-    flag('water_reflections', msg('Water reflections')),
-    {
-      group: msg('Graphics remaster'),
-      ...flag('remaster', msg('Enable remaster'), false, msg('Water and grass settings are in the game under Graphics.')),
-      minVersion: REMASTER_MIN_VERSION,
-    },
-  ],
-  [msg('Compatibility')]: Object.entries({
-    dynamic_vertex: msg('Dynamic vertex input'),
-    overlap: msg('CPU and GPU overlap'),
-    straight_shaders: msg('Straight shaders'),
-    xfb_mirror: msg('Transform feedback mirror'),
-    robust_access: msg('Robust access'),
-    texture_prefetch: msg('Texture prefetch'),
-    pages_outside: msg('Pages outside'),
-  }).map(([key, label]) =>
-    pick('gpu_' + key, label, 'auto', [
-      ['auto', 'Auto'],
-      ['on', 'On'],
-      ['off', 'Off'],
+    pick('tex_hd', msg('Textures'), '1', [
+      ['0', msg('Original')],
+      ['1', 'HD'],
     ]),
-  ),
+    pick('aniso16', msg('Texture filtering'), '1', [
+      ['0', msg("Game's")],
+      ['1', msg('High (16×)')],
+    ]),
+    pick('screen_filter', msg('Color filter'), 'hisui_vibrant', [
+      ['off', msg('Off (original)')],
+      ['gameboy', 'Game Boy'],
+      ['gameboy_color', 'Game Boy Color'],
+      ['grayscale', msg('Grayscale')],
+      ['hisui_vibrant', 'Hisui Vibrant'],
+      ['hisui_cinematic', 'Hisui Cinematic'],
+    ]),
+  ],
+  [msg('Remaster')]: [
+    flag('remaster', msg('Graphics remaster'), false, remasterOpts()),
+    pick('remaster_light', msg('Light'), '0', paintedChoices, remasterOpts({ enabled: remasterOn })),
+    pick('remaster_water', msg('Water'), '1', paintedChoices, remasterOpts({ enabled: remasterOn })),
+    range('remaster_water_vibrance', msg('Water vibrance'), 70, 0, 200, 5, '%', 1, remasterOpts({ enabled: waterOn })),
+    pick('remaster_trees', msg('Trees'), '1', paintedChoices, remasterOpts({ enabled: remasterOn })),
+    range(
+      'remaster_tree_density',
+      msg('Tree density'),
+      100,
+      100,
+      160,
+      1,
+      '%',
+      1,
+      remasterOpts({ enabled: treesOn, restart: true }),
+    ),
+    range(
+      'remaster_debris_amount',
+      msg('Logs and rocks'),
+      100,
+      0,
+      200,
+      5,
+      '%',
+      1,
+      remasterOpts({ enabled: treesOn, restart: true }),
+    ),
+    pick('remaster_grass', msg('Grass'), '1', paintedChoices, remasterOpts({ enabled: remasterOn })),
+    range('remaster_grass_wind', msg('Wind'), 0.3, 0, 2, 0.05, 'x', 1, remasterOpts({ enabled: grassOn })),
+    range('remaster_grass_gust', msg('Gust size'), 1750, 300, 2000, 50, ' cm', 1, remasterOpts({ enabled: grassOn })),
+    range('remaster_grass_speed', msg('Gust speed'), 72, 0, 300, 2, ' cm/s', 1, remasterOpts({ enabled: grassOn })),
+    range('remaster_grass_distance', msg('Grass distance'), 32, 8, 36, 1, ' m', 1, remasterOpts({ enabled: grassOn })),
+    range('remaster_grass_height', msg('Grass height'), 225, 50, 500, 5, '%', 1, remasterOpts({ enabled: grassOn })),
+    pick(
+      'remaster_grass_colour',
+      msg('Grass color'),
+      'meadow',
+      [
+        ['fresh', msg('Fresh')],
+        ['meadow', msg('Meadow')],
+        ['late_summer', msg('Late summer')],
+        ['dry', msg('Dry')],
+      ],
+      remasterOpts({ enabled: grassOn }),
+    ),
+    range('remaster_grass_vibrance', msg('Grass vibrance'), 100, 0, 200, 5, '%', 1, remasterOpts({ enabled: grassOn })),
+    flag('remaster_grass_ground', msg('Match ground to grass'), true, remasterOpts({ enabled: grassOn })),
+    range(
+      'remaster_undergrowth_amount',
+      msg('Undergrowth'),
+      100,
+      0,
+      200,
+      5,
+      '%',
+      1,
+      remasterOpts({ enabled: undergrowthOn }),
+    ),
+    range(
+      'remaster_undergrowth_distance',
+      msg('Distance from trees'),
+      12,
+      2,
+      20,
+      1,
+      ' m',
+      1,
+      remasterOpts({ enabled: undergrowthOn }),
+    ),
+    range('remaster_particles', msg('Ambient particles'), 100, 0, 200, 5, '%', 1, remasterOpts({ enabled: remasterOn })),
+    flag('remaster_ground', msg('Stone and path textures'), true, remasterOpts({ enabled: remasterOn })),
+  ],
+  [msg('Audio')]: [
+    range('volume', msg('Overall volume (Ceus)'), 3, 0, 800, 10, '%', 100),
+    flag('reverb', msg('Room reverb'), true),
+    flag('movie_audio', msg('Movie audio'), true),
+  ],
   Controls: [
+    flag('rumble', msg('Rumble'), true),
+    pick(
+      'rumble_strength',
+      msg('Rumble strength'),
+      '100',
+      [
+        ['25', '25%'],
+        ['50', '50%'],
+        ['75', '75%'],
+        ['100', '100%'],
+      ],
+      { enabled: (v) => on(v, 'rumble', '1'), customUnit: '%' },
+    ),
     pick('prompts', 'Button icons', 'auto', [
       ['auto', 'Auto'],
       ['nintendo', 'Nintendo'],
@@ -361,15 +413,12 @@ export const sections = {
       ['keyboard', 'Keyboard'],
       ['steamdeck', 'Steam Deck'],
     ]),
-    pick('menu_confirm', msg('Menu confirm button'), 'controller', [
-      ['controller', 'Controller'],
-      ['game', 'Game'],
-    ]),
     flag('battle_abxy_position', msg('Battle moves by position')),
-    flag('xbox_attack_layout', msg('Xbox attack layout')),
-    flag('rumble', msg('Rumble'), true),
-    range('rumble_strength', msg('Rumble strength'), 100, 25, 100, 25, '%'),
-    flag('controller_light', msg('Controller light'), true),
+    flag('xbox_attack_layout', msg('Xbox attack layout'), false, { restart: true }),
+    pick('menu_confirm', msg('Confirm button'), 'controller', [
+      ['game', msg('Game layout')],
+      ['controller', msg('Controller convention')],
+    ]),
     flag('background_input', msg('Background input'), true),
     pick('rstick_snap', msg('Right stick snap'), '0', [
       ['0', 'Off'],
@@ -380,16 +429,62 @@ export const sections = {
     ]),
     pick('mouse_camera', msg('Mouse camera'), 'captured', [
       ['off', 'Off'],
-      ['hold', msg('Hold')],
-      ['captured', msg('Captured')],
+      ['hold', msg('Hold the right button')],
+      ['captured', msg('Always')],
     ]),
-    range('mouse_sens', msg('Camera speed'), 1, 10, 500, 5, '%', 100),
+    range('mouse_sens', msg('Mouse camera speed'), 1, 10, 500, 5, '%', 100),
     ...['left', 'right', 'middle', 'x1', 'x2'].map((name, i) =>
       pick(
         'bind_mouse_' + name,
         [msg('Left click'), msg('Right click'), msg('Middle click'), msg('Back button'), msg('Forward button')][i],
         ['zr', 'zl'][i] ?? 'none',
         mouseChoices,
+        { enabled: (v) => (v.mouse_camera ?? 'captured') === 'captured' },
+      ),
+    ),
+  ],
+  Game: [
+    pick('language', 'Game language', 'auto', languages, { restart: true }),
+    pick('launcher_language', msg('In-game menu language'), 'auto', [
+      ['auto', 'Auto'],
+      ['en', 'English'],
+      ['pt', 'Português'],
+    ]),
+  ],
+  [msg('Troubleshooting')]: [
+    pick(
+      'gpu_prepare_shaders',
+      msg('Shader loading'),
+      'auto',
+      [
+        ['auto', 'Auto'],
+        ['on', msg('Preload all')],
+        ['off', msg('Quick Play')],
+      ],
+      {
+        restart: true,
+        detail: msg('Quick Play loads shaders as you play. Preload all prepares known shaders before startup to reduce stutter.'),
+      },
+    ),
+    ...Object.entries({
+      dynamic_vertex: msg('Dynamic vertex input'),
+      overlap: msg('CPU / GPU overlap'),
+      straight_shaders: msg('Straight-line shaders'),
+      xfb_mirror: msg('Skinning mirror'),
+      robust_access: msg('Robust GPU access'),
+      texture_prefetch: msg('Early texture uploads'),
+      pages_outside: msg('Wide page tracking'),
+    }).map(([key, label]) =>
+      pick(
+        'gpu_' + key,
+        label,
+        'auto',
+        [
+          ['auto', 'Auto'],
+          ['on', 'On'],
+          ['off', 'Off'],
+        ],
+        { restart: true },
       ),
     ),
   ],
@@ -401,7 +496,24 @@ export const sections = {
 export function valueOf(field, values) {
   if (field.locked) return field.initial;
   if (field.key === 'frame_rate') {
+    if (ENABLE_45FPS && values.frame_rate === '45') return '45';
     return values.frame_rate === '60' ? '60' : '30';
+  }
+  if (field.key === 'resolution') {
+    const res = values.resolution;
+    if (!res || res === 'auto') return 'dynamic';
+    if (res === '67%') return '75%';
+    return res;
+  }
+  if (field.key === 'present_mode') {
+    if (values.present_mode === 'fifo' || values.vsync === '1') return 'fifo';
+    return 'mailbox';
+  }
+  if (field.key === 'smoothing') {
+    if (values.temporal_aa === 'fsr3') return 'fsr3';
+    if (values.temporal_aa === 'fsr2') return 'fsr2';
+    if (values.antialias === 'smaa') return 'smaa';
+    return 'off';
   }
   if (field.key === 'gpu_prepare_shaders') {
     const mode = values[field.key];
@@ -409,21 +521,33 @@ export function valueOf(field, values) {
     if (mode === '0' || mode === 'off') return 'off';
     return 'auto';
   }
-  if (field.key === 'video_recommended') {
-    return values.video_recommended === 'auto' || !Object.keys(values).length ? 'auto' : 'done';
-  }
   return values[field.key] ?? field.initial;
+}
+
+/** Label for a saved value that has no choice in the current menu, e.g. "Custom (75%)". */
+export function customChoiceLabel(field, value) {
+  const pretty =
+    field.key === 'smoothing' && value === 'fsr3'
+      ? 'FSR 3.1'
+      : field.customUnit
+        ? `${value}${field.customUnit}`
+        : String(value);
+  return t('Custom ({value})', { value: pretty });
 }
 
 export function editsFor(field, value, values) {
   if (field.locked) return {};
+  if (field.key === 'smoothing') {
+    if (value === 'fsr2') return { antialias: 'off', temporal_aa: 'fsr2' };
+    if (value === 'smaa') return { antialias: 'smaa', temporal_aa: 'game' };
+    return { antialias: 'off', temporal_aa: 'game' };
+  }
+  if (field.key === 'shadow_resolution') {
+    return { shadow_resolution: value, shadow_sharpness: value };
+  }
   const edits = { [field.key]: value };
-  if (!Object.keys(values).length) edits.video_recommended ??= 'auto';
-  if (['resolution', 'aniso16'].includes(field.key)) edits.video_recommended = 'done';
-  if (field.key === 'aspect') edits.aspect_asked = '1';
-  if (field.key === 'fullscreen') edits.screen_mode_set = '1';
   if (field.key === 'volume') edits.volume_v2 = '1';
-  if (field.key === 'present_mode') edits.vsync = String(['mailbox', 'fifo', 'immediate'].indexOf(value));
+  if (field.key === 'present_mode') edits.vsync = value === 'fifo' ? '1' : '0';
   // The in-game binding editor swaps the displaced button or key.
   const group = field.key.startsWith('bind_pad_')
     ? sections.Controller

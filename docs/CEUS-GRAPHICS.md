@@ -1,44 +1,28 @@
-# Painted water and grass in Ceus Legends
+# Settings for Ceus Legends
 
-In the launcher, open **Ceus Legends > Settings > Graphics > Graphics remaster**.
-Turn on **Enable remaster**. It starts off and needs Ceus 0.31.0 or newer.
-The launcher only changes the main switch. It preserves your water and grass choices.
+In the launcher, open **Ceus Legends > Settings**. The pages match the game's own settings screen: **Video**, **Graphics**, **Remaster**, **Audio**, **Controls**, **Game** and **Troubleshooting**.
 
-In the game, open **Settings > Graphics**. Choose **Painted** or **Original**
-separately for **Water** and **Grass**. The controls below are in this menu.
-Turning off **Graphics remaster** greys them out and restores both original effects.
+A **Restart** label marks settings that take effect at the next start. A value from an older `ceus.ini` that the menu no longer offers stays active and shows as **Custom** until you choose a new one. Ceus describes every setting, its key in `ceus.ini`, its range and its default in [docs/settings.md](https://github.com/Dittobyte/Ceus/blob/main/docs/settings.md).
 
-To enable both effects in `ceus.ini`, use these values.
+## Graphics remaster
+
+Open **Remaster** and turn on **Graphics remaster**. It starts off and needs Ceus 0.31.0 or newer. Once it is on, water, trees, grass, and stone and path textures are painted by default. **Light** starts as the original. Rows are gray while the part they belong to is off.
 
 ```ini
 remaster = 1
+remaster_light = 1
 remaster_water = 1
+remaster_trees = 1
 remaster_grass = 1
+remaster_ground = 1
 ```
 
-All three keys accept 0 or 1. The defaults are `remaster = 0`, `remaster_water = 1` and `remaster_grass = 1`.
+Each key accepts 0 or 1. Set a part to 0 to keep the original.
 
-## Water vibrance
+## Frame rate
 
-Set **Water** to **Painted** with the remaster on to unlock **Water vibrance**.
-The slider changes the intensity of shallow and deep water colours. At 0% the
-base colours are grey. At 100% the full painted colours show. Foam and
-reflections keep their own colours. In `ceus.ini`, set `remaster_water_vibrance`
-to a number from 0 to 200 in steps of 5. The default is 70.
+`frame_rate` accepts 30, 45 or 60. 30 is the default. 45 and 60 are early versions. 45 needs Ceus 0.31.0 and looks best on a screen with VRR or 90 Hz.
 
-## Grass controls
+## For developers
 
-Choose **Painted** for **Grass** to unlock these controls. Enter numbers
-without units when editing the file. Fading starts at 67% of the distance.
-The game can hide grass sooner at the edge of a terrain tile.
-
-| Setting | Key in `ceus.ini` | Default | Range and step | Effect |
-| --- | --- | --- | --- | --- |
-| Wind | `remaster_grass_wind` | 0.3x | 0–2 by 0.05 | Controls bending and moving highlights. |
-| Gust size | `remaster_grass_gust` | 1750 cm | 300–2000 by 50 | Sets the width of each gust. |
-| Gust speed | `remaster_grass_speed` | 72 cm/s | 0–300 by 2 | Sets how fast gusts cross the grass. |
-| Grass distance | `remaster_grass_distance` | 32 m | 8–36 by 1 | Sets where blades finish fading. |
-| Grass height | `remaster_grass_height` | 225% | 50–500 by 5 | Scales short grass while leaving hiding grass alone. |
-| Grass colour | `remaster_grass_colour` | Meadow | `fresh`, `meadow`, `late_summer`, `dry` | Selects a palette for blades and painted ground. |
-| Grass vibrance | `remaster_grass_vibrance` | 100% | 0–200 by 5 | Adjusts colour intensity within the chosen palette. |
-| Painted ground | `remaster_grass_ground` | 1 | 0 or 1 | Turn this off to keep the original ground under painted blades. |
+The rows are in `launcher/src/ceus-settings-model.js`, the keys the launcher may write in `launcher/src-tauri/src/ceus_settings.rs`. Both must match Ceus. Run `node scripts/test-ceus-settings.mjs` in `launcher` after a change.

@@ -72,7 +72,7 @@ export function metaJoin(parts) {
 
 /** One row: label + optional detail left, control right. Disabled reason shows under the detail if provided. */
 export function row(label, control, opts = {}) {
-  const { detail = '', detailHtml = '', detailCls = '', reason = '', id = '' } = opts;
+  const { detail = '', detailHtml = '', detailCls = '', reason = '', id = '', badge = '' } = opts;
   const labelId = id || `row-${++seq}`;
   const target = /<(?:input|select|button)\b[^>]*?\bid="([^"]+)"/.exec(control)?.[1];
   const tag = target ? 'label' : 'span';
@@ -84,9 +84,10 @@ export function row(label, control, opts = {}) {
     : detail
       ? `<small class="${esc(dCls)}">${esc(detail)}</small>`
       : '';
+  const badgeNode = badge ? ` <span class="tag">${esc(badge)}</span>` : '';
   return `<div class="row">
     <div class="row-text">
-      <${tag} class="row-label" id="${labelId}"${forAttr}>${esc(label)}</${tag}>
+      <${tag} class="row-label" id="${labelId}"${forAttr}>${esc(label)}${badgeNode}</${tag}>
       ${detailNode}
       ${reason ? `<small class="disabled-why">${esc(reason)}</small>` : ''}
     </div>

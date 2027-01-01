@@ -51,9 +51,10 @@ fn editable(k: &str) -> bool {
         volume volume_v2 reverb movie_audio show_fps frame_rate fps60 fps60_lock framegen aniso16 hdr hdr_peak_nits
         hdr_paper_white_nits vsync present_mode gpu_dynamic_vertex gpu_overlap gpu_straight_shaders gpu_xfb_mirror
         gpu_robust_access gpu_texture_prefetch gpu_prepare_shaders gpu_pages_outside tex_hd
-        shadow_resolution shadow_sharpness game_ao
-        remaster remaster_light remaster_water remaster_water_vibrance remaster_trees remaster_tree_density
-        remaster_debris_amount remaster_grass remaster_grass_wind remaster_grass_gust remaster_grass_speed
+        shadow_resolution shadow_sharpness shadow_soft game_ao
+        remaster remaster_light remaster_sun_shafts remaster_water remaster_water_vibrance remaster_trees
+        remaster_tree_density remaster_tree_sway remaster_debris_amount remaster_flowers
+        remaster_grass remaster_grass_wind remaster_grass_gust remaster_grass_speed
         remaster_grass_distance remaster_grass_height remaster_grass_colour remaster_grass_vibrance
         remaster_grass_ground remaster_undergrowth_amount remaster_undergrowth_distance remaster_particles
         remaster_ground
@@ -240,10 +241,18 @@ mod tests {
         let edits2 = Values::from([
             ("remaster_ground".into(), "0".into()),
             ("game_ao".into(), "1".into()),
+            ("shadow_soft".into(), "1".into()),
+            ("remaster_sun_shafts".into(), "1".into()),
+            ("remaster_flowers".into(), "1".into()),
+            ("remaster_tree_sway".into(), "150".into()),
         ]);
         let patched = patch(&text, edits2).unwrap();
         assert!(patched.contains("remaster_ground = 0\n"));
         assert!(patched.contains("game_ao = 1\n"));
+        assert!(patched.contains("shadow_soft = 1\n"));
+        assert!(patched.contains("remaster_sun_shafts = 1\n"));
+        assert!(patched.contains("remaster_flowers = 1\n"));
+        assert!(patched.contains("remaster_tree_sway = 150\n"));
         assert!(patched.contains("remaster_future = custom\n"));
     }
 

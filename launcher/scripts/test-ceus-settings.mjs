@@ -63,7 +63,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   sections.Graphics.map((f) => f.key),
-  ['draw_distance', 'fov', 'shadow_resolution', 'game_ao', 'smoothing', 'sharpening', 'tex_hd', 'aniso16', 'screen_filter'],
+  ['draw_distance', 'fov', 'shadow_resolution', 'shadow_soft', 'game_ao', 'smoothing', 'sharpening', 'tex_hd', 'aniso16', 'screen_filter'],
 );
 
 // Frame rate: 30 / 60 (45 gated behind ENABLE_45FPS), restart flag, version gate.
@@ -135,21 +135,41 @@ assert.deepEqual(edits('smoothing', 'off'), { antialias: 'off', temporal_aa: 'ga
 assert.deepEqual(edits('smoothing', 'smaa'), { antialias: 'smaa', temporal_aa: 'game' });
 assert.deepEqual(edits('smoothing', 'fsr2'), { antialias: 'off', temporal_aa: 'fsr2' });
 
-// Working Ambient occlusion (game_ao) is in Graphics.
+// Working Ambient occlusion (game_ao) and Soft shadows (shadow_soft) are in Graphics.
+const shadowSoft = find('shadow_soft');
+assert.ok(shadowSoft && shadowSoft.initial === '0' && shadowSoft.restart === true);
+assert.deepEqual(edits('shadow_soft', '1'), { shadow_soft: '1' });
+
 const ao = find('game_ao');
 assert.ok(ao && ao.initial === '0');
 assert.deepEqual(edits('game_ao', '1'), { game_ao: '1' });
 
-// Remaster tab has master switch + all 19 sub-rows, including Stone and path textures and Match ground to grass.
+// Remaster tab has master switch + all 22 sub-rows, including Sun shafts, Tree sway, Flowers, Stone and path textures and Match ground to grass.
 const remaster = find('remaster');
 assert.equal(sections.Remaster[0].key, 'remaster');
-assert.equal(sections.Remaster.length, 20);
+assert.equal(sections.Remaster.length, 23);
 assert.equal(remaster.minVersion, '0.31.0');
 assert.equal(fieldLockedReason(remaster, 'v0.30.0'), 'Needs Ceus 0.31.0 or newer.');
 assert.equal(find('remaster_grass_ground').label, 'Match ground to grass');
 assert.equal(find('remaster_ground').label, 'Stone and path textures');
 assert.equal(find('remaster_light').enabled({ remaster: '0' }), false);
 assert.equal(find('remaster_light').enabled({ remaster: '1' }), true);
+const sunShafts = find('remaster_sun_shafts');
+assert.ok(sunShafts && sunShafts.initial === '0' && !sunShafts.restart);
+assert.equal(sunShafts.enabled({ remaster: '0' }), false);
+assert.equal(sunShafts.enabled({ remaster: '1' }), true);
+assert.deepEqual(edits('remaster_sun_shafts', '1'), { remaster_sun_shafts: '1' });
+const treeSway = find('remaster_tree_sway');
+assert.ok(treeSway && treeSway.initial === '100' && treeSway.min === 0 && treeSway.max === 300 && treeSway.step === 10 && treeSway.suffix === '%' && !treeSway.restart);
+assert.equal(treeSway.enabled({ remaster: '1', remaster_trees: '1' }), true);
+assert.equal(treeSway.enabled({ remaster: '1', remaster_trees: '0' }), false);
+assert.deepEqual(edits('remaster_tree_sway', '150'), { remaster_tree_sway: '150' });
+const flowers = find('remaster_flowers');
+assert.ok(flowers && flowers.initial === '0' && !flowers.restart);
+assert.deepEqual(flowers.choices.map((c) => c[0]), ['0', '1']);
+assert.equal(flowers.enabled({ remaster: '0' }), false);
+assert.equal(flowers.enabled({ remaster: '1' }), true);
+assert.deepEqual(edits('remaster_flowers', '1'), { remaster_flowers: '1' });
 assert.equal(find('remaster_tree_density').restart, true);
 assert.equal(find('remaster_debris_amount').restart, true);
 assert.equal(find('remaster_undergrowth_amount').enabled({ remaster: '1', remaster_trees: '1', remaster_grass: '1' }), true);
@@ -182,6 +202,7 @@ assert.deepEqual(restartKeys, [
   'remaster_debris_amount',
   'remaster_tree_density',
   'shadow_resolution',
+  'shadow_soft',
   'xbox_attack_layout',
 ]);
 

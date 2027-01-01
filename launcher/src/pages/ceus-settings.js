@@ -1,7 +1,7 @@
 import '../style/games.css';
 import { api } from '../api.js';
 import { busy } from '../ceus-model.js';
-import { sections, editsFor, fieldLockedReason, valueOf } from '../ceus-settings-model.js';
+import { sections, customChoiceLabel, editsFor, fieldLockedReason, valueOf } from '../ceus-settings-model.js';
 import { ceusStore } from '../ceus-store.js';
 import { t } from '../i18n.js';
 import { store } from '../store.js';
@@ -10,13 +10,17 @@ import { button, confirm, errText, esc, patchHtml, row, select, slider, toast, t
 function fieldRow(f, values, reason, installedTag) {
   const lockReason = fieldLockedReason(f, installedTag, values);
   if (lockReason) reason = lockReason;
+  const disabled = !!reason || (f.enabled && !f.enabled(values));
   const label = t(f.label);
   const value = valueOf(f, values);
   const id = 'ceus-' + f.key;
-  const options = { label, disabled: !!reason, reason, attrs: { 'data-ceus-key': f.key } };
+  const options = { label, disabled, reason, attrs: { 'data-ceus-key': f.key } };
   let control;
   if (f.choices) {
     const choices = f.choices.map((x) => (Array.isArray(x) ? [x[0], t(x[1])] : [x, t(x)]));
+    if (value != null && value !== '' && !choices.some((c) => String(c[0]) === String(value))) {
+      choices.push([value, customChoiceLabel(f, value)]);
+    }
     control = select(id, choices, value, options);
   } else if (f.scale) {
     const scaled = Number(value) * f.scale;
@@ -28,8 +32,8 @@ function fieldRow(f, values, reason, installedTag) {
   } else {
     control = toggleSwitch(id, value === '1', options);
   }
-  const detail = lockReason || (f.key === 'video_recommended' && value !== 'auto' ? '' : f.detail ? t(f.detail) : '');
-  return row(label, control, { id: id + '-label', detail });
+  const detail = lockReason || (f.detail ? t(f.detail) : '');
+  return row(label, control, { id: id + '-label', detail, badge: f.restart ? t('Restart') : '' });
 }
 
 function files(c, fonts, reason) {
@@ -64,7 +68,7 @@ export function render(host, ctx) {
   const rows = host.querySelector('.rows');
   const status = host.querySelector('.set-saved');
   const notice = host.querySelector('.disabled-why');
-  let tab = Object.hasOwn(sections, ctx?.params?.tab) ? ctx.params.tab : 'Game';
+  let tab = Object.hasOwn(sections, ctx?.params?.tab) ? ctx.params.tab : 'Video';
   let snapshot,
     error = '',
     alive = true,
@@ -94,10 +98,12 @@ export function render(host, ctx) {
         )
         .join(''),
     );
-    const fields = sections[tab].map((f) => {
-      const heading = f.group ? `<h3 class="set-subhead">${esc(t(f.group))}</h3>` : '';
-      return heading + fieldRow(f, snapshot.values, reason, c.installed?.tag);
-    });
+    const fields = sections[tab]
+      .filter((f) => !f.visible || f.visible(snapshot.values))
+      .map((f) => {
+        const heading = f.group ? `<h3 class="set-subhead">${esc(t(f.group))}</h3>` : '';
+        return heading + fieldRow(f, snapshot.values, reason, c.installed?.tag);
+      });
     if (tab === 'Keyboard' || tab === 'Controller') {
       fields.push(
         row(

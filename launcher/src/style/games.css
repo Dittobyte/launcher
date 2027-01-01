@@ -24,6 +24,11 @@
   white-space: nowrap;
 }
 
+.row-label .tag {
+  margin-inline-start: 8px;
+  vertical-align: middle;
+}
+
 /* Release notes sub-page (two-pane Marquee layout) */
 .notes-layout {
   display: grid;

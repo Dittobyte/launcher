@@ -1875,7 +1875,6 @@ export default {
   'Switch fonts': 'Switchのフォント',
   'Choose the folder with your Switch .bfttf or .ttf files.': 'Switch の .bfttf または .ttf ファイルがあるフォルダーを選んでください。',
   'Remove Switch fonts': 'Switchのフォントを削除',
-  "While playing, you find these in the game's own settings menu.": 'プレイ中は、ゲーム内の設定メニューから変更できます。',
   'Saving…': '保存中…',
   'Only the copies in Ceus will be removed.': 'Ceus 内のコピーだけが削除されます。',
   'Video': '映像',
@@ -2053,5 +2052,4 @@ export default {
   'Early texture uploads': '早期テクスチャアップロード',
   'Wide page tracking': '広域ページ追跡',
   'Custom ({value})': 'カスタム ({value})',
-  'Restart': '再起動',
 };

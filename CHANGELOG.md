@@ -2,6 +2,10 @@
 
 What players notice, newest first. A release's notes are its section here (`.github/workflows/release.yml`).
 
+## 1.3.16
+
+- **Ceus Legends** now shows only menu language and file tools in launcher settings. For 30, 45 or 60 FPS, press **D-pad Up** in the game, open **Settings > Video > Frame rate** and restart Ceus. Painted water and grass are under **Settings > Remaster**. Your saved choices carry over.
+
 ## 1.3.15
 
 - **Ceus Legends 0.32.0 settings:** adds **Soft shadows**, **Sun shafts**, the **Tree sway** slider, and **Flowers** under **Settings > Graphics** and **Settings > Remaster**, with full translations across all 10 languages.

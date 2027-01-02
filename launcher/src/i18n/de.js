@@ -1875,7 +1875,6 @@ export default {
   'Switch fonts': 'Switch-Schriften',
   'Choose the folder with your Switch .bfttf or .ttf files.': 'Wähle den Ordner mit den .bfttf- oder .ttf-Dateien deiner Switch.',
   'Remove Switch fonts': 'Switch-Schriften entfernen',
-  "While playing, you find these in the game's own settings menu.": 'Im Spiel findest du sie im Einstellungsmenü des Spiels.',
   'Saving…': 'Wird gespeichert…',
   'Only the copies in Ceus will be removed.': 'Nur die Kopien in Ceus werden entfernt.',
   'Video': 'Video',
@@ -2053,5 +2052,4 @@ export default {
   'Early texture uploads': 'Früher Textur-Upload',
   'Wide page tracking': 'Breite Seitenverfolgung',
   'Custom ({value})': 'Benutzerdefiniert ({value})',
-  'Restart': 'Neustart',
 };

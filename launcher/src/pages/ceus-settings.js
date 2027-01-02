@@ -1,39 +1,22 @@
 import '../style/games.css';
 import { api } from '../api.js';
 import { busy } from '../ceus-model.js';
-import { sections, customChoiceLabel, editsFor, fieldLockedReason, valueOf } from '../ceus-settings-model.js';
+import { sections, customChoiceLabel, editsFor, settingsTab, valueOf } from '../ceus-settings-model.js';
 import { ceusStore } from '../ceus-store.js';
 import { t } from '../i18n.js';
 import { store } from '../store.js';
-import { button, confirm, errText, esc, patchHtml, row, select, slider, toast, toggleSwitch } from '../ui/index.js';
+import { button, confirm, errText, esc, patchHtml, row, select, toast } from '../ui/index.js';
 
-function fieldRow(f, values, reason, installedTag) {
-  const lockReason = fieldLockedReason(f, installedTag, values);
-  if (lockReason) reason = lockReason;
-  const disabled = !!reason || (f.enabled && !f.enabled(values));
-  const label = t(f.label);
-  const value = valueOf(f, values);
-  const id = 'ceus-' + f.key;
-  const options = { label, disabled, reason, attrs: { 'data-ceus-key': f.key } };
-  let control;
-  if (f.choices) {
-    const choices = f.choices.map((x) => (Array.isArray(x) ? [x[0], t(x[1])] : [x, t(x)]));
-    if (value != null && value !== '' && !choices.some((c) => String(c[0]) === String(value))) {
-      choices.push([value, customChoiceLabel(f, value)]);
-    }
-    control = select(id, choices, value, options);
-  } else if (f.scale) {
-    const scaled = Number(value) * f.scale;
-    control = slider(id, f.min, f.max, f.step < 1 ? scaled : Math.round(scaled), {
-      ...options,
-      step: f.step,
-      suffix: f.suffix,
-    });
-  } else {
-    control = toggleSwitch(id, value === '1', options);
-  }
-  const detail = lockReason || (f.detail ? t(f.detail) : '');
-  return row(label, control, { id: id + '-label', detail, badge: f.restart ? t('Restart') : '' });
+function languageRow(field, values, reason) {
+  const label = t(field.label);
+  const value = valueOf(field, values);
+  const choices = field.choices.map(([key, name]) => [key, t(name)]);
+  if (value && !choices.some(([key]) => key === value)) choices.push([value, customChoiceLabel(field, value)]);
+  const id = 'ceus-' + field.key;
+  const control = select(id, choices, value, {
+    label, disabled: !!reason, reason, attrs: { 'data-ceus-key': field.key },
+  });
+  return row(label, control, { id: id + '-label' });
 }
 
 function files(c, fonts, reason) {
@@ -59,7 +42,7 @@ function files(c, fonts, reason) {
 export function render(host, ctx) {
   host.innerHTML = `<div class="one"><section>
     <div class="set-head"><h2 class="page-title">${esc(t('Settings'))}</h2><span class="set-saved" role="status" aria-live="polite"></span></div>
-    <p class="set-foot">${esc(t("While playing, you find these in the game's own settings menu."))}</p>
+    <p class="set-foot">${esc(t("Picture, sound and controls are in the game's own menu."))} ${esc(t('D-pad'))} ↑ → ${esc(t('Settings'))} → ${esc(t('Video'))} → ${esc(t('Frame rate'))}</p>
     <div class="game-cats" role="group" aria-label="${esc(t('Settings section'))}"></div>
     <p class="disabled-why"></p><div class="rows game-settings-rows"></div>
     <p class="set-foot">${esc(t('Changes apply next time the game starts'))}</p>
@@ -68,7 +51,7 @@ export function render(host, ctx) {
   const rows = host.querySelector('.rows');
   const status = host.querySelector('.set-saved');
   const notice = host.querySelector('.disabled-why');
-  let tab = Object.hasOwn(sections, ctx?.params?.tab) ? ctx.params.tab : 'Video';
+  let tab = settingsTab(ctx?.params?.tab);
   let snapshot,
     error = '',
     alive = true,
@@ -98,21 +81,7 @@ export function render(host, ctx) {
         )
         .join(''),
     );
-    const fields = sections[tab]
-      .filter((f) => !f.visible || f.visible(snapshot.values))
-      .map((f) => {
-        const heading = f.group ? `<h3 class="set-subhead">${esc(t(f.group))}</h3>` : '';
-        return heading + fieldRow(f, snapshot.values, reason, c.installed?.tag);
-      });
-    if (tab === 'Keyboard' || tab === 'Controller') {
-      fields.push(
-        row(
-          t('Reset controls'),
-          button(t('Reset'), { variant: 'sm', disabled: !!reason, reason, attrs: { 'data-ceus-action': 'reset' } }),
-        ),
-      );
-    }
-    patchHtml(rows, tab === 'Files' ? files(c, snapshot.fonts, reason) : fields.join(''));
+    patchHtml(rows, tab === 'Files' ? files(c, snapshot.fonts, reason) : languageRow(sections.Game[0], snapshot.values, reason));
   };
 
   async function load() {
@@ -157,15 +126,7 @@ export function render(host, ctx) {
   function edit(el) {
     const field = sections[tab].find((f) => f.key === el.dataset.ceusKey);
     if (!field || !snapshot || el.disabled) return;
-    if (fieldLockedReason(field, store.state.ceus?.installed?.tag, snapshot.values)) return;
-    const value = field.choices
-      ? el.value
-      : field.scale
-        ? String(Number(el.value) / field.scale)
-        : el.getAttribute('aria-checked') === 'true'
-          ? '0'
-          : '1';
-    const edits = editsFor(field, value, snapshot.values);
+    const edits = editsFor(field, el.value, snapshot.values);
     Object.assign(snapshot.values, edits);
     draw();
     save(() => api.ceusWriteSettings({ edits }));
@@ -175,35 +136,16 @@ export function render(host, ctx) {
     const el = e.target.closest('button');
     if (!el || el.disabled) return;
     if (el.dataset.ceusTab) {
-      tab = el.dataset.ceusTab;
+      tab = settingsTab(el.dataset.ceusTab);
       draw();
       return;
     }
-    if (el.dataset.ceusKey) return edit(el);
     if (!el.dataset.ceusAction) return;
     try {
       await queue;
       switch (el.dataset.ceusAction) {
         case 'retry':
           return load();
-        case 'reset': {
-          const fields = [
-            ...sections.Controller,
-            ...sections.Keyboard,
-            ...sections.Controls.filter((f) => f.key.startsWith('bind_mouse_')),
-          ];
-          if (
-            await confirm({
-              title: t('Reset controls'),
-              body: t('The game makes its default key and pad bindings again the next time it starts.'),
-              ok: t('Reset'),
-            })
-          ) {
-            const edits = Object.fromEntries(fields.map((f) => [f.key, f.initial]));
-            if (alive) save(() => api.ceusWriteSettings({ edits }));
-          }
-          break;
-        }
         case 'dump':
           return ceusStore.chooseDump();
         case 'rebuild':

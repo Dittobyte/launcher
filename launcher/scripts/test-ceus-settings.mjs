@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {
-  sections,
+  savedSettings as sections,
+  sections as launcherSections,
+  settingsTab,
   ENABLE_45FPS,
   customChoiceLabel,
   editsFor,
@@ -9,6 +11,21 @@ import {
   valueOf,
 } from '../src/ceus-settings-model.js';
 
+// The launcher can read old settings without exposing them as controls.
+assert.deepEqual(Object.keys(launcherSections), ['Game', 'Files']);
+assert.deepEqual(Object.values(launcherSections).flat().map((f) => f.key), ['launcher_language']);
+for (const tab of [...Object.keys(sections), 'unknown', 'constructor', undefined]) {
+  assert.equal(settingsTab(tab), tab === 'Files' ? 'Files' : 'Game');
+}
+const [language] = launcherSections.Game;
+assert.deepEqual(language.choices.map(([key]) => key), ['auto', 'en', 'pt']);
+assert.equal(valueOf(language, {}), 'auto');
+const stored = { frame_rate: '45', remaster: '1', bind_key_a: 'Q', resolution: '3x', launcher_language: 'pt' };
+assert.equal(valueOf(language, stored), 'pt');
+assert.deepEqual(editsFor(language, 'en', stored), { launcher_language: 'en' });
+assert.equal(stored.launcher_language, 'pt');
+
+// Compatibility checks for the saved settings schema.
 const fields = Object.values(sections).flat();
 assert.equal(new Set(fields.map((f) => f.key)).size, fields.length);
 for (const field of fields) {
@@ -20,7 +37,7 @@ for (const field of fields) {
 const find = (key) => fields.find((f) => f.key === key);
 const edits = (key, value, values = {}) => editsFor(find(key), value, values);
 
-// Removed dead / overlapping keys are absent from the launcher UI.
+// Removed dead / overlapping keys are absent from the schema.
 for (const removed of [
   'fps60',
   'fps60_lock',

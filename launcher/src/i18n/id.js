@@ -1875,7 +1875,6 @@ export default {
   'Switch fonts': 'Font Switch',
   'Choose the folder with your Switch .bfttf or .ttf files.': 'Pilih folder berisi file .bfttf atau .ttf Switch Anda.',
   'Remove Switch fonts': 'Hapus font Switch',
-  "While playing, you find these in the game's own settings menu.": 'Saat bermain, semuanya ada di menu pengaturan gim itu sendiri.',
   'Saving…': 'Menyimpan…',
   'Only the copies in Ceus will be removed.': 'Hanya salinan di Ceus yang akan dihapus.',
   'Video': 'Video',
@@ -2053,5 +2052,4 @@ export default {
   'Early texture uploads': 'Unggah tekstur awal',
   'Wide page tracking': 'Pelacakan halaman luas',
   'Custom ({value})': 'Kustom ({value})',
-  'Restart': 'Mulai ulang',
 };

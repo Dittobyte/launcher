@@ -197,7 +197,8 @@ const mouseChoices = [['none', msg('Unbound')], ...slots.slice(0, 16).map((slot,
 
 const remasterOpts = (extra = {}) => ({ minVersion: REMASTER_MIN_VERSION, ...extra });
 
-export const sections = {
+// Compatibility schema for settings saved by earlier launcher versions.
+export const savedSettings = {
   [msg('Video')]: [
     flag('fullscreen', 'Fullscreen', false),
     pick('aspect', 'Aspect ratio', 'unlocked', [
@@ -497,6 +498,16 @@ export const sections = {
   Files: [],
 };
 
+// Only launcher-owned rows belong in the page, including on older installs.
+export const sections = {
+  Game: savedSettings.Game.filter((field) => field.key === 'launcher_language'),
+  Files: [],
+};
+
+export function settingsTab(tab) {
+  return Object.hasOwn(sections, tab) ? tab : 'Game';
+}
+
 export function valueOf(field, values) {
   if (field.locked) return field.initial;
   if (field.key === 'frame_rate') {
@@ -554,9 +565,9 @@ export function editsFor(field, value, values) {
   if (field.key === 'present_mode') edits.vsync = value === 'fifo' ? '1' : '0';
   // The in-game binding editor swaps the displaced button or key.
   const group = field.key.startsWith('bind_pad_')
-    ? sections.Controller
+    ? savedSettings.Controller
     : field.key.startsWith('bind_key_')
-      ? sections.Keyboard
+      ? savedSettings.Keyboard
       : [];
   const other = group.find((f) => f.key !== field.key && value !== 'none' && valueOf(f, values) === value);
   if (other) edits[other.key] = valueOf(field, values);
